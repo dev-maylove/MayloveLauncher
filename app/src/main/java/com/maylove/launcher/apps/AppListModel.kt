@@ -1,0 +1,70 @@
+package com.maylove.launcher.apps
+
+/** Logika murni (tanpa dependensi Android) untuk menyusun daftar aplikasi, sehingga mudah diuji. */
+enum class SectionKind { Favorites, Apps, Results }
+
+sealed interface ListRow {
+    val key: String
+
+    data class Section(val kind: SectionKind) : ListRow {
+        override val key: String get() = "section_${kind.name}"
+    }
+
+    data class Header(val letter: Char) : ListRow {
+        override val key: String get() = "header_$letter"
+    }
+
+    data class Item(val app: AppInfo, val favorite: Boolean) : ListRow {
+        override val key: String get() = "app_${app.packageName}"
+    }
+}
+
+fun filterApps(apps: List<AppInfo>, query: String): List<AppInfo> {
+    val q = query.trim()
+    return if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
+}
+
+/** Huruf bagian untuk sebuah label; selain huruf (angka, simbol) masuk ke '#'. */
+fun sectionLetter(label: String): Char {
+    val first = label.trim().firstOrNull() ?: return '#'
+    return if (first.isLetter()) first.uppercaseChar() else '#'
+}
+
+private val letterOrder = compareBy<Char> { if (it == '#') Char.MAX_VALUE else it }
+
+fun buildRows(apps: List<AppInfo>, favorites: Set<String>, query: String): List<ListRow> {
+    val filtered = filterApps(apps, query)
+    if (filtered.isEmpty()) return emptyList()
+
+    val rows = mutableListOf<ListRow>()
+    if (query.isNotBlank()) {
+        // Saat mencari, semua hasil ditampilkan (termasuk favorit).
+        rows.add(ListRow.Section(SectionKind.Results))
+        filtered.forEach { rows.add(ListRow.Item(it, it.packageName in favorites)) }
+        return rows
+    }
+
+    val favs = filtered.filter { it.packageName in favorites }
+    if (favs.isNotEmpty()) {
+        rows.add(ListRow.Section(SectionKind.Favorites))
+        favs.forEach { rows.add(ListRow.Item(it, true)) }
+    }
+
+    val others = filtered.filterNot { it.packageName in favorites }
+    if (others.isNotEmpty()) {
+        rows.add(ListRow.Section(SectionKind.Apps))
+        val grouped = others.groupBy { sectionLetter(it.label) }.toSortedMap(letterOrder)
+        for ((letter, group) in grouped) {
+            rows.add(ListRow.Header(letter))
+            group.forEach { rows.add(ListRow.Item(it, false)) }
+        }
+    }
+    return rows
+}
+
+/** Peta huruf -> indeks baris header, dipakai oleh indeks alfabet. */
+fun headerIndexes(rows: List<ListRow>): Map<Char, Int> {
+    val result = LinkedHashMap<Char, Int>()
+    rows.forEachIndexed { index, row -> if (row is ListRow.Header) result[row.letter] = index }
+    return result
+}

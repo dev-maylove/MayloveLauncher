@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Maylove Launcher</string>
+    <string name="notification_listener_label">Maylove Launcher notifications</string>
+</resources>

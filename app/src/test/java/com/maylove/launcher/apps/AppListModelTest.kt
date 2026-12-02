@@ -1,0 +1,74 @@
+package com.maylove.launcher.apps
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppListModelTest {
+    private fun app(label: String) = AppInfo(label = label, packageName = "pkg.$label", isSystemApp = false)
+
+    @Test
+    fun filter_blank_query_returns_everything() {
+        val apps = listOf(app("Chrome"), app("Kamera"))
+        assertEquals(apps, filterApps(apps, "   "))
+    }
+
+    @Test
+    fun filter_ignores_case_and_surrounding_spaces() {
+        val apps = listOf(app("Chrome"), app("Kamera"))
+        assertEquals(listOf("Chrome"), filterApps(apps, " chr ").map { it.label })
+    }
+
+    @Test
+    fun section_letter_maps_non_letters_to_hash() {
+        assertEquals('A', sectionLetter("amazon"))
+        assertEquals('#', sectionLetter("1Password"))
+        assertEquals('#', sectionLetter("   "))
+    }
+
+    @Test
+    fun blank_query_lists_favorites_first_then_alphabet() {
+        val chrome = app("Chrome")
+        val kamera = app("Kamera")
+        val rows = buildRows(listOf(chrome, kamera), setOf(chrome.packageName), "")
+        assertEquals(
+            listOf(
+                ListRow.Section(SectionKind.Favorites),
+                ListRow.Item(chrome, true),
+                ListRow.Section(SectionKind.Apps),
+                ListRow.Header('K'),
+                ListRow.Item(kamera, false)
+            ),
+            rows
+        )
+    }
+
+    @Test
+    fun favorites_still_appear_in_search_results() {
+        val chrome = app("Chrome")
+        val rows = buildRows(listOf(chrome, app("Kamera")), setOf(chrome.packageName), "chr")
+        assertEquals(
+            listOf(ListRow.Section(SectionKind.Results), ListRow.Item(chrome, true)),
+            rows
+        )
+    }
+
+    @Test
+    fun hash_section_is_sorted_last() {
+        val rows = buildRows(listOf(app("1Password"), app("Zoom"), app("Amazon")), emptySet(), "")
+        val letters = rows.filterIsInstance<ListRow.Header>().map { it.letter }
+        assertEquals(listOf('A', 'Z', '#'), letters)
+    }
+
+    @Test
+    fun header_indexes_point_at_header_rows() {
+        val rows = buildRows(listOf(app("Amazon"), app("Zoom")), emptySet(), "")
+        // [Section(Apps), Header(A), Item, Header(Z), Item]
+        assertEquals(mapOf('A' to 1, 'Z' to 3), headerIndexes(rows))
+    }
+
+    @Test
+    fun no_match_gives_no_rows() {
+        assertTrue(buildRows(listOf(app("Chrome")), emptySet(), "xyz").isEmpty())
+    }
+}
