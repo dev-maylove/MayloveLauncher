@@ -22,11 +22,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          # Checkout the live branch/PR ref. The event SHA may no longer exist
-          # on the remote after a force-push or branch update.
-          ref: ${{ github.ref }}
-          fetch-depth: 0
+        env:
+          # Match the SHA-256 object format used by the remote repository.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultObjectFormat
+          GIT_CONFIG_VALUE_0: sha256
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -48,11 +48,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          # Checkout the live branch/PR ref. The event SHA may no longer exist
-          # on the remote after a force-push or branch update.
-          ref: ${{ github.ref }}
-          fetch-depth: 0
+        env:
+          # Match the SHA-256 object format used by the remote repository.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultObjectFormat
+          GIT_CONFIG_VALUE_0: sha256
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
