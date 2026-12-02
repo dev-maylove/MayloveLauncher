@@ -39,4 +39,9 @@ Unit test: `gradle :app:testDebugUnitTest`.
 
 ## Batas implementasi
 Belum ada: ikon aplikasi asli di daftar, drag-and-drop widget di homescreen, backup/sinkronisasi, badge notifikasi, dan Accessibility Service.
-# MayloveLauncher
+
+
+## Perbaikan GitHub Actions (2 Desember 2026)
+Log yang dikirim menunjukkan kedua job gagal pada langkah `actions/checkout`, sebelum Gradle dijalankan:
+`fatal: couldn't find remote ref <commit-sha>`.
+Workflow sekarang memeriksa `github.ref` (branch aktif atau PR merge ref) dengan `fetch-depth: 0`, bukan mengambil event SHA yang sudah tidak tersedia di remote. Jika branch telah berubah sejak run lama dibuat, workflow akan membangun commit terbaru pada ref tersebut.
