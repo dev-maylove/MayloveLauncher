@@ -45,3 +45,9 @@ Belum ada (fitur Niagara yang tidak ditiru): paket ikon, tema/warna kustom, penc
 - Receiver perubahan paket didaftarkan sebagai `RECEIVER_NOT_EXPORTED` agar aplikasi lain tidak dapat memicu refresh daftar aplikasi melalui broadcast yang dipalsukan.
 - Pembukaan halaman pengaturan sistem kini juga menangani `SecurityException`, sehingga pembatasan OEM/perangkat tidak membuat launcher crash.
 - Verifikasi build otomatis belum dijalankan di lingkungan audit ini; gunakan Android Studio/JDK 17/Gradle 8.9 atau workflow GitHub Actions untuk memastikan kompilasi dan unit test.
+
+## Audit & polish 3 Desember 2026
+Lihat `docs/AUDIT_2026-12-03.md`. Ringkas:
+- Theme night mode diperbaiki agar wallpaper sistem tetap terlihat.
+- Gesture home, empty state, search bar, dan slider alfabet diperhalus.
+- Tidak ada salinan desain/aset dari Niagara Launcher.

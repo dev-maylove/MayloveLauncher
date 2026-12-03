@@ -77,6 +77,7 @@ fun LauncherHome(
 
     when (screen) {
         Screen.Home -> HomeScreen(
+            apps = apps,
             favoriteApps = favoriteApps,
             settings = settings,
             counts = counts,

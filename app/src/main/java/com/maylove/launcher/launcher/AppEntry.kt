@@ -80,7 +80,7 @@ internal fun AppEntry(
                         menuOpen = true
                     }
                 )
-                .padding(vertical = if (large) 8.dp else 10.dp, horizontal = 4.dp),
+                .padding(vertical = if (large) 10.dp else 10.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (settings.showIcons) {

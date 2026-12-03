@@ -52,7 +52,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -86,7 +85,7 @@ internal fun AllAppsScreen(
     val haptic = LocalHapticFeedback.current
     val searching = query.isNotBlank()
 
-    // Saat tidak mencari, judul bagian tidak diperlukan; indeks diambil dari daftar yang benar-benar tampil.
+    // Saat tidak mencari, judul bagian (Favorites/Apps) tidak diperlukan.
     val listRows = remember(rows, searching) {
         if (searching) rows else rows.filterNot { it is ListRow.Section }
     }
@@ -103,15 +102,29 @@ internal fun AllAppsScreen(
 
     Box(Modifier.fillMaxSize().background(Color(0xE6101412))) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(start = 28.dp, end = 12.dp, top = 16.dp)
         ) {
+            // Search bar
             Row(
-                Modifier.fillMaxWidth().padding(end = 16.dp).clip(RoundedCornerShape(18.dp))
-                    .background(Color(0x26FFFFFF)).padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(end = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0x22FFFFFF))
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xB3FFFFFF))
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = Color(0xB3FFFFFF),
+                    modifier = Modifier.size(20.dp)
+                )
                 Spacer(Modifier.width(12.dp))
                 BasicTextField(
                     value = query,
@@ -127,7 +140,9 @@ internal fun AllAppsScreen(
                     }),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) Text("Cari aplikasi", color = Color(0x99FFFFFF))
+                            if (query.isEmpty()) {
+                                Text("Cari aplikasi", color = Color(0x88FFFFFF), fontSize = 16.sp)
+                            }
                             inner()
                         }
                     }
@@ -136,33 +151,40 @@ internal fun AllAppsScreen(
                     Icon(
                         Icons.Default.Close,
                         contentDescription = "Hapus pencarian",
-                        modifier = Modifier.size(20.dp).clickable { onQueryChange("") },
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { onQueryChange("") },
                         tint = Color(0xB3FFFFFF)
                     )
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
+
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (listRows.isEmpty()) {
                     Text(
                         if (hasApps) "Tidak ada aplikasi yang cocok." else "Memuat aplikasi…",
-                        color = Color(0x99FFFFFF),
-                        modifier = Modifier.padding(vertical = 20.dp)
+                        color = Color(0x88FFFFFF),
+                        fontSize = 15.sp,
+                        modifier = Modifier.padding(vertical = 24.dp)
                     )
                 } else {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 28.dp)
+                        contentPadding = PaddingValues(bottom = 32.dp)
                     ) {
                         listRows.forEach { row ->
                             when (row) {
                                 is ListRow.Section -> item(key = row.key) {
                                     Text(
                                         if (row.kind == SectionKind.Results) "HASIL PENCARIAN" else "",
-                                        color = Color(0x99FFFFFF), fontSize = 12.sp,
-                                        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
+                                        color = Color(0x88FFFFFF),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 0.8.sp,
+                                        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
                                     )
                                 }
                                 is ListRow.Header -> item(key = row.key) {
@@ -170,7 +192,12 @@ internal fun AllAppsScreen(
                                         row.letter.toString(),
                                         color = Color(0x99FFFFFF),
                                         fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp, start = 4.dp)
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(
+                                            top = 16.dp,
+                                            bottom = 4.dp,
+                                            start = 2.dp
+                                        )
                                     )
                                 }
                                 is ListRow.Item -> item(key = row.key) {
@@ -189,6 +216,7 @@ internal fun AllAppsScreen(
                             }
                         }
                     }
+
                     if (!searching && indexes.isNotEmpty()) {
                         AlphabetSlider(
                             letters = indexes.keys.toList(),
@@ -209,13 +237,23 @@ internal fun AllAppsScreen(
             }
         }
 
+        // Gelembung huruf besar saat menggeser indeks alfabet
         activeLetter?.let { letter ->
             Box(
-                Modifier.align(Alignment.CenterEnd).padding(end = 64.dp).size(84.dp)
-                    .clip(CircleShape).background(Color(0xCC315C55)),
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 56.dp)
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xDD315C55)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(letter.toString(), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light)
+                Text(
+                    letter.toString(),
+                    color = Color.White,
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Light
+                )
             }
         }
     }
@@ -233,7 +271,9 @@ private fun AlphabetSlider(letters: List<Char>, onActive: (Char?) -> Unit) {
         return letters[index]
     }
     Column(
-        Modifier.fillMaxHeight().width(36.dp)
+        Modifier
+            .fillMaxHeight()
+            .width(34.dp)
             .onSizeChanged { heightPx = it.height.coerceAtLeast(1) }
             .pointerInput(letters) {
                 detectTapGestures(onPress = { offset ->
@@ -257,8 +297,16 @@ private fun AlphabetSlider(letters: List<Char>, onActive: (Char?) -> Unit) {
         verticalArrangement = Arrangement.Center
     ) {
         letters.forEach { letter ->
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(letter.toString(), fontSize = 11.sp, color = Color(0xCCFFFFFF))
+            Box(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    letter.toString(),
+                    fontSize = 11.sp,
+                    color = Color(0xCCFFFFFF),
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
     }

@@ -79,4 +79,23 @@ class AppListModelTest {
         val result = orderedFavorites(listOf(a, b), listOf("pkg.Bank", "pkg.Hilang", "pkg.Amazon"))
         assertEquals(listOf(b, a), result)
     }
+    @Test
+    fun empty_label_is_grouped_under_hash() {
+        assertEquals('#', sectionLetter(""))
+        assertEquals('#', sectionLetter("   "))
+    }
+
+    @Test
+    fun search_does_not_duplicate_favorite_items() {
+        val chrome = app("Chrome")
+        val rows = buildRows(listOf(chrome), setOf(chrome.packageName), "Chrome")
+        assertEquals(1, rows.filterIsInstance<ListRow.Item>().size)
+    }
+
+    @Test
+    fun header_indexes_are_empty_for_search_results() {
+        val rows = buildRows(listOf(app("Chrome")), emptySet(), "chr")
+        assertTrue(headerIndexes(rows).isEmpty())
+    }
+
 }
