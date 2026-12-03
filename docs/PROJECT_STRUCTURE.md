@@ -16,9 +16,16 @@ MayloveLauncher/
 │       │   │   │   ├── AppListModel.kt      (logika daftar/pencarian/grup huruf, murni Kotlin)
 │       │   │   │   └── AppRepository.kt
 │       │   │   ├── launcher/
-│       │   │   │   ├── LauncherHome.kt
+│       │   │   │   ├── LauncherHome.kt      (router layar)
+│       │   │   │   ├── HomeScreen.kt        (jam + favorit + gesture)
+│       │   │   │   ├── AllAppsScreen.kt     (A–Z, pencarian, slider huruf)
+│       │   │   │   ├── AppEntry.kt          (baris aplikasi, menu, ikon, launchApp)
+│       │   │   │   ├── WidgetScreens.kt
 │       │   │   │   └── SettingsScreen.kt
-│       │   │   ├── notifications/LauncherNotificationListener.kt
+│       │   │   ├── settings/LauncherSettings.kt
+│       │   │   ├── notifications/
+│       │   │   │   ├── LauncherNotificationListener.kt
+│       │   │   │   └── NotificationCounts.kt
 │       │   │   ├── ui/LauncherTheme.kt
 │       │   │   └── widgets/
 │       │   │       ├── LauncherWidgetHost.kt

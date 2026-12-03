@@ -4,15 +4,28 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
- * Kerangka listener opsional (belum ada fungsinya). Tidak menyimpan atau mengirim
- * konten notifikasi. Pengguna harus mengaktifkannya sendiri di Settings Android.
+ * Menghitung notifikasi aktif per aplikasi untuk titik penanda di launcher.
+ * Hanya nama paket yang dihitung; judul/isi notifikasi tidak dibaca, disimpan, atau dikirim.
+ * Aktif hanya setelah pengguna memberi akses di Settings Android.
  */
 class LauncherNotificationListener : NotificationListenerService() {
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        // Integrasikan badge/notifikasi lokal di sini bila dibutuhkan.
-    }
+    override fun onListenerConnected() = refresh()
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        // Bersihkan badge lokal bila implementasi badge ditambahkan.
+    override fun onListenerDisconnected() = NotificationCounts.update(emptyMap())
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
+
+    private fun refresh() {
+        val active: Array<StatusBarNotification>? = try {
+            activeNotifications
+        } catch (e: SecurityException) {
+            null
+        }
+        if (active == null) return
+        NotificationCounts.update(
+            active.filter { !it.isOngoing }.groupingBy { it.packageName }.eachCount()
+        )
     }
 }

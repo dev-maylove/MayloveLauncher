@@ -7,24 +7,27 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.AppRepository
 import com.maylove.launcher.launcher.LauncherHome
+import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
 import com.maylove.launcher.widgets.LauncherWidgetHost
 import com.maylove.launcher.widgets.WidgetStore
@@ -36,13 +39,14 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private lateinit var widgetHost: LauncherWidgetHost
     private lateinit var widgetStore: WidgetStore
+    private lateinit var settings: LauncherSettings
     private val repository by lazy { AppRepository(applicationContext) }
 
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var refreshJob: Job? = null
 
     private var apps by mutableStateOf<List<AppInfo>>(emptyList())
-    private var favorites by mutableStateOf<Set<String>>(emptySet())
+    private var favorites by mutableStateOf<List<String>>(emptyList())
     private var widgetIds by mutableStateOf<List<Int>>(emptyList())
     private var homeSignal by mutableIntStateOf(0)
 
@@ -59,29 +63,39 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Home selalu gelap: ikon system bar putih di atas wallpaper.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         pendingWidgetId = savedInstanceState?.getInt(KEY_PENDING_WIDGET, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
         widgetHost = LauncherWidgetHost(applicationContext)
         widgetStore = WidgetStore(applicationContext)
+        settings = LauncherSettings(applicationContext)
         favorites = repository.loadFavorites()
         widgetIds = widgetStore.load()
 
         setContent {
             LauncherTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(modifier = Modifier.fillMaxSize(), color = ComposeColor.Transparent) {
                     LauncherHome(
                         apps = apps,
                         favorites = favorites,
                         widgetIds = widgetIds,
                         widgetHost = widgetHost,
                         homeSignal = homeSignal,
+                        settings = settings,
                         onAddWidget = { provider -> addWidget(provider) },
                         onRemoveWidget = { id -> removeWidget(id) },
                         onToggleFavorite = { packageName ->
                             repository.toggleFavorite(packageName)
+                            favorites = repository.loadFavorites()
+                        },
+                        onMoveFavorite = { packageName, delta ->
+                            repository.moveFavorite(packageName, delta)
                             favorites = repository.loadFavorites()
                         }
                     )
@@ -111,7 +125,7 @@ class MainActivity : ComponentActivity() {
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         }
-        ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshApps()
         favorites = repository.loadFavorites()
         widgetHost.startListening()

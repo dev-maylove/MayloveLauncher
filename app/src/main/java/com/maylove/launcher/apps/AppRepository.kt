@@ -34,12 +34,39 @@ class AppRepository(private val context: Context) {
             .sortedWith { a, b -> a.label.compareTo(b.label, ignoreCase = true) }
     }
 
-    fun loadFavorites(): Set<String> =
-        prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+    /** Urutan favorit sesuai pilihan pengguna. Mengimpor data lama (Set tanpa urutan) bila ada. */
+    fun loadFavoriteOrder(): List<String> {
+        val stored = prefs.getString(KEY_ORDER, null)
+        if (stored != null) return stored.split('\n').filter { it.isNotBlank() }
+        return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().sorted()
+    }
+
+    /** Favorit berurutan (urutan = urutan tampil di home). */
+    fun loadFavorites(): List<String> {
+        val ordered = prefs.getString(KEY_ORDERED, null)
+        if (ordered != null) return ordered.split('\n').filter { it.isNotBlank() }
+        // Migrasi dari versi lama yang menyimpan StringSet tanpa urutan.
+        return prefs.getStringSet("favorites", emptySet())?.sorted() ?: emptyList()
+    }
 
     fun toggleFavorite(packageName: String) {
-        val updated = loadFavorites().toMutableSet()
-        if (!updated.add(packageName)) updated.remove(packageName)
-        prefs.edit().putStringSet("favorites", updated).apply()
+        val current = loadFavorites()
+        saveFavorites(if (packageName in current) current - packageName else current + packageName)
     }
+
+    fun moveFavorite(packageName: String, delta: Int) {
+        val list = loadFavorites().toMutableList()
+        val from = list.indexOf(packageName)
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return
+        list.removeAt(from)
+        list.add(to, packageName)
+        saveFavorites(list)
+    }
+
+    private fun saveFavorites(list: List<String>) {
+        prefs.edit().putString(KEY_ORDERED, list.joinToString("\n")).apply()
+    }
+
+    private companion object { const val KEY_ORDERED = "favorites_ordered" }
 }

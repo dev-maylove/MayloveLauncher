@@ -1,6 +1,7 @@
 <resources>
-    <!-- Warna status bar / navigation bar diatur oleh enableEdgeToEdge() di MainActivity. -->
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/window_background</item>
+    <!-- Wallpaper sistem terlihat di belakang home; warna system bar diatur enableEdgeToEdge(). -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 </resources>

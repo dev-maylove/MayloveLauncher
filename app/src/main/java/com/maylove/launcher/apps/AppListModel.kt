@@ -68,3 +68,9 @@ fun headerIndexes(rows: List<ListRow>): Map<Char, Int> {
     rows.forEachIndexed { index, row -> if (row is ListRow.Header) result[row.letter] = index }
     return result
 }
+
+/** Aplikasi favorit sesuai urutan pengguna; paket yang sudah tidak terpasang dilewati. */
+fun orderedFavorites(apps: List<AppInfo>, order: List<String>): List<AppInfo> {
+    val byPackage = apps.associateBy { it.packageName }
+    return order.mapNotNull { byPackage[it] }
+}

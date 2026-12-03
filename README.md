@@ -6,15 +6,14 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 - Package / applicationId: `com.maylove.launcher`
 
 ## Fitur
-- Terdaftar sebagai Home/Launcher Android (`singleTask`; tombol Home mengembalikan ke layar utama).
-- Daftar aplikasi dengan header huruf, **indeks alfabet A–Z** di sisi kanan, dan daftar diperbarui otomatis saat aplikasi dipasang/dihapus.
-- Pencarian nama aplikasi langsung (tombol Search di keyboard membuka hasil pertama). Hasil pencarian mencakup aplikasi favorit.
-- Favorit tersimpan lokal (SharedPreferences): tahan baris atau ketuk ★.
-- Jam dan tanggal yang ikut berganti tiap menit dan mengikuti format 12/24 jam sistem.
-- Tema terang/gelap mengikuti sistem, tampilan edge-to-edge.
-- Widget host Android: pilih, tambahkan (termasuk layar konfigurasi widget), tampilkan, dan hapus widget. Daftar widget tersimpan di perangkat.
-- Gesture pada header jam: geser kiri = panel widget, geser turun = fokus ke pencarian.
-- Notification Listener: **kerangka opsional** (belum ada fungsinya). Tidak aktif sebelum pengguna mengaktifkannya sendiri.
+Pola penggunaan mengikuti Niagara Launcher (kode, ikon, dan aset dibuat sendiri; tidak ada yang disalin dari aplikasi aslinya).
+- **Home**: wallpaper sistem terlihat dengan scrim gelap, jam dan tanggal di atas, **favorit berupa teks besar di bagian bawah** (jangkauan ibu jari). Notifikasi tampil sebagai titik di samping nama aplikasi.
+- **Semua aplikasi**: daftar A–Z berupa teks, pencarian di atas, dan **slider huruf di tepi kanan** dengan gelembung huruf besar serta getaran halus saat berpindah huruf.
+- **Menu tahan-lama** pada aplikasi: tambah/hapus favorit, naikkan/turunkan urutan favorit, info aplikasi, copot pemasangan.
+- **Gesture** di home: geser atas = semua aplikasi, geser bawah = cari (keyboard langsung muncul), geser kiri = widget, tekan lama = pengaturan.
+- **Pengaturan tampilan**: rata kiri/kanan, ikon aplikasi on/off, ukuran teks (kecil/normal/besar).
+- Widget host Android (pilih, konfigurasi, tampilkan, hapus). Daftar aplikasi diperbarui otomatis saat instal/hapus. Jam mengikuti format 12/24 jam. Tombol Home mengembalikan ke layar utama; Back tidak menutup launcher.
+- Notification Listener: hanya menghitung jumlah notifikasi per aplikasi untuk titik penanda; isi notifikasi tidak dibaca. Aktif hanya jika diizinkan pengguna.
 
 ## Persyaratan
 - Android Studio Ladybug atau lebih baru, JDK 17, Android SDK Platform 35.
@@ -34,8 +33,15 @@ Unit test: `gradle :app:testDebugUnitTest`.
 
 ## Izin dan privasi
 - Tidak memakai `QUERY_ALL_PACKAGES`. Daftar aplikasi diperoleh lewat deklarasi `<queries>` untuk intent launcher dan provider widget.
-- Notification Listener hanya aktif setelah pengguna memberi akses khusus di Settings Android, dan saat ini tidak membaca atau menyimpan apa pun.
+- Notification Listener hanya aktif setelah pengguna memberi akses khusus di Settings Android; hanya jumlah per paket yang dihitung (di memori), tidak ada isi yang dibaca atau disimpan. `REQUEST_DELETE_PACKAGES` hanya dipakai untuk dialog "Copot pemasangan".
 - Tidak ada analytics, iklan, atau pengiriman data ke server.
 
 ## Batas implementasi
-Belum ada: ikon aplikasi asli di daftar, drag-and-drop widget di homescreen, backup/sinkronisasi, badge notifikasi, dan Accessibility Service.
+Belum ada (fitur Niagara yang tidak ditiru): paket ikon, tema/warna kustom, pencarian web dan kontak, pengaturan gesture, panel notifikasi, fitur Pro, backup/sinkronisasi. Tampilan selalu gelap.
+
+
+## Audit keamanan dan perubahan
+- Pemindaian seluruh source dan konfigurasi dalam arsip tidak menemukan penggunaan SHA-1, `MessageDigest("SHA-1")`, atau referensi algoritma SHA-1. Karena tidak ada implementasi SHA-1 yang dapat diganti, tidak dibuat penggantian semu. Tidak ada alur hashing/checksum di versi ini.
+- Receiver perubahan paket didaftarkan sebagai `RECEIVER_NOT_EXPORTED` agar aplikasi lain tidak dapat memicu refresh daftar aplikasi melalui broadcast yang dipalsukan.
+- Pembukaan halaman pengaturan sistem kini juga menangani `SecurityException`, sehingga pembatasan OEM/perangkat tidak membuat launcher crash.
+- Verifikasi build otomatis belum dijalankan di lingkungan audit ini; gunakan Android Studio/JDK 17/Gradle 8.9 atau workflow GitHub Actions untuk memastikan kompilasi dan unit test.

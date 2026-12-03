@@ -71,4 +71,12 @@ class AppListModelTest {
     fun no_match_gives_no_rows() {
         assertTrue(buildRows(listOf(app("Chrome")), emptySet(), "xyz").isEmpty())
     }
+
+    @Test
+    fun ordered_favorites_follow_user_order_and_skip_missing() {
+        val a = app("Amazon")
+        val b = app("Bank")
+        val result = orderedFavorites(listOf(a, b), listOf("pkg.Bank", "pkg.Hilang", "pkg.Amazon"))
+        assertEquals(listOf(b, a), result)
+    }
 }

@@ -39,3 +39,6 @@ Audit dilakukan dengan membaca seluruh source. Build tidak dijalankan di lingkun
 - `LauncherNotificationListener` masih kerangka kosong. Pertimbangkan dihapus bila tidak dipakai (mengurangi permukaan izin).
 - `material-icons-extended` besar; bila ingin menekan ukuran debug, ganti ikon ke set inti.
 - Belum ada ikon aplikasi di daftar, drag-and-drop widget, dan test UI.
+
+## Tahap 2: tampilan ala Niagara
+Home gelap di atas wallpaper, favorit teks besar di bawah, daftar A–Z dengan slider huruf, menu tahan-lama, titik notifikasi, pengaturan tampilan. Tema dikunci gelap (tema terang/`values-night` dihapus). Daftar favorit kini berurutan (migrasi otomatis dari penyimpanan lama). Belum dikompilasi; periksa lewat Gradle Sync/GitHub Actions.
