@@ -7,18 +7,19 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 class AppRepository(private val context: Context) {
-    private val prefs = context.getSharedPreferences("launcher_preferences", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     @Suppress("DEPRECATION")
     fun loadApps(): List<AppInfo> {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        // Flag 0: hanya komponen yang aktif (MATCH_ALL ikut memuat aplikasi yang dinonaktifkan).
+        // Flag 0 hanya memuat komponen aktif.
         val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
         } else {
             pm.queryIntentActivities(intent, 0)
         }
+
         return resolved
             .mapNotNull { resolve ->
                 val info = resolve.activityInfo.applicationInfo
@@ -34,20 +35,20 @@ class AppRepository(private val context: Context) {
             .sortedWith { a, b -> a.label.compareTo(b.label, ignoreCase = true) }
     }
 
-    /** Urutan favorit sesuai pilihan pengguna. Mengimpor data lama (Set tanpa urutan) bila ada. */
+    /**
+     * Membaca urutan favorit baru. Jika belum ada, impor format lama berupa StringSet.
+     * StringSet lama tidak menyimpan urutan, sehingga diurutkan berdasarkan nama paket.
+     */
     fun loadFavoriteOrder(): List<String> {
-        val stored = prefs.getString(KEY_ORDER, null)
-        if (stored != null) return stored.split('\n').filter { it.isNotBlank() }
+        val storedOrder = prefs.getString(KEY_ORDERED, null)
+        if (storedOrder != null) {
+            return storedOrder.split('\n').filter { it.isNotBlank() }
+        }
         return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().sorted()
     }
 
-    /** Favorit berurutan (urutan = urutan tampil di home). */
-    fun loadFavorites(): List<String> {
-        val ordered = prefs.getString(KEY_ORDERED, null)
-        if (ordered != null) return ordered.split('\n').filter { it.isNotBlank() }
-        // Migrasi dari versi lama yang menyimpan StringSet tanpa urutan.
-        return prefs.getStringSet("favorites", emptySet())?.sorted() ?: emptyList()
-    }
+    /** Favorit dalam urutan tampilan yang dipilih pengguna. */
+    fun loadFavorites(): List<String> = loadFavoriteOrder()
 
     fun toggleFavorite(packageName: String) {
         val current = loadFavorites()
@@ -68,5 +69,9 @@ class AppRepository(private val context: Context) {
         prefs.edit().putString(KEY_ORDERED, list.joinToString("\n")).apply()
     }
 
-    private companion object { const val KEY_ORDERED = "favorites_ordered" }
+    private companion object {
+        const val PREFERENCES_NAME = "launcher_preferences"
+        const val KEY_ORDERED = "favorites_ordered"
+        const val KEY_LEGACY = "favorites"
+    }
 }
