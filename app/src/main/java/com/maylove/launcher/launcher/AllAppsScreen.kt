@@ -1,5 +1,13 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -43,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -103,7 +112,7 @@ internal fun AllAppsScreen(
 
     LaunchedEffect(initialLetter, indexes) {
         if (initialLetter != null && !searching) {
-            indexes[initialLetter]?.let { index -> listState.scrollToItem(index) }
+            indexes[initialLetter]?.let { index -> listState.animateScrollToItem(index) }
         }
     }
 
@@ -233,7 +242,7 @@ internal fun AllAppsScreen(
                                     if (letter != null) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         indexes[letter]?.let { index ->
-                                            scope.launch { listState.scrollToItem(index) }
+                                            scope.launch { listState.animateScrollToItem(index) }
                                         }
                                     }
                                 }
@@ -245,19 +254,21 @@ internal fun AllAppsScreen(
         }
 
         // Gelembung huruf besar saat menggeser indeks alfabet
-        activeLetter?.let { letter ->
+        AnimatedVisibility(
+            visible = activeLetter != null,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 56.dp),
+            enter = fadeIn() + scaleIn(initialScale = 0.72f),
+            exit = fadeOut() + scaleOut(targetScale = 0.82f)
+        ) {
             Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 56.dp)
-                    .size(80.dp)
+                Modifier.size(80.dp)
                     .clip(CircleShape)
-                    .background(Color(0xDD315C55)),
+                    .background(Color(0xE62A202D)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    letter.toString(),
-                    color = Color.White,
+                    activeLetter?.toString().orEmpty(),
+                    color = Color(0xFFFFB5D6),
                     fontSize = 38.sp,
                     fontWeight = FontWeight.Light
                 )
@@ -273,6 +284,11 @@ internal fun AllAppsScreen(
 @Composable
 private fun AlphabetSlider(letters: List<Char>, onActive: (Char?) -> Unit) {
     var heightPx by remember { mutableStateOf(1) }
+    var selectedLetter by remember { mutableStateOf<Char?>(null) }
+    fun activate(letter: Char?) {
+        selectedLetter = letter
+        onActive(letter)
+    }
     fun letterAt(y: Float): Char {
         val index = (y / heightPx * letters.size).toInt().coerceIn(0, letters.size - 1)
         return letters[index]
@@ -284,20 +300,20 @@ private fun AlphabetSlider(letters: List<Char>, onActive: (Char?) -> Unit) {
             .onSizeChanged { heightPx = it.height.coerceAtLeast(1) }
             .pointerInput(letters) {
                 detectTapGestures(onPress = { offset ->
-                    onActive(letterAt(offset.y))
+                    activate(letterAt(offset.y))
                     tryAwaitRelease()
-                    onActive(null)
+                    activate(null)
                 })
             }
             .pointerInput(letters) {
                 detectDragGestures(
-                    onDragStart = { offset -> onActive(letterAt(offset.y)) },
+                    onDragStart = { offset -> activate(letterAt(offset.y)) },
                     onDrag = { change, _ ->
                         change.consume()
-                        onActive(letterAt(change.position.y))
+                        activate(letterAt(change.position.y))
                     },
-                    onDragEnd = { onActive(null) },
-                    onDragCancel = { onActive(null) }
+                    onDragEnd = { activate(null) },
+                    onDragCancel = { activate(null) }
                 )
             },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -308,11 +324,22 @@ private fun AlphabetSlider(letters: List<Char>, onActive: (Char?) -> Unit) {
                 Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                val selected = selectedLetter == letter
+                val scale by animateFloatAsState(
+                    targetValue = if (selected) 1.3f else 1f,
+                    animationSpec = spring(dampingRatio = 0.52f, stiffness = 520f),
+                    label = "alphabet-index-scale"
+                )
+                val tint by animateColorAsState(
+                    targetValue = if (selected) Color(0xFFFF9BCB) else Color(0xCCFFFFFF),
+                    label = "alphabet-index-tint"
+                )
                 Text(
                     letter.toString(),
                     fontSize = 11.sp,
-                    color = Color(0xCCFFFFFF),
-                    fontWeight = FontWeight.Medium
+                    color = tint,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale)
                 )
             }
         }
