@@ -1405,21 +1405,39 @@ private fun ToggleRow(
 
 @Composable
 private fun NavRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+    // Productivity actions are rendered as clearly visible, full-width buttons.
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(SettingsCardSoft)
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = SettingsText, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(16.dp))
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(SettingsPill),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = SettingsAccent, modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = SettingsText, fontSize = 15.sp)
+            Text(title, color = SettingsText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             if (subtitle != null) {
-                Text(subtitle, color = SettingsMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(subtitle, color = SettingsMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
             }
         }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = SettingsMuted,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
