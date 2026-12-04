@@ -42,6 +42,7 @@ fun LauncherHome(
     var query by rememberSaveable { mutableStateOf("") }
     var showWidgetPicker by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
+    var pendingLetter by remember { mutableStateOf<Char?>(null) }
     val listState = rememberLazyListState()
     val counts by NotificationCounts.counts.collectAsState()
 
@@ -85,7 +86,13 @@ fun LauncherHome(
             onToggleFavorite = onToggleFavorite,
             onMoveFavorite = onMoveFavorite,
             onOpenAllApps = { withSearch ->
+                pendingLetter = null
                 focusSearch = withSearch
+                screen = Screen.AllApps
+            },
+            onOpenLetter = { letter ->
+                pendingLetter = letter
+                focusSearch = false
                 screen = Screen.AllApps
             },
             onOpenWidgets = { screen = Screen.Widgets },
@@ -101,6 +108,7 @@ fun LauncherHome(
             settings = settings,
             counts = counts,
             focusSearch = focusSearch,
+            initialLetter = pendingLetter,
             listState = listState,
             onLaunch = { launchApp(context, it) },
             onToggleFavorite = onToggleFavorite,

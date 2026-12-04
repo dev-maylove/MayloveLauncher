@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maylove.launcher.apps.AppInfo
-import com.maylove.launcher.apps.sectionLetter
 import com.maylove.launcher.settings.LauncherSettings
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,8 +47,8 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /**
- * Home bergaya launcher minimalis: jam, pencarian cepat, favorit, lalu daftar aplikasi
- * alfabetis dalam satu alur gulir. Tidak menggunakan aset atau kode dari Niagara.
+ * Home minimalis: jam, pencarian cepat, hanya aplikasi favorit, dan indeks alfabet
+ * di tepi kanan untuk membuka daftar aplikasi pada huruf yang dipilih.
  */
 @Composable
 internal fun HomeScreen(
@@ -59,6 +60,7 @@ internal fun HomeScreen(
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
     onOpenAllApps: (focusSearch: Boolean) -> Unit,
+    onOpenLetter: (Char) -> Unit,
     onOpenWidgets: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -74,13 +76,10 @@ internal fun HomeScreen(
     }
     val timeText = AndroidDateFormat.getTimeFormat(context).format(Date(nowMillis))
     val end = settings.alignEnd
-    val favoritePackages = remember(favoriteApps) { favoriteApps.mapTo(mutableSetOf()) { it.packageName } }
-    val remainingApps = remember(apps, favoritePackages) {
-        apps.filterNot { it.packageName in favoritePackages }
-    }
-    val groups = remember(remainingApps) {
-        remainingApps.groupBy { sectionLetter(it.label) }
-            .toSortedMap(compareBy { if (it == '#') Char.MAX_VALUE else it })
+    val alphabet = remember(apps) {
+        apps.mapNotNull { it.label.trim().firstOrNull()?.let { ch ->
+            if (ch.isLetter()) ch.uppercaseChar() else '#'
+        } }.distinct().sortedWith(compareBy { if (it == '#') Char.MAX_VALUE else it })
     }
 
     Box(
@@ -112,7 +111,7 @@ internal fun HomeScreen(
     ) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .padding(horizontal = 26.dp, vertical = 18.dp)
+                .padding(start = 12.dp, end = 26.dp, top = 18.dp, bottom = 18.dp)
         ) {
             Column(
                 Modifier.fillMaxWidth(),
@@ -150,7 +149,7 @@ internal fun HomeScreen(
             }
 
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 30.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
             ) {
@@ -180,62 +179,41 @@ internal fun HomeScreen(
                 } else {
                     item(key = "empty_favorites") {
                         Text(
-                            "Tahan nama aplikasi untuk menambahkannya ke favorit.",
+                            "Belum ada aplikasi favorit. Buka daftar aplikasi melalui pencarian, lalu tahan aplikasi untuk menambahkannya ke favorit.",
                             color = Color(0x99FFFFFF),
                             fontSize = 13.sp,
                             modifier = Modifier.padding(vertical = 14.dp)
                         )
                     }
                 }
+            }
+        }
 
-                item(key = "apps_title") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+        // Indeks alfabet di tepi kanan. Mengetuk huruf membuka daftar aplikasi
+        // langsung pada bagian huruf yang dipilih.
+        if (alphabet.isNotEmpty()) {
+            Column(
+                Modifier.align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .padding(start = 5.dp, top = 92.dp, bottom = 92.dp)
+                    .width(26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                alphabet.forEach { letter ->
+                    Box(
+                        Modifier.weight(1f)
+                            .fillMaxWidth()
+                            .clickable { onOpenLetter(letter) }
+                            .padding(vertical = 2.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            "APLIKASI",
-                            color = Color(0x99FFFFFF),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.4.sp,
-                            modifier = Modifier.weight(1f)
+                            letter.toString(),
+                            color = Color(0xCCFFFFFF),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium
                         )
-                        Text(
-                            "A–Z",
-                            color = Color(0x88FFFFFF),
-                            fontSize = 11.sp,
-                            modifier = Modifier.clickable { onOpenAllApps(false) }.padding(6.dp)
-                        )
-                    }
-                }
-
-                if (groups.isEmpty()) {
-                    item(key = "no_apps") {
-                        Text("Belum ada aplikasi yang tersedia.", color = Color(0x99FFFFFF), fontSize = 14.sp)
-                    }
-                } else {
-                    groups.forEach { (letter, entries) ->
-                        item(key = "letter_$letter") {
-                            Text(
-                                letter.toString(),
-                                color = Color(0x99FFFFFF),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp, start = 4.dp)
-                            )
-                        }
-                        items(entries, key = { "app_${it.packageName}" }) { app ->
-                            AppEntry(
-                                app = app,
-                                isFavorite = false,
-                                settings = settings,
-                                notificationCount = counts[app.packageName] ?: 0,
-                                large = false,
-                                onLaunch = { onLaunch(app.packageName) },
-                                onToggleFavorite = { onToggleFavorite(app.packageName) }
-                            )
-                        }
                     }
                 }
             }

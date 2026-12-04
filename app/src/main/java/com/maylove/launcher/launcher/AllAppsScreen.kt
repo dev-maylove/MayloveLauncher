@@ -74,6 +74,7 @@ internal fun AllAppsScreen(
     settings: LauncherSettings,
     counts: Map<String, Int>,
     focusSearch: Boolean,
+    initialLetter: Char?,
     listState: LazyListState,
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
@@ -97,6 +98,12 @@ internal fun AllAppsScreen(
         if (focusSearch) {
             focusRequester.requestFocus()
             keyboard?.show()
+        }
+    }
+
+    LaunchedEffect(initialLetter, indexes) {
+        if (initialLetter != null && !searching) {
+            indexes[initialLetter]?.let { index -> listState.scrollToItem(index) }
         }
     }
 
