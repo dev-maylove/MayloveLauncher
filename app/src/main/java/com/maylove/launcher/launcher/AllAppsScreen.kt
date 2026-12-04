@@ -284,23 +284,11 @@ internal fun AllAppsScreen(
                         )
                     }
 
-                    // Bubble huruf di sebelah rail kiri
-                    AnimatedVisibility(
-                        visible = activeLetter != null && !searching,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 36.dp),
-                        enter = fadeIn(tween(90)) + scaleIn(
-                            initialScale = 0.55f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
-                        ),
-                        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.75f)
-                    ) {
+                    if (activeLetter != null && !searching) {
                         Box(
                             Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 36.dp)
                                 .size(54.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xE6E91E63)),
