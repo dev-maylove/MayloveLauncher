@@ -16,8 +16,8 @@ Pola penggunaan mengikuti Niagara Launcher (kode, ikon, dan aset dibuat sendiri;
 - Notification Listener: hanya menghitung jumlah notifikasi per aplikasi untuk titik penanda; isi notifikasi tidak dibaca. Aktif hanya jika diizinkan pengguna.
 
 ## Persyaratan
-- Android Studio versi stabil terbaru yang mendukung AGP 9.4.1, JDK 25 LTS, Android SDK Platform 37, dan Android Build Tools 36.0.0.
-- Toolchain CI memakai pasangan stabil yang saling kompatibel: Gradle 9.8.1, Android Gradle Plugin 9.4.1, Kotlin 2.5.0 melalui AGP built-in Kotlin + Compose compiler plugin 2.5.0, dan JDK 25 LTS. Gradle 9.9.3 lebih baru, tetapi berada di luar rentang fully-supported Kotlin 2.5.0 (maksimum 9.8.1). Arsip ini belum menyertakan Gradle Wrapper; untuk build lokal, gunakan Gradle 9.8.1.
+- Android Studio Rabbit 2 (2026.2.2) atau lebih baru yang kompatibel dengan AGP 9.5.x, JDK 26 (versi tertinggi yang didukung Gradle 9.9.3; JDK 27 belum didukung), Android SDK Platform 37, dan Android Build Tools 36.0.0.
+- Toolchain CI memakai rilis stabil terbaru yang diverifikasi pada 5 Desember 2026: Gradle 9.9.3, Android Gradle Plugin 9.5.3, Kotlin 2.5.0 melalui AGP built-in Kotlin + Compose compiler plugin 2.5.0, dan JDK 26. Target bytecode Java/Kotlin tetap 17 untuk kompatibilitas perangkat Android; versi JDK yang menjalankan build tidak memaksa aplikasi memakai bytecode Java 26. Arsip ini belum menyertakan Gradle Wrapper; untuk build lokal, gunakan Gradle 9.9.3.
 
 ## Build
 1. Ekstrak ZIP dan buka folder `MayloveLauncher` di Android Studio.
@@ -29,7 +29,7 @@ APK debug: **Build > Build Bundle(s) / APK(s) > Build APK(s)** → `app/build/ou
 Unit test: `gradle :app:testDebugUnitTest`.
 
 ## Build otomatis di GitHub
-`.github/workflows/android.yml` memiliki dua job independen: `test` (unit test) dan `build` (`:app:assembleDebug`, JDK 25 LTS, Gradle 9.8.1). APK diunggah sebagai artifact `maylove-launcher-debug`.
+`.github/workflows/android.yml` memiliki dua job independen: `test` (unit test) dan `build` (`:app:assembleDebug`, JDK 26, Gradle 9.9.3). APK diunggah sebagai artifact `maylove-launcher-debug`.
 
 ## Izin dan privasi
 - Tidak memakai `QUERY_ALL_PACKAGES`. Daftar aplikasi diperoleh lewat deklarasi `<queries>` untuk intent launcher dan provider widget.

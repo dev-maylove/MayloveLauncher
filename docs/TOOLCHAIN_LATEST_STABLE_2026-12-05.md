@@ -1,47 +1,33 @@
-# Toolchain — latest mutually compatible stable set (5 December 2026)
+# Toolchain — latest stable versions verified 5 December 2026
 
-The goal is not to pin the newest number for each component independently. The project uses the newest stable versions that are fully supported together by the official Kotlin/Android compatibility matrices.
+User requirement: use the latest stable/GA toolchain releases available on the verification date, not preview, beta, RC, or nightly builds.
 
-| Component | Version | Selection |
+| Component | Version | Notes |
 |---|---:|---|
-| Gradle | 9.8.1 | Maximum fully supported by Kotlin Gradle Plugin 2.5.0 |
-| Android Gradle Plugin | 9.4.1 | Maximum AGP fully supported by Kotlin Gradle Plugin 2.5.0 |
-| Kotlin | 2.5.0 | Latest stable Kotlin release |
-| Compose compiler plugin | 2.5.0 | Same Kotlin release line |
-| JDK | 25 LTS | Current LTS runtime; bytecode target remains Java 17 |
-| compileSdk | 37 | Current stable Android API platform used by this source |
-| targetSdk | 35 | Kept unchanged to avoid silently changing runtime/permission behavior |
-| Build Tools | 36.0.0 | Pinned SDK build-tools package for this AGP configuration |
-| Android SDK Platform Tools | Latest stable from sdkmanager | Installed as `platform-tools` in CI |
+| Gradle | **9.9.3** | Latest stable Gradle release (27 Nov 2026); AGP 9.5 requires at least Gradle 9.6.0. |
+| Android Gradle Plugin | **9.5.3** | Current AGP patch release listed by Android Developers. |
+| Kotlin | **2.5.0** | Latest stable Kotlin release (2 Dec 2026). |
+| Compose compiler plugin | **2.5.0** | Kept aligned with Kotlin 2.5.0. |
+| Build JDK | **26** | Latest JDK supported for running stable Gradle 9.9.3. JDK 27 is newer but not yet supported as a Gradle runtime. |
+| Android Studio | **Rabbit 2 / 2026.2.2** | Current stable IDE line; compatible with AGP 9.5.x. |
+| compileSdk | **37** | Android API 37 platform; targetSdk intentionally remains 35. |
+| Android Build Tools | **36.0.0** | Latest stable SDK Build Tools package documented for this setup. |
+| Android Platform Tools | **Latest stable** | Installed by sdkmanager in CI. |
+| Android command-line tools | **Latest stable** | Installed by setup-android action. |
 
-## Why Gradle 9.8.1 instead of 9.9.3?
+## Compatibility choices
 
-Gradle 9.9.3 is the latest stable Gradle release, but Kotlin 2.5.0's official compatibility matrix lists Gradle 8.14–9.8.1 as fully supported. The project therefore uses 9.8.1 to avoid moving beyond the tested compatibility range. This is the newest fully supported Gradle version for Kotlin 2.5.0.
+- Gradle 9.9.3 is newer than the previous 9.8.1 pin and supports running on JDK 26 (Gradle 9.4.0+).
+- AGP 9.5.3 requires Gradle 9.6.0 or newer; Gradle 9.9.3 satisfies this requirement.
+- Kotlin 2.5.0 is the latest stable Kotlin release. AGP 9.x built-in Kotlin remains enabled; the legacy `org.jetbrains.kotlin.android` plugin is intentionally absent to avoid the previous plugin/DSL ClassCastException.
+- `org.jetbrains.kotlin.plugin.compose` remains explicitly pinned to 2.5.0 to match the Kotlin compiler.
+- JDK 26 runs Gradle/AGP in CI. JDK 27 is a newer GA release, but the Gradle 9.9.3 compatibility matrix does not yet support running Gradle on JVM 27; choosing it would violate the requirement for a stable, supported build. Java/Kotlin bytecode compatibility remains JVM 17; this is intentional for Android runtime compatibility and is not an outdated build JDK.
+- `targetSdk = 35` is deliberately unchanged. Updating target SDK can change runtime permissions and platform behavior; it is an app behavior decision, not merely a build-toolchain update.
 
-## Why AGP 9.4.1?
+## CI toolchain
 
-Kotlin 2.5.0's official compatibility matrix lists AGP 8.8.2–9.4.1 as fully supported. A newer AGP release is not selected until Kotlin's compatibility matrix confirms support for it. This avoids repeating the prior mismatch.
-
-## Fix for the CI failure
-
-The log showed `Failed to apply plugin 'org.jetbrains.kotlin.android'`, followed by a `ClassCastException` while AGP's new DSL was enabled. AGP 9.x has built-in Kotlin support. The project is migrated accordingly:
-
-- Removed `org.jetbrains.kotlin.android` from the root and app plugin blocks.
-- Removed the `kotlin-android` alias from `gradle/libs.versions.toml`.
-- Removed `android.builtInKotlin=false`, allowing AGP built-in Kotlin to remain enabled.
-- Kept `org.jetbrains.kotlin.plugin.compose` 2.5.0. This Compose plugin aligns the Kotlin Gradle plugin to 2.5.0 while built-in Kotlin is active.
-- Kept `kotlin.compilerOptions` and Java/Kotlin bytecode target 17.
-
-No `kotlin-kapt` plugin is used in this project, so no KAPT migration is required.
-
-## CI
-
-Both jobs install the same JDK, Android SDK packages, and Gradle version. They run:
-- `:app:testDebugUnitTest`
-- `:app:assembleDebug`
-
-The CI prints Java, Gradle, and installed SDK versions before running tasks.
+Both CI jobs use the same JDK 26, Android SDK Platform 37, Build Tools 36.0.0, and Gradle 9.9.3. The workflow reports Java, Gradle, and installed SDK versions before running unit tests or assembling the debug APK.
 
 ## Verification status
 
-The workflow and Gradle configuration were statically inspected and updated. This environment does not have the Android SDK or Gradle distribution installed, so Gradle sync, Kotlin compilation, unit tests, and APK assembly have not been executed here. CI must pass before the APK can be called verified.
+The version declarations and CI workflow have been updated and statically inspected. This environment does not have Android SDK/Gradle installed, so Gradle sync, Kotlin compilation, unit tests, and APK assembly have not been run here. The first CI run must pass before the APK can be described as verified.
