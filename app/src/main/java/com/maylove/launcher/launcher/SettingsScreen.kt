@@ -1101,10 +1101,10 @@ private fun AdvancedPage(
         ) {
             Toast.makeText(
                 context,
-                "MaYlove Launcher ${BuildConfig.VERSION_NAME}
+                """MaYlove Launcher ${BuildConfig.VERSION_NAME}
 • Themes & Productivity menus
 • Alphabet index & animations
-• Settings redesign",
+• Settings redesign""",
                 Toast.LENGTH_LONG
             ).show()
         }

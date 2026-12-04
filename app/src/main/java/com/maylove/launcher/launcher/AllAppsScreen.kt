@@ -285,7 +285,7 @@ internal fun AllAppsScreen(
                     }
 
                     // Bubble huruf di sebelah rail kiri
-                    AnimatedVisibility(
+                    this@Column.AnimatedVisibility(
                         visible = activeLetter != null && !searching,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
