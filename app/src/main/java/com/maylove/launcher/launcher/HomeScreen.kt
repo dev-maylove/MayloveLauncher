@@ -26,8 +26,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +62,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -137,21 +136,23 @@ internal fun HomeScreen(
             }
             // Observer gesture tidak mengonsumsi event, sehingga scroll dan klik anak tetap normal.
             .pointerInput(motion.enableParallax) {
-                if (!motion.enableParallax) return@pointerInput
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    do {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: continue
-                        val w = size.width.toFloat().coerceAtLeast(1f)
-                        val h = size.height.toFloat().coerceAtLeast(1f)
-                        val targetX = ((change.position.x / w) - 0.5f) * 10f
-                        val targetY = ((change.position.y / h) - 0.5f) * 8f
-                        parallaxTargetX = targetX
-                        parallaxTargetY = targetY
-                    } while (event.changes.any { it.pressed })
-                    parallaxTargetX = 0f
-                    parallaxTargetY = 0f
+                if (motion.enableParallax) {
+                    // Observe the Initial pass without consuming events, preserving child clicks/scroll.
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val pressedChange = event.changes.firstOrNull { it.pressed }
+                            if (pressedChange != null) {
+                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                val h = size.height.toFloat().coerceAtLeast(1f)
+                                parallaxTargetX = ((pressedChange.position.x / w) - 0.5f) * 10f
+                                parallaxTargetY = ((pressedChange.position.y / h) - 0.5f) * 8f
+                            } else {
+                                parallaxTargetX = 0f
+                                parallaxTargetY = 0f
+                            }
+                        }
+                    }
                 }
             }
     ) {
