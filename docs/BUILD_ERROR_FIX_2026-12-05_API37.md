@@ -1,20 +1,46 @@
-# Build fix — Android SDK platform package
+# Build fix — compileSdk 37.2 (Android 17 QPR2)
 
-## Root cause
-The GitHub Actions logs show both jobs fail during SDK package installation:
-`Failed to find package 'platforms;android-37'`.
+## Root cause (from CI log `checkDebugAarMetadata`)
 
-The app also declared `compileSdk = 37`, so changing only the workflow would not be sufficient.
+Multiple AndroidX / Compose AARs (e.g. `material3-android:1.5.0`, `core-ktx:1.19.1`, Compose UI 1.13.x) declare:
 
-## Changes
-- Set `compileSdk` to Android API 36.
-- Install `platforms;android-36` in both the Unit tests and Build debug APK jobs.
-- Keep Build Tools `36.0.0` and Platform Tools installation.
-- Keep the existing Gradle, AGP, Kotlin, JDK, and Compose versions unchanged; this failure occurs before Gradle starts.
+> requires libraries and applications that depend on it to compile against version **37 or later** of the Android APIs.  
+> `:app` is currently compiled against **android-36**.  
+> Recommended action: Update this project to use a newer `compileSdk` of at least 37, **for example 37.2**.
 
-Android's official SDK platform release notes currently identify Android 16 / API 36 as the stable platform. API 37 is not available in the stable SDK repository used by this workflow.
+The previous attempt that only installed `platforms;android-36` (or the non-existent package name `platforms;android-37`) therefore still failed.
+
+## Correct package names (verified from `sdkmanager --list_installed` on the runner)
+
+| Package                    | Present on runner |
+|----------------------------|-------------------|
+| `platforms;android-36`     | yes               |
+| `platforms;android-37`     | **no**            |
+| `platforms;android-37.0`   | yes               |
+| `platforms;android-37.1`   | yes               |
+| `platforms;android-37.2`   | yes (recommended) |
+
+## Changes applied
+
+1. **`app/build.gradle.kts`** — use the AGP 9 minor-API DSL required for 37.2:
+
+```kotlin
+compileSdk {
+    version = release(37) {
+        minorApiLevel = 2
+    }
+}
+```
+
+2. **`.github/workflows/android.yml`** (both jobs) — install the matching platform:
+
+```bash
+sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
+```
+
+3. `targetSdk` intentionally left at **35** so runtime behaviour does not change.
 
 ## Validation
-- Static check: no remaining `android-37` or `compileSdk = 37` references in build configuration.
-- ZIP integrity checked after packaging.
-- GitHub Actions and APK compilation must still be run remotely to confirm the full build.
+
+- Static: no remaining `compileSdk = 36` or `platforms;android-36` / `platforms;android-37` references.
+- The first successful CI run after this change is the definitive confirmation.

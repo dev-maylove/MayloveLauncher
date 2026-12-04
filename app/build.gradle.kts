@@ -8,7 +8,12 @@ plugins {
 
 android {
     namespace = "com.maylove.launcher"
-    compileSdk = 36
+    // Android 17 QPR2 (API 37.2) — required by current Compose / androidx AARs
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
