@@ -16,8 +16,8 @@ Pola penggunaan mengikuti Niagara Launcher (kode, ikon, dan aset dibuat sendiri;
 - Notification Listener: hanya menghitung jumlah notifikasi per aplikasi untuk titik penanda; isi notifikasi tidak dibaca. Aktif hanya jika diizinkan pengguna.
 
 ## Persyaratan
-- Android Studio Ladybug atau lebih baru, JDK 17, Android SDK Platform 35.
-- Gradle wrapper belum disertakan. Buat sekali dengan `gradle wrapper --gradle-version 8.9` (atau biarkan Android Studio membuatnya), lalu commit folder `gradle/` dan file `gradlew`.
+- Android Studio versi terbaru, JDK 17 atau lebih baru, Android SDK Platform 35.
+- Build CI menggunakan Gradle 9.9.3, Android Gradle Plugin 9.4.1, Kotlin 2.5.0, dan JDK 17. Arsip ini belum menyertakan Gradle Wrapper; untuk build lokal, gunakan instalasi Gradle 9.9.3.
 
 ## Build
 1. Ekstrak ZIP dan buka folder `MayloveLauncher` di Android Studio.
@@ -29,7 +29,7 @@ APK debug: **Build > Build Bundle(s) / APK(s) > Build APK(s)** → `app/build/ou
 Unit test: `gradle :app:testDebugUnitTest`.
 
 ## Build otomatis di GitHub
-`.github/workflows/android.yml` memiliki dua job independen: `test` (unit test) dan `build` (`:app:assembleDebug`, JDK 17, Gradle 8.9). APK diunggah sebagai artifact `maylove-launcher-debug`.
+`.github/workflows/android.yml` memiliki dua job independen: `test` (unit test) dan `build` (`:app:assembleDebug`, JDK 17, Gradle 9.9.3). APK diunggah sebagai artifact `maylove-launcher-debug`.
 
 ## Izin dan privasi
 - Tidak memakai `QUERY_ALL_PACKAGES`. Daftar aplikasi diperoleh lewat deklarasi `<queries>` untuk intent launcher dan provider widget.
@@ -44,7 +44,7 @@ Belum tersedia: paket ikon, tema/warna kustom, pencarian web dan kontak, gesture
 - Pemindaian seluruh source dan konfigurasi dalam arsip tidak menemukan penggunaan SHA-1, `MessageDigest("SHA-1")`, atau referensi algoritma SHA-1. Karena tidak ada implementasi SHA-1 yang dapat diganti, tidak dibuat penggantian semu. Tidak ada alur hashing/checksum di versi ini.
 - Receiver perubahan paket didaftarkan sebagai `RECEIVER_NOT_EXPORTED` agar aplikasi lain tidak dapat memicu refresh daftar aplikasi melalui broadcast yang dipalsukan.
 - Pembukaan halaman pengaturan sistem kini juga menangani `SecurityException`, sehingga pembatasan OEM/perangkat tidak membuat launcher crash.
-- Verifikasi build otomatis belum dijalankan di lingkungan audit ini; gunakan Android Studio/JDK 17/Gradle 8.9 atau workflow GitHub Actions untuk memastikan kompilasi dan unit test.
+- Verifikasi build otomatis belum dijalankan di lingkungan audit ini; gunakan Android Studio/JDK 17/Gradle 9.9.3 atau workflow GitHub Actions untuk memastikan kompilasi dan unit test.
 
 ## Audit & polish 3 Desember 2026
 Lihat `docs/AUDIT_2026-12-03.md`. Ringkas:

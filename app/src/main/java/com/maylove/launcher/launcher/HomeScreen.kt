@@ -113,8 +113,18 @@ internal fun HomeScreen(
         SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(now))
     }
     var activeLetter by remember { mutableStateOf<Char?>(null) }
-    val parallaxX = remember { Animatable(0f) }
-    val parallaxY = remember { Animatable(0f) }
+    var parallaxTargetX by remember { mutableFloatStateOf(0f) }
+    var parallaxTargetY by remember { mutableFloatStateOf(0f) }
+    val parallaxX by animateFloatAsState(
+        targetValue = parallaxTargetX,
+        animationSpec = spring(stiffness = 180f, dampingRatio = 0.72f),
+        label = "wallpaper-parallax-x"
+    )
+    val parallaxY by animateFloatAsState(
+        targetValue = parallaxTargetY,
+        animationSpec = spring(stiffness = 180f, dampingRatio = 0.72f),
+        label = "wallpaper-parallax-y"
+    )
 
     Box(
         Modifier
@@ -137,11 +147,11 @@ internal fun HomeScreen(
                         val h = size.height.toFloat().coerceAtLeast(1f)
                         val targetX = ((change.position.x / w) - 0.5f) * 10f
                         val targetY = ((change.position.y / h) - 0.5f) * 8f
-                        parallaxX.snapTo(targetX)
-                        parallaxY.snapTo(targetY)
+                        parallaxTargetX = targetX
+                        parallaxTargetY = targetY
                     } while (event.changes.any { it.pressed })
-                    parallaxX.animateTo(0f, spring(stiffness = 180f, dampingRatio = 0.72f))
-                    parallaxY.animateTo(0f, spring(stiffness = 180f, dampingRatio = 0.72f))
+                    parallaxTargetX = 0f
+                    parallaxTargetY = 0f
                 }
             }
     ) {
@@ -160,8 +170,8 @@ internal fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationX = if (motion.enableParallax) parallaxX.value else 0f
-                    translationY = if (motion.enableParallax) parallaxY.value else 0f
+                    translationX = if (motion.enableParallax) parallaxX else 0f
+                    translationY = if (motion.enableParallax) parallaxY else 0f
                     scaleX = if (motion.enableParallax) 1.035f else 1.01f
                     scaleY = if (motion.enableParallax) 1.035f else 1.01f
                 }
