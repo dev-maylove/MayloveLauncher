@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import android.app.ActivityOptions
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
@@ -110,6 +111,8 @@ fun LauncherHome(
         }
     }
 
+    ProvideAdaptiveMotion {
+    val motion = LocalAdaptiveMotion.current
     AnimatedContent(
         targetState = screen,
         modifier = Modifier.fillMaxSize(),
@@ -126,52 +129,52 @@ fun LauncherHome(
             when {
                 // Home → AllApps: daftar naik dari bawah + fade
                 initialState == Screen.Home && targetState == Screen.AllApps -> {
-                    (fadeIn(tween(220)) + slideInVertically(
+                    (fadeIn(tween((220 * motion.durationScale).toInt().coerceAtLeast(90))) + slideInVertically(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
+                            stiffness = motion.springStiffness
                         ),
                         initialOffsetY = { it / 8 }
                     ) + scaleIn(
                         initialScale = 0.97f,
-                        animationSpec = tween(240)
+                        animationSpec = tween((240 * motion.durationScale).toInt().coerceAtLeast(100))
                     )) togetherWith (
-                        fadeOut(tween(160)) + scaleOut(targetScale = 0.98f, animationSpec = tween(160))
+                        fadeOut(tween((160 * motion.durationScale).toInt().coerceAtLeast(80))) + scaleOut(targetScale = 0.98f, animationSpec = tween((160 * motion.durationScale).toInt().coerceAtLeast(80)))
                     )
                 }
                 // AllApps → Home: turun + fade
                 initialState == Screen.AllApps && targetState == Screen.Home -> {
-                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.98f, animationSpec = tween(220))) togetherWith (
-                        fadeOut(tween(180)) + slideOutVertically(
-                            animationSpec = tween(200),
+                    (fadeIn(tween((200 * motion.durationScale).toInt().coerceAtLeast(90))) + scaleIn(initialScale = 0.98f, animationSpec = tween((220 * motion.durationScale).toInt().coerceAtLeast(90)))) togetherWith (
+                        fadeOut(tween((180 * motion.durationScale).toInt().coerceAtLeast(80))) + slideOutVertically(
+                            animationSpec = tween((200 * motion.durationScale).toInt().coerceAtLeast(90)),
                             targetOffsetY = { it / 10 }
-                        ) + scaleOut(targetScale = 0.97f, animationSpec = tween(180))
+                        ) + scaleOut(targetScale = 0.97f, animationSpec = tween((180 * motion.durationScale).toInt().coerceAtLeast(80)))
                     )
                 }
                 // Settings / Widgets: geser horizontal
                 forward -> {
                     (slideInHorizontally(
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        animationSpec = spring(stiffness = motion.springStiffness),
                         initialOffsetX = { it / 5 }
-                    ) + fadeIn(tween(220))) togetherWith (
+                    ) + fadeIn(tween((220 * motion.durationScale).toInt().coerceAtLeast(90)))) togetherWith (
                         slideOutHorizontally(
-                            animationSpec = tween(180),
+                            animationSpec = tween((180 * motion.durationScale).toInt().coerceAtLeast(80)),
                             targetOffsetX = { -it / 8 }
-                        ) + fadeOut(tween(160))
+                        ) + fadeOut(tween((160 * motion.durationScale).toInt().coerceAtLeast(80)))
                     )
                 }
                 backward -> {
                     (slideInHorizontally(
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        animationSpec = spring(stiffness = motion.springStiffness),
                         initialOffsetX = { -it / 5 }
-                    ) + fadeIn(tween(220))) togetherWith (
+                    ) + fadeIn(tween((220 * motion.durationScale).toInt().coerceAtLeast(90)))) togetherWith (
                         slideOutHorizontally(
-                            animationSpec = tween(180),
+                            animationSpec = tween((180 * motion.durationScale).toInt().coerceAtLeast(80)),
                             targetOffsetX = { it / 8 }
-                        ) + fadeOut(tween(160))
+                        ) + fadeOut(tween((160 * motion.durationScale).toInt().coerceAtLeast(80)))
                     )
                 }
-                else -> fadeIn(tween(200)) togetherWith fadeOut(tween(160))
+                else -> fadeIn(tween((200 * motion.durationScale).toInt().coerceAtLeast(90))) togetherWith fadeOut(tween((160 * motion.durationScale).toInt().coerceAtLeast(80)))
             }.using(SizeTransform(clip = false))
         },
         label = "launcher-screen"
@@ -249,6 +252,7 @@ fun LauncherHome(
             )
         }
     }
+    }
 }
 
 internal fun launchApp(context: Context, packageName: String) {
@@ -259,7 +263,14 @@ internal fun launchApp(context: Context, packageName: String) {
             return
         }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(launch)
+        context.startActivity(
+            launch,
+            ActivityOptions.makeCustomAnimation(
+                context,
+                com.maylove.launcher.R.anim.app_open_enter,
+                com.maylove.launcher.R.anim.app_open_exit
+            ).toBundle()
+        )
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "Aplikasi sudah tidak tersedia", Toast.LENGTH_SHORT).show()
     } catch (_: SecurityException) {

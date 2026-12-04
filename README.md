@@ -56,3 +56,12 @@ Lihat `docs/AUDIT_2026-12-03.md`. Ringkas:
 ## Mockup dan audit terbaru
 - Mockup interaktif lengkap: buka `mockup/index.html` di browser. Mockup adalah prototipe visual/interaksi, bukan APK dan bukan bukti semua fitur sudah aktif di source.
 - Audit mendalam: `docs/AUDIT_2026-12-04_DEEP.md`. Fitur Productivity yang belum memiliki implementasi runtime ditandai nonaktif agar tidak memberi kesan fitur sudah berjalan.
+
+
+## Audit visual & polish terbaru — 4 Desember 2026
+- Feedback tekan pada setiap baris aplikasi: skala halus saat disentuh.
+- Rekomendasi visual/animasi, temuan audit, prioritas, dan batas verifikasi: `docs/AUDIT_AND_DESIGN_RECOMMENDATIONS_2026-12-04.md`.
+
+## Adaptive Motion Engine
+
+Motion effects now adapt to power saver, low battery, thermal pressure, available memory, low-RAM device status, processor count, and app memory class. See `docs/ADAPTIVE_MOTION_ENGINE.md` for profile behavior and validation notes.

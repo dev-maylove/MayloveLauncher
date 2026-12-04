@@ -9,6 +9,8 @@ import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -67,8 +70,43 @@ internal fun AppEntry(
     forceShowIcon: Boolean = false
 ) {
     val context = LocalContext.current
+    val motion = LocalAdaptiveMotion.current
     val haptic = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val rowScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = motion.springStiffness
+        ),
+        label = "app-row-press"
+    )
+    val iconMorphScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 1f + (0.16f * motion.iconScale) else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.62f,
+            stiffness = motion.springStiffness
+        ),
+        label = "icon-morph-scale"
+    )
+    val iconMorphRotation by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 3.5f * motion.iconScale else 0f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.68f,
+            stiffness = motion.springStiffness
+        ),
+        label = "icon-morph-rotation"
+    )
+    val iconCorner by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (pressed) (10f + 14f * motion.iconScale).dp else 10.dp,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.7f,
+            stiffness = motion.springStiffness
+        ),
+        label = "icon-morph-corner"
+    )
     val showIcon = forceShowIcon || settings.showIcons || large
     val scale = settings.textScale
     val nameSize = if (large) (20f * scale).sp else (15.5f * scale).sp
@@ -89,7 +127,10 @@ internal fun AppEntry(
         Row(
             Modifier
                 .fillMaxWidth()
+                .graphicsLayer { scaleX = rowScale; scaleY = rowScale }
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onLaunch()
@@ -106,14 +147,22 @@ internal fun AppEntry(
                 Box(
                     Modifier
                         .size(iconSize)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x18FFFFFF)),
+                        .graphicsLayer {
+                            scaleX = iconMorphScale
+                            scaleY = iconMorphScale
+                            rotationZ = iconMorphRotation
+                            translationY = if (pressed) (-4f * motion.iconScale).dp.toPx() else 0f
+                            shadowElevation = if (pressed) (18f * motion.iconScale).dp.toPx() else 2.dp.toPx()
+                            cameraDistance = (18f + 8f * motion.iconScale) * density
+                        }
+                        .clip(RoundedCornerShape(iconCorner))
+                        .background(Color(0x24FFFFFF)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (icon != null) {
                         Image(
                             bitmap = icon!!,
-                            contentDescription = null,
+                            contentDescription = "${app.label} icon",
                             modifier = Modifier.size(iconSize)
                         )
                     }

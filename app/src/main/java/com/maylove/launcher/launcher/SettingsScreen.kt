@@ -105,13 +105,13 @@ import com.maylove.launcher.BuildConfig
 import com.maylove.launcher.settings.LauncherSettings
 
 // Dark neon palette + soft pink controls
-private val SettingsBg = Color(0xFF0B0614)          // near-black with purple neon base
+private val SettingsBg = Color(0xFF10091D)          // near-black with purple neon base
 private val SettingsText = Color(0xFFF3E8FF)        // soft lilac-white
 private val SettingsMuted = Color(0xFFA894C4)       // muted neon lavender
 private val SettingsAccent = Color(0xFFFF9EC8)      // soft pink accent
 private val SettingsPill = Color(0xFF1A1230)        // deep neon purple pill
-private val SettingsCard = Color(0xFF140C24)        // dark card
-private val SettingsCardSoft = Color(0xFF1C1233)    // slightly lifted card
+private val SettingsCard = Color(0xFF1B102B)        // dark card
+private val SettingsCardSoft = Color(0xFF241632)    // slightly lifted card
 private val PinkBtn = Color(0xFFFFB6D9)             // soft pink button
 private val PinkBtnDark = Color(0xFF2A1030)         // text on pink
 private val SwitchTrackOn = Color(0xFFFF9EC8)       // soft pink track ON
@@ -141,7 +141,7 @@ fun SettingsScreen(settings: LauncherSettings, onBack: () -> Unit, onOpenWidgets
     Box(
         Modifier
             .fillMaxSize()
-            .background(SettingsBg)
+            .background(Brush.verticalGradient(listOf(Color(0xFF1B0D2B), SettingsBg, Color(0xFF090711))))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {

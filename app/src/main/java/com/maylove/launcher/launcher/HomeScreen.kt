@@ -19,9 +19,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.ImageView
+import android.app.WallpaperManager
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +100,7 @@ internal fun HomeScreen(
     onSearch: () -> Unit
 ) {
     val context = LocalContext.current
+    val motion = LocalAdaptiveMotion.current
     val scope = rememberCoroutineScope()
     val now = rememberNowMillis()
     val timeText = remember(now) {
@@ -106,17 +113,64 @@ internal fun HomeScreen(
         SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(now))
     }
     var activeLetter by remember { mutableStateOf<Char?>(null) }
+    val parallaxX = remember { Animatable(0f) }
+    val parallaxY = remember { Animatable(0f) }
 
     Box(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .background(Color(0x22000000))
+            .background(Brush.verticalGradient(listOf(Color(0x55210D35), Color(0x220B0614), Color(0x66080512))))
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = { onOpenAllApps() })
             }
+            // Observer gesture tidak mengonsumsi event, sehingga scroll dan klik anak tetap normal.
+            .pointerInput(motion.enableParallax) {
+                if (!motion.enableParallax) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: continue
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        val h = size.height.toFloat().coerceAtLeast(1f)
+                        val targetX = ((change.position.x / w) - 0.5f) * 10f
+                        val targetY = ((change.position.y / h) - 0.5f) * 8f
+                        parallaxX.snapTo(targetX)
+                        parallaxY.snapTo(targetY)
+                    } while (event.changes.any { it.pressed })
+                    parallaxX.animateTo(0f, spring(stiffness = 180f, dampingRatio = 0.72f))
+                    parallaxY.animateTo(0f, spring(stiffness = 180f, dampingRatio = 0.72f))
+                }
+            }
     ) {
+        // Wallpaper sistem dengan gerak parallax sangat halus mengikuti titik sentuh.
+        AndroidView(
+            factory = { ctx ->
+                ImageView(ctx).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    try {
+                        setImageDrawable(WallpaperManager.getInstance(ctx).drawable)
+                    } catch (_: Exception) {
+                        setBackgroundColor(android.graphics.Color.rgb(18, 10, 28))
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = if (motion.enableParallax) parallaxX.value else 0f
+                    translationY = if (motion.enableParallax) parallaxY.value else 0f
+                    scaleX = if (motion.enableParallax) 1.035f else 1.01f
+                    scaleY = if (motion.enableParallax) 1.035f else 1.01f
+                }
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0x99210D35), Color(0x770B0614), Color(0xCC080512)))
+            )
+        )
         // Konten utama — padding kiri lebih besar agar tidak bentrok indeks
         Column(
             Modifier
@@ -132,7 +186,7 @@ internal fun HomeScreen(
             )
             Text(
                 text = dateText,
-                color = Color(0xCCFFFFFF),
+                color = Color(0xFFE6D8F5),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Normal,
                 modifier = Modifier.padding(top = 2.dp, bottom = 18.dp)
@@ -191,6 +245,59 @@ internal fun HomeScreen(
                         if (activeLetter == letter) activeLetter = null
                     }
                 }
+            )
+        }
+
+        // Gesture handle: swipe up membuka App Drawer, swipe down membuka pencarian.
+        // Area gesture sengaja dibatasi di handle agar tidak mengganggu scroll daftar favorit.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 6.dp)
+                .size(width = 76.dp, height = 28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0x44FFFFFF), Color(0x18FFFFFF))
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.horizontalGradient(
+                        listOf(Color(0x22FFFFFF), Color(0x88E9C7FF), Color(0x22FFFFFF))
+                    ),
+                    RoundedCornerShape(50)
+                )
+                .pointerInput(Unit) {
+                    var dragTotal = 0f
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, amount ->
+                            dragTotal += amount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            when {
+                                dragTotal < -36.dp.toPx() -> onOpenAllApps()
+                                dragTotal > 36.dp.toPx() -> onSearch()
+                            }
+                            dragTotal = 0f
+                        },
+                        onDragCancel = { dragTotal = 0f }
+                    )
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = { onOpenAllApps() },
+                        onLongPress = { onOpenSettings() }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier
+                    .size(width = 30.dp, height = 3.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xCCF2DFFF))
             )
         }
 

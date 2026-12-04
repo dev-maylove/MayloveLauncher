@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -128,7 +129,7 @@ internal fun AllAppsScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xCC0A0E0C))
+            .background(Brush.verticalGradient(listOf(Color(0xF0180D27), Color(0xF00D0919), Color(0xF0160B24))))
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -145,7 +146,7 @@ internal fun AllAppsScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                         .padding(start = 28.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0x33FFFFFF))
+                        .background(Brush.linearGradient(listOf(Color(0x28FFFFFF), Color(0x14D9B8FF), Color(0x20FF9EC8))))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
