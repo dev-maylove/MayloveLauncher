@@ -164,8 +164,8 @@ internal fun HomeScreen(
                 activeLetter = activeLetter,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .padding(start = 2.dp, top = 96.dp, bottom = 96.dp)
+                    .fillMaxHeight(0.5f)
+                    .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
                     .width(28.dp),
                 onLetter = { letter ->
                     activeLetter = letter

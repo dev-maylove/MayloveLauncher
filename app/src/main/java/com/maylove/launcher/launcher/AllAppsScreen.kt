@@ -267,8 +267,8 @@ internal fun AllAppsScreen(
                             activeLetter = activeLetter,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .fillMaxHeight()
-                                .padding(start = 2.dp, top = 24.dp, bottom = 96.dp)
+                                .fillMaxHeight(0.5f)
+                                .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
                                 .width(28.dp),
                             onLetter = { letter ->
                                 activeLetter = letter
@@ -284,11 +284,23 @@ internal fun AllAppsScreen(
                         )
                     }
 
-                    if (activeLetter != null && !searching) {
+                    // Bubble huruf di sebelah rail kiri
+                    AnimatedVisibility(
+                        visible = activeLetter != null && !searching,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 36.dp),
+                        enter = fadeIn(tween(90)) + scaleIn(
+                            initialScale = 0.55f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                        ),
+                        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.75f)
+                    ) {
                         Box(
                             Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 36.dp)
                                 .size(54.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xE6E91E63)),

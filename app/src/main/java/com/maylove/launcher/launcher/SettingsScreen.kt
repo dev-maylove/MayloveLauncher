@@ -166,7 +166,6 @@ fun SettingsScreen(settings: LauncherSettings, onBack: () -> Unit, onOpenWidgets
                     version = BuildConfig.VERSION_NAME
                 )
                 SettingsPage.Productivity -> ProductivityPage(
-                    settings = settings,
                     onBack = { page = SettingsPage.Main },
                     onOpenNotificationAccess = {
                         safeStart(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -850,16 +849,37 @@ private fun WallpaperPickerPage(onBack: () -> Unit) {
     }
 }
 
-// ---- Productivity (unchanged structure) ----
+// ---- Productivity ----
 
 @Composable
 private fun ProductivityPage(
-    settings: LauncherSettings,
     onBack: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenWidgets: () -> Unit
 ) {
     val context = LocalContext.current
+
+    fun openCategory(category: String, fallback: Intent? = null, message: String) {
+        val intent = try {
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
+        } catch (_: Exception) { fallback }
+        try {
+            if (intent != null) context.startActivity(intent)
+            else Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            if (fallback != null && fallback !== intent) {
+                try { context.startActivity(fallback); return }
+                catch (_: Exception) { }
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openSystem(action: String, message: String) {
+        try { context.startActivity(Intent(action)) }
+        catch (_: Exception) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -869,68 +889,79 @@ private fun ProductivityPage(
         SubPageHeader("Productivity", onBack)
 
         SectionHeader("Instant Access")
-        ToggleRow(Icons.Outlined.Notifications, "Home Screen Notifications", "Belum tersedia — notifikasi saat ini hanya menampilkan titik jumlah", settings.homeScreenNotifications, enabled = false) {
-            settings.updateHomeScreenNotifications(it)
-            if (it) onOpenNotificationAccess()
+        NavRow(Icons.Outlined.Notifications, "Home Screen Notifications", "Buka izin akses notifikasi Android") {
+            onOpenNotificationAccess()
         }
-        NavRow(Icons.Outlined.CalendarToday, "Calendar Agenda", "Belum tersedia — integrasi kalender belum dibuat") { Toast.makeText(context, "Calendar Agenda belum tersedia", Toast.LENGTH_SHORT).show() }
-        ToggleRow(Icons.Outlined.CalendarToday, "Calendar Preview", "Belum tersedia — belum terhubung ke kalender", settings.calendarPreview, enabled = false) {
-            settings.updateCalendarPreview(it)
+        NavRow(Icons.Outlined.CalendarToday, "Calendar Agenda", "Buka aplikasi kalender di perangkat") {
+            openCategory(
+                Intent.CATEGORY_APP_CALENDAR,
+                Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time")),
+                "Tidak ada aplikasi kalender yang tersedia"
+            )
         }
-        ToggleRow(Icons.Outlined.Cloud, "Weather Forecast", "Belum tersedia — belum ada sumber data cuaca", settings.weatherForecast, enabled = false) {
-            settings.updateWeatherForecast(it)
+        NavRow(Icons.Outlined.CalendarToday, "Calendar Preview", "Lihat agenda melalui aplikasi kalender") {
+            openCategory(Intent.CATEGORY_APP_CALENDAR, null, "Aplikasi kalender tidak ditemukan")
         }
-        ToggleRow(Icons.Outlined.PlayArrow, "Media Player", "Belum tersedia — kontrol media belum diimplementasikan", settings.mediaPlayer, enabled = false) {
-            settings.updateMediaPlayer(it)
+        NavRow(Icons.Outlined.Cloud, "Weather Forecast", "Buka prakiraan cuaca") {
+            safeStart(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=weather")))
         }
-        ToggleRow(Icons.Outlined.MusicNote, "Music Apps", "Belum tersedia — deteksi perangkat audio belum diimplementasikan", settings.musicApps, enabled = false) {
-            settings.updateMusicApps(it)
+        NavRow(Icons.Outlined.PlayArrow, "Media Player", "Buka pemutar media yang tersedia") {
+            openCategory(Intent.CATEGORY_APP_MUSIC, null, "Tidak ada pemutar musik yang tersedia")
+        }
+        NavRow(Icons.Outlined.MusicNote, "Music Apps", "Tampilkan aplikasi musik di perangkat") {
+            openCategory(Intent.CATEGORY_APP_MUSIC, null, "Tidak ada aplikasi musik yang tersedia")
         }
 
         SectionHeader("Digital Wellbeing")
-        ToggleRow(Icons.Outlined.Timer, "Usage Breaker", "Belum tersedia — belum ada pengingat penggunaan", settings.usageBreaker, enabled = false) {
-            settings.updateUsageBreaker(it)
+        NavRow(Icons.Outlined.Timer, "Usage Breaker", "Kelola batas dan waktu penggunaan aplikasi Android") {
+            openSystem(Settings.ACTION_USAGE_ACCESS_SETTINGS, "Pengaturan penggunaan aplikasi tidak tersedia")
         }
-        ToggleRow(Icons.Outlined.Notifications, "Notification Summary", "Belum tersedia — ringkasan notifikasi belum diimplementasikan", settings.notificationSummary, enabled = false) {
-            settings.updateNotificationSummary(it)
+        NavRow(Icons.Outlined.Notifications, "Notification Summary", "Kelola akses dan notifikasi aplikasi") {
+            onOpenNotificationAccess()
         }
 
         SectionHeader("App Organization")
-        NavRow(Icons.Outlined.VisibilityOff, "Hide Apps", "Belum tersedia") { Toast.makeText(context, "Hide Apps belum tersedia", Toast.LENGTH_SHORT).show() }
-        NavRow(Icons.Outlined.Folder, "Folders & Pop-Ups", "Belum tersedia") { Toast.makeText(context, "Folders & Pop-Ups belum tersedia", Toast.LENGTH_SHORT).show() }
-        ToggleRow(Icons.Outlined.StarOutline, "Suggest Often-Used Apps", "Belum tersedia — statistik penggunaan belum dikumpulkan", settings.suggestOftenUsed, enabled = false) {
-            settings.updateSuggestOftenUsed(it)
+        NavRow(Icons.Outlined.VisibilityOff, "Hide Apps", "Kelola aplikasi dari pengaturan Android") {
+            openSystem(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, "Pengaturan aplikasi tidak tersedia")
         }
-        ToggleRow(Icons.Outlined.Timer, "Sort App List by Usage", "Belum tersedia — daftar masih diurutkan berdasarkan nama", settings.sortByUsage, enabled = false) {
-            settings.updateSortByUsage(it)
+        NavRow(Icons.Outlined.Folder, "Folders & Pop-Ups", "Kelola aplikasi dan notifikasi pop-up") {
+            openSystem(Settings.ACTION_APP_NOTIFICATION_SETTINGS, "Pengaturan notifikasi tidak tersedia")
+        }
+        NavRow(Icons.Outlined.StarOutline, "Suggest Often-Used Apps", "Atur izin Usage Access untuk rekomendasi aplikasi") {
+            openSystem(Settings.ACTION_USAGE_ACCESS_SETTINGS, "Pengaturan penggunaan tidak tersedia")
+        }
+        NavRow(Icons.Outlined.Timer, "Sort App List by Usage", "Buka izin Usage Access Android") {
+            openSystem(Settings.ACTION_USAGE_ACCESS_SETTINGS, "Pengaturan penggunaan tidak tersedia")
         }
 
         SectionHeader("Smart Search")
-        NavRow(Icons.Outlined.Search, "Smart Search", "Belum tersedia — pencarian saat ini hanya aplikasi") { Toast.makeText(context, "Smart Search belum tersedia", Toast.LENGTH_SHORT).show() }
+        NavRow(Icons.Outlined.Search, "Smart Search", "Cari di web menggunakan browser") {
+            safeStart(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=")))
+        }
 
         SectionHeader("Shortcuts & Gestures")
-        ToggleRow(Icons.Outlined.Apps, "MaYlove Button", "Belum tersedia — tombol aksi cepat belum dibuat", settings.mayloveButton, enabled = false) {
-            settings.updateMayloveButton(it)
+        NavRow(Icons.Outlined.Apps, "MaYlove Button", "Buka pengaturan pintasan dan asisten perangkat") {
+            try { context.startActivity(Intent(Intent.ACTION_ASSIST)) }
+            catch (_: Exception) { openSystem(Settings.ACTION_SETTINGS, "Pengaturan tidak tersedia") }
         }
-        ToggleRow(Icons.Outlined.Lock, "Quick Lock", "Belum tersedia — penguncian perangkat belum diimplementasikan", settings.quickLock, enabled = false) {
-            settings.updateQuickLock(it)
+        NavRow(Icons.Outlined.Lock, "Quick Lock", "Atur kunci layar dan keamanan perangkat") {
+            openSystem(Settings.ACTION_SECURITY_SETTINGS, "Pengaturan keamanan tidak tersedia")
         }
 
         SectionHeader("Advanced")
         NavRow(Icons.Outlined.Widgets, "Manage Widgets", "Add, preview, and remove Android widgets", onOpenWidgets)
-        ToggleRow(Icons.Outlined.BatteryStd, "Show Battery Percentage", "Belum tersedia — indikator baterai belum dibuat", settings.showBatteryPercent, enabled = false) {
-            settings.updateShowBatteryPercent(it)
+        NavRow(Icons.Outlined.BatteryStd, "Show Battery Percentage", "Atur tampilan persentase baterai Android") {
+            openSystem(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan tampilan tidak tersedia")
         }
-        ToggleRow(Icons.Outlined.ScreenRotation, "Allow Home Screen Rotation", "Belum tersedia — launcher masih mengikuti orientasi activity", settings.allowHomeRotation, enabled = false) {
-            settings.updateAllowHomeRotation(it)
+        NavRow(Icons.Outlined.ScreenRotation, "Allow Home Screen Rotation", "Atur rotasi layar perangkat") {
+            openSystem(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan tampilan tidak tersedia")
         }
-        ToggleRow(Icons.Outlined.Vibration, "Allow Haptic Feedback", "Belum tersedia — getaran masih mengikuti implementasi gesture", settings.allowHaptic, enabled = false) {
-            settings.updateAllowHaptic(it)
+        NavRow(Icons.Outlined.Vibration, "Allow Haptic Feedback", "Atur getaran sentuhan perangkat") {
+            openSystem(Settings.ACTION_SOUND_SETTINGS, "Pengaturan suara tidak tersedia")
         }
         Spacer(Modifier.height(32.dp))
     }
 }
-
 
 @Composable
 private fun HelpFeedbackPage(onBack: () -> Unit) {
@@ -1070,10 +1101,10 @@ private fun AdvancedPage(
         ) {
             Toast.makeText(
                 context,
-                """MaYlove Launcher ${BuildConfig.VERSION_NAME}
+                "MaYlove Launcher ${BuildConfig.VERSION_NAME}
 • Themes & Productivity menus
 • Alphabet index & animations
-• Settings redesign""",
+• Settings redesign",
                 Toast.LENGTH_LONG
             ).show()
         }
