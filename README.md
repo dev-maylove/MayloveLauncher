@@ -65,3 +65,6 @@ Lihat `docs/AUDIT_2026-12-03.md`. Ringkas:
 ## Adaptive Motion Engine
 
 Motion effects now adapt to power saver, low battery, thermal pressure, available memory, low-RAM device status, processor count, and app memory class. See `docs/ADAPTIVE_MOTION_ENGINE.md` for profile behavior and validation notes.
+
+
+Build fix (2026-12-05): compileSdk and CI SDK platform are set to Android API 36 because API 37 is not available in the stable SDK package repository used by CI. See docs/BUILD_ERROR_FIX_2026-12-05_API37.md.
