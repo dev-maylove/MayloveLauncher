@@ -50,8 +50,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Satu baris aplikasi berupa teks (ikon opsional). Ketuk = buka, tahan = menu.
- * [large] dipakai untuk daftar favorit di home (huruf besar), selain itu untuk daftar semua aplikasi.
+ * Satu baris aplikasi: ikon + nama (gaya daftar vertikal Niagara-like).
+ * Ketuk = buka, tahan = menu (favorit / info / copot).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -63,63 +63,114 @@ internal fun AppEntry(
     large: Boolean,
     onLaunch: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onMove: ((Int) -> Unit)? = null
+    onMove: (Int) -> Unit = {},
+    forceShowIcon: Boolean = false
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
+    val showIcon = forceShowIcon || settings.showIcons || large
+    val scale = settings.textScale
+    val nameSize = if (large) (20f * scale).sp else (15.5f * scale).sp
+    val iconSize: Dp = if (large) 42.dp else 38.dp
+    val rowPadV = if (large) 9.dp else 7.dp
 
-    Box {
+    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, showIcon) {
+        if (!showIcon) {
+            value = null
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            IconCache.get(context, app.packageName)
+        }
+    }
+
+    Box(Modifier.fillMaxWidth()) {
         Row(
-            (if (large) Modifier else Modifier.fillMaxWidth())
-                .clip(RoundedCornerShape(14.dp))
+            Modifier
+                .fillMaxWidth()
                 .combinedClickable(
-                    onClick = onLaunch,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onLaunch()
+                    },
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         menuOpen = true
                     }
                 )
-                .padding(vertical = if (large) 10.dp else 10.dp, horizontal = 4.dp),
+                .padding(vertical = rowPadV, horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (settings.showIcons) {
-                AppIcon(app.packageName, if (large) 38.dp else 34.dp)
+            if (showIcon) {
+                Box(
+                    Modifier
+                        .size(iconSize)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x18FFFFFF)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (icon != null) {
+                        Image(
+                            bitmap = icon!!,
+                            contentDescription = null,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
+                }
                 Spacer(Modifier.width(14.dp))
             }
+
             Text(
-                app.label,
+                text = app.label,
                 color = Color.White,
-                fontSize = ((if (large) 30f else 20f) * settings.textScale).sp,
-                fontWeight = if (large) FontWeight.Light else FontWeight.Normal,
+                fontSize = nameSize,
+                fontWeight = if (large) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+
             if (notificationCount > 0) {
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
+                Box(
+                    Modifier
+                        .padding(start = 8.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFF6B9D))
+                )
             }
         }
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
                 text = { Text(if (isFavorite) "Hapus dari favorit" else "Tambah ke favorit") },
-                onClick = { menuOpen = false; onToggleFavorite() }
+                onClick = {
+                    menuOpen = false
+                    onToggleFavorite()
+                }
             )
-            if (isFavorite && onMove != null) {
-                DropdownMenuItem(text = { Text("Naikkan") }, onClick = { menuOpen = false; onMove(-1) })
-                DropdownMenuItem(text = { Text("Turunkan") }, onClick = { menuOpen = false; onMove(1) })
+            if (isFavorite && large) {
+                DropdownMenuItem(
+                    text = { Text("Pindah ke atas") },
+                    onClick = {
+                        menuOpen = false
+                        onMove(-1)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Pindah ke bawah") },
+                    onClick = {
+                        menuOpen = false
+                        onMove(1)
+                    }
+                )
             }
             DropdownMenuItem(
                 text = { Text("Info aplikasi") },
                 onClick = {
                     menuOpen = false
-                    safeStart(
-                        context,
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = Uri.parse("package:${app.packageName}")
-                        }
-                    )
+                    openAppInfo(context, app.packageName)
                 }
             )
             if (!app.isSystemApp) {
@@ -127,7 +178,7 @@ internal fun AppEntry(
                     text = { Text("Copot pemasangan") },
                     onClick = {
                         menuOpen = false
-                        safeStart(context, Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")))
+                        uninstallApp(context, app.packageName)
                     }
                 )
             }
@@ -135,47 +186,44 @@ internal fun AppEntry(
     }
 }
 
-private val iconCache = LruCache<String, ImageBitmap>(200)
+private object IconCache {
+    private val cache = LruCache<String, ImageBitmap>(80)
 
-@Composable
-internal fun AppIcon(packageName: String, size: Dp) {
-    val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(iconCache.get(packageName), packageName) {
-        if (value == null) {
-            value = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.packageManager.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap()
-                }.getOrNull()
-            }?.also { iconCache.put(packageName, it) }
+    fun get(context: Context, packageName: String): ImageBitmap? {
+        cache.get(packageName)?.let { return it }
+        return try {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            val bmp = drawable.toBitmap(128, 128).asImageBitmap()
+            cache.put(packageName, bmp)
+            bmp
+        } catch (_: Exception) {
+            null
         }
     }
-    val bitmap = icon
-    if (bitmap != null) {
-        Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(size))
-    } else {
-        Box(Modifier.size(size))
+}
+
+private fun openAppInfo(context: Context, packageName: String) {
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Tidak dapat membuka info aplikasi", Toast.LENGTH_SHORT).show()
     }
 }
 
-internal fun launchApp(context: Context, packageName: String) {
-    val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+private fun uninstallApp(context: Context, packageName: String) {
     try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "Tidak dapat membuka aplikasi.", Toast.LENGTH_SHORT).show()
-    } catch (e: SecurityException) {
-        Toast.makeText(context, "Tidak dapat membuka aplikasi.", Toast.LENGTH_SHORT).show()
-    }
-}
-
-/** Beberapa perangkat/OEM tidak menyediakan semua layar sistem; jangan crash. */
-internal fun safeStart(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "Layar ini tidak tersedia di perangkat Anda.", Toast.LENGTH_SHORT).show()
-    } catch (e: SecurityException) {
-        Toast.makeText(context, "Akses ke layar ini ditolak oleh perangkat.", Toast.LENGTH_SHORT).show()
+        context.startActivity(
+            Intent(Intent.ACTION_DELETE).apply {
+                data = Uri.parse("package:$packageName")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Tidak dapat mencopot aplikasi", Toast.LENGTH_SHORT).show()
     }
 }

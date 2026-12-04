@@ -7,12 +7,12 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 
 ## Fitur
 Pola penggunaan mengikuti Niagara Launcher (kode, ikon, dan aset dibuat sendiri; tidak ada yang disalin dari aplikasi aslinya).
-- **Home**: wallpaper sistem terlihat dengan scrim gelap, jam dan tanggal di atas, **favorit berupa teks besar di bagian bawah** (jangkauan ibu jari). Notifikasi tampil sebagai titik di samping nama aplikasi.
-- **Semua aplikasi**: daftar A–Z berupa teks, pencarian di atas, dan **slider huruf di tepi kanan** dengan gelembung huruf besar serta getaran halus saat berpindah huruf.
-- **Menu tahan-lama** pada aplikasi: tambah/hapus favorit, naikkan/turunkan urutan favorit, info aplikasi, copot pemasangan.
-- **Gesture** di home: geser atas = semua aplikasi, geser bawah = cari (keyboard langsung muncul), geser kiri = widget, tekan lama = pengaturan.
+- **Home**: wallpaper sistem terlihat dengan scrim gelap, jam dan tanggal di atas, serta daftar favorit. Notifikasi tampil sebagai titik di samping nama aplikasi.
+- **Semua aplikasi**: daftar A–Z berupa teks, pencarian di atas, dan indeks alfabet di tepi kanan/kiri sesuai layar dengan penanda huruf aktif.
+- **Menu konteks aplikasi**: tambah/hapus favorit, atur urutan favorit, info aplikasi, dan copot pemasangan.
+- **Navigasi Home yang tersedia saat ini**: ketuk ikon pengaturan untuk Settings, ketuk indeks alfabet untuk membuka daftar aplikasi pada huruf terkait, dan ketuk dua kali area Home untuk membuka All Apps. Gesture swipe lain masih menjadi rencana pengembangan.
 - **Pengaturan tampilan**: rata kiri/kanan, ikon aplikasi on/off, ukuran teks (kecil/normal/besar).
-- Widget host Android (pilih, konfigurasi, tampilkan, hapus). Daftar aplikasi diperbarui otomatis saat instal/hapus. Jam mengikuti format 12/24 jam. Tombol Home mengembalikan ke layar utama; Back tidak menutup launcher.
+- Widget host Android (pilih, konfigurasi, tampilkan, hapus) yang dapat dibuka melalui Settings > Productivity > Manage Widgets. Daftar aplikasi diperbarui otomatis saat instal/hapus. Jam mengikuti format 12/24 jam. Tombol Home mengembalikan ke layar utama; Back tidak menutup launcher.
 - Notification Listener: hanya menghitung jumlah notifikasi per aplikasi untuk titik penanda; isi notifikasi tidak dibaca. Aktif hanya jika diizinkan pengguna.
 
 ## Persyaratan
@@ -37,7 +37,7 @@ Unit test: `gradle :app:testDebugUnitTest`.
 - Tidak ada analytics, iklan, atau pengiriman data ke server.
 
 ## Batas implementasi
-Belum ada (fitur Niagara yang tidak ditiru): paket ikon, tema/warna kustom, pencarian web dan kontak, pengaturan gesture, panel notifikasi, fitur Pro, backup/sinkronisasi. Tampilan selalu gelap.
+Belum tersedia: paket ikon, tema/warna kustom, pencarian web dan kontak, gesture swipe yang dapat dikustomisasi, panel notifikasi, fitur Pro, backup/sinkronisasi, integrasi kalender/cuaca/media, statistik penggunaan, dan fitur produktivitas tambahan. Tampilan aplikasi saat ini gelap.
 
 
 ## Audit keamanan dan perubahan
@@ -51,3 +51,8 @@ Lihat `docs/AUDIT_2026-12-03.md`. Ringkas:
 - Theme night mode diperbaiki agar wallpaper sistem tetap terlihat.
 - Gesture home, empty state, search bar, dan slider alfabet diperhalus.
 - Tidak ada salinan desain/aset dari Niagara Launcher.
+
+
+## Mockup dan audit terbaru
+- Mockup interaktif lengkap: buka `mockup/index.html` di browser. Mockup adalah prototipe visual/interaksi, bukan APK dan bukan bukti semua fitur sudah aktif di source.
+- Audit mendalam: `docs/AUDIT_2026-12-04_DEEP.md`. Fitur Productivity yang belum memiliki implementasi runtime ditandai nonaktif agar tidak memberi kesan fitur sudah berjalan.
