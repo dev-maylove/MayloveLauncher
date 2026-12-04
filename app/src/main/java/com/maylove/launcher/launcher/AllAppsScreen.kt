@@ -1,7 +1,9 @@
 package com.maylove.launcher.launcher
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -267,52 +270,20 @@ internal fun AllAppsScreen(
                             activeLetter = activeLetter,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .fillMaxHeight(0.5f)
-                                .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
-                                .width(28.dp),
+                                .fillMaxHeight(0.55f)
+                                .padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
+                                .width(34.dp),
                             onLetter = { letter ->
                                 activeLetter = letter
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 indexes[letter]?.let { idx ->
                                     scope.launch {
                                         listState.animateScrollToItem(idx)
-                                        kotlinx.coroutines.delay(400)
+                                        kotlinx.coroutines.delay(450)
                                         if (activeLetter == letter) activeLetter = null
                                     }
                                 }
                             }
                         )
-                    }
-
-                    // Bubble huruf di sebelah rail kiri
-                    this@Column.AnimatedVisibility(
-                        visible = activeLetter != null && !searching,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 36.dp),
-                        enter = fadeIn(tween(90)) + scaleIn(
-                            initialScale = 0.55f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
-                        ),
-                        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.75f)
-                    ) {
-                        Box(
-                            Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xE6E91E63)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                activeLetter?.toString().orEmpty(),
-                                color = Color.White,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
                     }
                 }
             }
