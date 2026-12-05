@@ -1,37 +1,25 @@
-# Alphabet Interaction Animations (Premium)
+# Animasi Indeks Alfabet (premium)
 
-Maylove Launcher alphabet index is designed as a premium side rail with coordinated motion:
+Satu komponen, `AlphabetIndex` (`launcher/AlphabetIndex.kt`), dipakai di Home dan All Apps.
+`AlphabetRail` lama sudah dihapus.
 
-1. **Letter Pop + Glow Bloom**  
-   Selected letter scales to ~1.72× with a multi-layer **radial glow bloom** (wide soft halo + tight core) drawn via `Brush.radialGradient`. Spring uses a shared under-damped spec (damping ≈ 0.58, stiffness ≈ 520).
+| Efek | Perilaku |
+|---|---|
+| Gelombang (fisheye) | Huruf dekat jari membesar sampai +90%, bergeser 12dp ke arah daftar, dan berubah pink. Sebaran Gaussian, mengikuti jari dengan pegas. |
+| Panel kaca | Saat disentuh, rail menampilkan panel gradien tipis + garis tepi yang muncul dengan pegas dan memudar saat jari dilepas. |
+| Cahaya | Lingkaran cahaya pink lembut mengikuti posisi jari di belakang huruf. |
+| Bubble | Menempel pada huruf terpilih dengan pegas, muncul dengan pop, sedikit meregang saat mengejar huruf target. |
+| Odometer | Huruf di dalam bubble bergulir ke atas/bawah sesuai arah geser. |
+| Penanda pasif | Di All Apps, huruf bagian yang sedang terlihat ditandai pink dan sedikit membesar saat daftar di-scroll. |
+| Haptik | Hanya saat huruf BERUBAH, mengikuti Settings > Productivity > Allow Haptic Feedback. |
 
-2. **Floating Letter Preview**  
-   Large bubble tracks the active letter / finger. Vertical position is a single `Animatable` spring (not per-frame state churn). Bubble has its own radial bloom + elevation shadow.
+Semua nilai per-frame dibaca di fase draw (`graphicsLayer`, `drawBehind`), sehingga 26 huruf tidak
+recompose di setiap frame.
 
-3. **Soft Rail Chrome**  
-   Translucent dark + light glass pill behind the letters for depth without blocking wallpaper.
+Perilaku:
+- **All Apps**: sentuhan pertama menganimasikan scroll ke huruf; geser berikutnya lompat langsung
+  (scroll sebelumnya dibatalkan) agar daftar tidak tertinggal di belakang jari.
+- **Home**: geser untuk memilih huruf, lepas jari untuk membuka All Apps pada huruf tersebut.
+- Slot ★ dihapus: sebelumnya hanya hiasan dan menggeser pemetaan jari ke huruf.
 
-4. **Smooth Alphabet Scroll**  
-   In All Apps, selecting a letter animates the list to that section. On Home, selection briefly highlights then opens All Apps at the chosen letter.
-
-5. **Haptic feedback pattern**  
-   - **Drag start** → `GESTURE_START` / virtual key  
-   - **Scrub tick** (huruf berganti saat drag) → `CLOCK_TICK`  
-   - **Select** (tap) → `CONTEXT_CLICK` / keyboard tap  
-   - **Drag end** → `GESTURE_END`  
-   Fallback `VibrationEffect` predefined tick/click jika View haptic tidak tersedia.
-
-## Performance notes
-- Shared `remember`ed spring specs (no per-composition allocation).
-- Bubble Y + glow intensity use **two** `Animatable`s, not N independent letter animations for tracking.
-- Inactive letters settle with a short tween; only the active letter uses the pop spring.
-- Glow bloom is drawn in `drawBehind` and skipped when progress ≈ 0.
-- `rememberUpdatedState` for `onLetter` keeps the pointer input block stable.
-
-## Layout
-- Rail: left edge, ~55% height, width ~34dp.
-- Favorites star (★) at the top when shown.
-
-## Files
-- `HomeScreen.kt` — `AlphabetRail`, `AlphabetLetterCell`, haptic helpers
-- `AllAppsScreen.kt` — uses the same component
+Konstanta penyetelan ada di bagian atas file: `WAVE_SIGMA` (lebar sebaran) dan `WAVE_SCALE` (besar pembesaran).

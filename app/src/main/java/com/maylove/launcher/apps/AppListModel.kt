@@ -21,7 +21,11 @@ sealed interface ListRow {
 
 fun filterApps(apps: List<AppInfo>, query: String): List<AppInfo> {
     val q = query.trim()
-    return if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
+    if (q.isEmpty()) return apps
+    // Yang diawali kata kunci tampil lebih dulu; sortedByDescending stabil, urutan A-Z tetap terjaga.
+    return apps
+        .filter { it.label.contains(q, ignoreCase = true) }
+        .sortedByDescending { it.label.startsWith(q, ignoreCase = true) }
 }
 
 /** Huruf bagian untuk sebuah label; selain huruf (angka, simbol) masuk ke '#'. */

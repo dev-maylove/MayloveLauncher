@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.AppRepository
+import com.maylove.launcher.launcher.IconCache
 import com.maylove.launcher.launcher.LauncherHome
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
@@ -51,7 +52,10 @@ class MainActivity : ComponentActivity() {
     private var homeSignal by mutableIntStateOf(0)
 
     private val packageReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) = refreshApps()
+        override fun onReceive(context: Context?, intent: Intent?) {
+            IconCache.clear()
+            refreshApps()
+        }
     }
 
     private val bindWidgetResult = registerForActivityResult(

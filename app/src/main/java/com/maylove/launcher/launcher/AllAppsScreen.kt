@@ -1,15 +1,10 @@
 package com.maylove.launcher.launcher
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -42,23 +37,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +62,7 @@ import com.maylove.launcher.apps.ListRow
 import com.maylove.launcher.apps.SectionKind
 import com.maylove.launcher.apps.headerIndexes
 import com.maylove.launcher.settings.LauncherSettings
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -96,7 +90,6 @@ internal fun AllAppsScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(false) }
 
@@ -105,31 +98,50 @@ internal fun AllAppsScreen(
     }
     val indexes = remember(listRows) { headerIndexes(listRows) }
     val alphabet = remember(indexes) { indexes.keys.toList() }
-    var activeLetter by remember { mutableStateOf<Char?>(null) }
+    var scrollJob by remember { mutableStateOf<Job?>(null) }
 
-    LaunchedEffect(focusSearch) {
-        if (focusSearch) {
-            searchOpen = true
-            focusRequester.requestFocus()
-            keyboard?.show()
+    // Huruf bagian yang sedang terlihat, dipakai sebagai penanda pasif di indeks alfabet.
+    val headerPositions = remember(indexes) { indexes.entries.map { it.value to it.key }.sortedBy { it.first } }
+    val currentLetter by remember(headerPositions, listState) {
+        derivedStateOf {
+            val first = listState.firstVisibleItemIndex
+            headerPositions.lastOrNull { it.first <= first }?.second ?: headerPositions.firstOrNull()?.second
         }
     }
 
-    LaunchedEffect(initialLetter, indexes) {
-        if (initialLetter != null && !searching) {
-            indexes[initialLetter]?.let { index ->
-                listState.animateScrollToItem(index)
-                activeLetter = initialLetter
-                kotlinx.coroutines.delay(280)
-                activeLetter = null
-            }
+    // Fokus ke kolom pencarian dengan aman: BasicTextField baru ada di komposisi setelah
+    // AnimatedVisibility terpasang, jadi tunggu satu frame dan jangan crash jika belum siap.
+    suspend fun focusSearchField() {
+        searchOpen = true
+        withFrameNanos { }
+        withFrameNanos { }
+        try {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        } catch (_: IllegalStateException) {
+            // Belum terpasang; pengguna tetap bisa mengetuk kolom pencarian.
         }
+    }
+
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) focusSearchField()
+    }
+
+    // Saat layar dibuka: lompat ke huruf yang dipilih dari Home, atau mulai dari atas.
+    // Daftar dipakai bersama antar kunjungan, jadi tanpa reset posisinya bisa tertinggal di tengah.
+    // Huruf awal hanya dipakai sekali; setelah itu (mis. pencarian dihapus) kembali ke atas.
+    var initialHandled by remember { mutableStateOf(false) }
+    LaunchedEffect(initialLetter, indexes.isNotEmpty(), searching) {
+        if (searching || focusSearch || indexes.isEmpty()) return@LaunchedEffect
+        val target = if (initialHandled) 0 else (initialLetter?.let { indexes[it] } ?: 0)
+        initialHandled = true
+        listState.scrollToItem(target)
     }
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xF0180D27), Color(0xF00D0919), Color(0xF0160B24))))
+            .background(Color(0xCC0A0E0C))
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -146,7 +158,7 @@ internal fun AllAppsScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                         .padding(start = 28.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(Color(0x28FFFFFF), Color(0x14D9B8FF), Color(0x20FF9EC8))))
+                        .background(Color(0x33FFFFFF))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -264,23 +276,25 @@ internal fun AllAppsScreen(
                         }
                     }
 
-                    // Indeks alfabet KIRI
+                    // Indeks alfabet KIRI (bubble ikut digambar oleh komponen ini)
                     if (!searching && alphabet.isNotEmpty()) {
-                        AlphabetRail(
+                        AlphabetIndex(
                             letters = alphabet,
-                            activeLetter = activeLetter,
+                            highlight = currentLetter,
+                            hapticEnabled = settings.allowHaptic,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .fillMaxHeight(0.55f)
-                                .padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
-                                .width(34.dp),
-                            onLetter = { letter ->
-                                activeLetter = letter
-                                indexes[letter]?.let { idx ->
-                                    scope.launch {
-                                        listState.animateScrollToItem(idx)
-                                        kotlinx.coroutines.delay(450)
-                                        if (activeLetter == letter) activeLetter = null
+                                .fillMaxHeight(0.5f)
+                                .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
+                                .width(30.dp),
+                            onSelect = { letter, first ->
+                                val idx = indexes[letter]
+                                if (idx != null) {
+                                    // Batalkan scroll sebelumnya agar daftar tidak tertinggal di belakang jari.
+                                    scrollJob?.cancel()
+                                    scrollJob = scope.launch {
+                                        if (first) listState.animateScrollToItem(idx)
+                                        else listState.scrollToItem(idx)
                                     }
                                 }
                             }
@@ -291,14 +305,7 @@ internal fun AllAppsScreen(
         }
 
         FloatingActionButton(
-            onClick = {
-                searchOpen = true
-                scope.launch {
-                    kotlinx.coroutines.delay(50)
-                    focusRequester.requestFocus()
-                    keyboard?.show()
-                }
-            },
+            onClick = { scope.launch { focusSearchField() } },
             containerColor = Color(0xFFE91E63),
             contentColor = Color.White,
             shape = CircleShape,

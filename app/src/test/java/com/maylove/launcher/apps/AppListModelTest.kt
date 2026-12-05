@@ -98,4 +98,22 @@ class AppListModelTest {
         assertTrue(headerIndexes(rows).isEmpty())
     }
 
+
+    @Test
+    fun search_puts_prefix_matches_before_contains_matches() {
+        val apps = listOf(app("Kamera"), app("Chrome Beta"), app("Synchro"), app("Chrome"))
+        assertEquals(
+            listOf("Chrome Beta", "Chrome", "Synchro"),
+            filterApps(apps, "chr").map { it.label }
+        )
+    }
+
+    @Test
+    fun header_indexes_point_to_header_rows() {
+        val rows = buildRows(listOf(app("Amazon"), app("Zoom"), app("1Password")), emptySet(), "")
+            .filterNot { it is ListRow.Section }
+        val indexes = headerIndexes(rows)
+        assertEquals(listOf('A', 'Z', '#'), indexes.keys.toList())
+        indexes.forEach { (letter, i) -> assertEquals(ListRow.Header(letter), rows[i]) }
+    }
 }

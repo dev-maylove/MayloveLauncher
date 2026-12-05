@@ -1,12 +1,16 @@
-# Alphabet Index — Height & Premium Motion
+# Alphabet Index — Half Screen Height
 
 ## Change
-- Alphabet rail on Home and All Apps uses `fillMaxHeight(0.55f)` (slightly taller than the previous half-height for better letter spacing).
-- Rail width increased to 34dp to accommodate glow + tracking bubble.
-- Soft glass pill background, letter glow, and vertically tracking floating bubble are part of the premium pass.
+- Alphabet rail on the Home screen now uses `fillMaxHeight(0.5f)`.
+- Alphabet rail on the All Apps screen now uses `fillMaxHeight(0.5f)`.
+- Both rails remain vertically centered on the left edge.
+- Large top/bottom padding was removed and replaced with compact 8dp inner spacing so the alphabet remains usable in the shorter rail.
 
 ## Behavior retained
-- Tap a letter to jump / open that section.
-- Drag vertically to scrub through letters with per-letter haptic.
-- Active-letter scale + glow animation.
-- Floating preview while the index is active.
+- Tap a letter to jump to that section.
+- Drag vertically to scrub through letters.
+- Active-letter animation, haptic feedback, and the letter bubble remain unchanged.
+
+## Validation
+- Source diff checked and ZIP integrity validated.
+- Android Gradle build/device test was not run in this environment.

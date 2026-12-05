@@ -16,11 +16,11 @@
 
     <!-- Dipakai untuk membuka dialog "Copot pemasangan" dari menu aplikasi. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <!-- Fallback waveform haptic untuk indeks alfabet jika View haptic tidak tersedia. -->
-    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
