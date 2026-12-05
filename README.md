@@ -1,6 +1,6 @@
 # Maylove Launcher
 
-Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: home bersih, daftar aplikasi vertikal, favorit, pencarian, dan indeks alfabet. Ini bukan source code asli Niagara.
+Launcher Android home bersih, daftar aplikasi vertikal, favorit, pencarian, dan indeks alfabet. Ini bukan source code asli Niagara.
 
 - Nama aplikasi: **Maylove Launcher**
 - Package / applicationId: `com.maylove.launcher`
