@@ -46,8 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -214,33 +219,38 @@ internal fun LoveShapeDrawer(
         val centerBtnPx = (side * 0.148f).coerceIn(side * 0.12f, side * 0.18f)
         val centerBtnDp = with(density) { centerBtnPx.toDp() }
         val cx = widthPx * 0.5f
-        val cy = heightPx * 0.48f
+        // Titik pangkal bunga = tombol di bawah tengah
+        val btnMargin = centerBtnPx * 0.35f
+        val btnY = heightPx - centerBtnPx - btnMargin
+        val originX = cx
+        val originY = btnY + centerBtnPx * 0.5f
         val halfIcon = iconPx * 0.5f
 
-        val slots = remember(ordered.size, widthPx, heightPx, iconPx, favCount) {
+        val slots = remember(ordered.size, widthPx, heightPx, iconPx, favCount, originY) {
             generateFlowerSlots(
                 count = ordered.size,
                 centerFavoriteCount = favCount.coerceAtMost(ordered.size),
                 width = widthPx,
                 height = heightPx,
                 iconSize = iconPx,
-                centerRadius = centerBtnPx * 0.62f
+                originX = originX,
+                originY = originY,
+                buttonRadius = centerBtnPx * 0.55f
             )
         }
 
-        // Precompute stagger constants per slot (no per-frame alloc)
+        // Precompute stagger: kelopak tengah dulu, lalu sisi; ring luar belakangan
         val petalParams = remember(slots, staggerAmount) {
             slots.map { slot ->
                 val ringNorm = (slot.ring.toFloat() / slot.maxRing.coerceAtLeast(1)).coerceIn(0f, 1f)
-                val angleNorm = ((slot.angle / (2f * PI.toFloat())) % 1f + 1f) % 1f
-                // staggerAmount 0 = serempak, 1 = penuh
-                val staggerStart = (ringNorm * 0.34f + angleNorm * 0.06f) * staggerAmount
+                val sideNorm = (kotlin.math.abs(slot.angle) / (PI.toFloat() * 0.55f)).coerceIn(0f, 1f)
+                val staggerStart = (ringNorm * 0.28f + sideNorm * 0.12f) * staggerAmount
                 val denom = (1f - staggerStart).coerceAtLeast(0.2f)
                 PetalAnimParam(
                     slot = slot,
                     staggerStart = staggerStart,
                     denom = denom,
-                    foldSign = if ((slot.ring + slot.angle.toRawBits()) and 1 == 0) 1f else -1f
+                    foldSign = if (slot.angle >= 0f) 1f else -1f
                 )
             }
         }
@@ -280,11 +290,6 @@ internal fun LoveShapeDrawer(
         )
 
         val accent = Color(settings.themeAccent)
-        val sparkleCount = when {
-            isEfficient -> 0
-            isPerformance -> 12
-            else -> 6
-        }
         val allowIconShadow = !isEfficient
         val allowCenterShadow = true
         val enableSway = enableSwayUser && isPerformance
@@ -301,97 +306,77 @@ internal fun LoveShapeDrawer(
                     val progress = bloomProgress.value
                     val ripple = bloomRipple.value
                     val softGlow = softGlowStatic
-                    val holoPhase = if (isEfficient) 0f else phaseState.value
-                    val base = min(size.width, size.height) * 0.46f
-                    val c = Offset(cx, cy)
+                    val origin = Offset(originX, originY)
+                    val maxFanR = min(size.width * 0.48f, originY - size.height * 0.06f)
 
-                    // Halo — 1 radial circle
-                    val haloR = base * (1.15f + 0.35f * progress)
-                    val haloA = 0.08f + 0.12f * progress * softGlow
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                HoloCyan.copy(alpha = haloA),
-                                HoloMagenta.copy(alpha = haloA * 0.55f),
-                                Color.Transparent
-                            ),
-                            center = c,
-                            radius = haloR
-                        ),
-                        radius = haloR,
-                        center = c
-                    )
-
-                    // Ripple hanya saat animasi aktif
-                    if (ripple in 0.02f..0.97f) {
-                        val rippleR = base * (0.15f + 1.5f * ripple)
-                        val rippleA = (1f - ripple) * 0.28f * softGlow
+                    // Halo di pangkal bunga
+                    if (progress > 0.02f) {
+                        val haloR = maxFanR * (0.35f + 0.65f * progress)
                         drawCircle(
-                            color = HoloCyan.copy(alpha = rippleA * 0.5f),
-                            radius = rippleR,
-                            center = c,
-                            style = Stroke(width = 2f * (1f - ripple * 0.4f))
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    HoloMagenta.copy(alpha = 0.14f * progress * softGlow),
+                                    HoloViolet.copy(alpha = 0.08f * progress * softGlow),
+                                    Color.Transparent
+                                ),
+                                center = origin,
+                                radius = haloR
+                            ),
+                            radius = haloR,
+                            center = origin
                         )
-                        if (isPerformance) {
-                            drawCircle(
-                                color = HoloMagenta.copy(alpha = rippleA * 0.25f),
-                                radius = rippleR * 0.92f,
-                                center = c,
-                                style = Stroke(width = 1.2f)
-                            )
-                        }
                     }
 
-                    // Core glow
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                HoloSoftWhite.copy(alpha = 0.18f * softGlow),
-                                HoloMagenta.copy(alpha = 0.08f * softGlow),
-                                Color.Transparent
-                            ),
-                            center = c,
-                            radius = base * 0.34f
-                        ),
-                        radius = base * 0.34f,
-                        center = c
-                    )
+                    // Ripple dari tombol
+                    if (ripple in 0.02f..0.97f) {
+                        val rippleR = maxFanR * (0.2f + 1.1f * ripple)
+                        val rippleA = (1f - ripple) * 0.3f * softGlow
+                        drawCircle(
+                            color = HoloCyan.copy(alpha = rippleA * 0.55f),
+                            radius = rippleR,
+                            center = origin,
+                            style = Stroke(width = 2f * (1f - ripple * 0.4f))
+                        )
+                    }
 
-                    // Sparkles — jumlah per tier
-                    if (sparkleCount > 0 && progress > 0.05f) {
-                        val twoPi = (2f * PI).toFloat()
-                        for (i in 0 until sparkleCount) {
-                            val ang = (i.toFloat() / sparkleCount) * twoPi + holoPhase * twoPi * 0.3f
-                            val r = base * (0.42f + 0.48f * progress) * (0.8f + 0.2f * (i % 3) / 2f)
-                            val px = c.x + cos(ang) * r
-                            val py = c.y + sin(ang) * r
-                            val a = progress * (0.18f + 0.35f * softGlow)
-                            if (a > 0.05f) {
-                                val col = when (i % 4) {
-                                    0 -> HoloCyan
-                                    1 -> HoloMagenta
-                                    2 -> HoloGold
-                                    else -> HoloViolet
-                                }
-                                drawCircle(
-                                    color = col.copy(alpha = a * 0.55f),
-                                    radius = 1.6f + (i % 3) * 0.8f,
-                                    center = Offset(px, py)
-                                )
-                            }
+                    // Gambar kelopak kaca kipas (seperti referensi) — di belakang ikon
+                    if (progress > 0.04f && slots.isNotEmpty()) {
+                        val petalCount = min(slots.size, if (isEfficient) 18 else 36)
+                        for (i in 0 until petalCount) {
+                            val slot = slots[i]
+                            val localT = ((progress - (slot.ring * 0.08f * staggerAmount)) /
+                                (1f - slot.ring * 0.08f * staggerAmount).coerceAtLeast(0.25f))
+                                .coerceIn(0f, 1f)
+                            if (localT < 0.02f) continue
+                            val eased = localT * localT * (3f - 2f * localT)
+                            val tipR = hypot(slot.x - originX, slot.y - originY) * eased
+                            if (tipR < 8f) continue
+                            // sudut dari vertikal atas: 0 = ke atas, + = kanan
+                            val angDeg = Math.toDegrees(slot.angle.toDouble()).toFloat()
+                            val petalW = (iconPx * (1.15f + 0.35f * (1f - slot.ring.toFloat() /
+                                slot.maxRing.coerceAtLeast(1).toFloat())))
+                                .coerceIn(iconPx * 0.9f, iconPx * 1.8f)
+                            val col = petalGlassColor(i)
+                            drawFanPetal(
+                                origin = origin,
+                                angleDeg = angDeg,
+                                length = tipR + iconPx * 0.35f,
+                                width = petalW * eased,
+                                color = col.copy(alpha = col.alpha * (0.35f + 0.45f * eased) * softGlow)
+                            )
                         }
                     }
                 }
         ) {
-            // ── Petals: pure GPU transforms via graphicsLayer ────────────────
+            // ── Ikon aplikasi di dalam kelopak (mekar dari tombol bawah) ──────
             petalParams.forEachIndexed { index, param ->
                 if (index >= ordered.size) return@forEachIndexed
                 val app = ordered[index]
                 val slot = param.slot
                 val targetTx = slot.x - halfIcon
                 val targetTy = slot.y - halfIcon
-                val originTx = cx - halfIcon
-                val originTy = cy - halfIcon
+                val originTx = originX - halfIcon
+                val originTy = originY - halfIcon
 
                 FlowerAppIcon(
                     app = app,
@@ -417,10 +402,11 @@ internal fun LoveShapeDrawer(
                         scaleY = s
                         alpha = (eased * 1.12f).coerceIn(0f, 1f)
 
+                        // Unfurl: kelopak "membuka" dari sumbu vertikal
                         val fold = param.foldSign * foldAmt * (1f - eased)
                         val sway = if (enableSway && progress > 0.92f) {
                             val idle = swayState.value
-                            sin((idle * 2f * PI + slot.angle).toDouble()).toFloat() * 2f
+                            sin((idle * 2f * PI + slot.angle).toDouble()).toFloat() * 1.6f
                         } else 0f
                         rotationZ = fold + sway
                         transformOrigin = TransformOrigin.Center
@@ -433,10 +419,7 @@ internal fun LoveShapeDrawer(
                 )
             }
 
-            // ── Tombol bunga di BAWAH TENGAH ─────────────────────────────────
-            // Kelopak tetap mekar dari pusat area; tombol kontrol dipindah ke bawah.
-            val btnMargin = centerBtnPx * 0.35f
-            val btnY = heightPx - centerBtnPx - btnMargin
+            // ── Tombol bunga di pangkal kipas (bawah tengah) ──────────────────
             CenterPetalButton(
                 size = centerBtnDp,
                 bloomed = bloomed,
@@ -446,7 +429,6 @@ internal fun LoveShapeDrawer(
                 modifier = Modifier.graphicsLayer {
                     translationX = cx - centerBtnPx * 0.5f
                     translationY = btnY
-                    // Skala tetap — tanpa pulse/denyut pada tombol pusat
                     scaleX = 1f
                     scaleY = 1f
                 }
@@ -693,7 +675,7 @@ private fun flowerIconSizeForCount(count: Int, sidePx: Float): Float {
     return raw.coerceIn(sidePx * 0.048f, sidePx * 0.135f)
 }
 
-/** Slot kelopak + metadata animasi. */
+/** Slot kelopak kipas: posisi ikon + sudut dari vertikal (0 = ke atas). */
 internal data class PetalSlot(
     val x: Float,
     val y: Float,
@@ -702,8 +684,67 @@ internal data class PetalSlot(
     val maxRing: Int
 )
 
+/** Warna kaca kelopak bergilir — nuansa pink/violet/cyan seperti referensi. */
+private fun petalGlassColor(index: Int): Color {
+    val palette = listOf(
+        Color(0xAAE8B4FF),
+        Color(0xAAB794FF),
+        Color(0xAAFF8AB4),
+        Color(0xAA9BB8FF),
+        Color(0xAAD4A5FF),
+        Color(0xAAFFB4D0),
+        Color(0xAA8EC5FF),
+        Color(0xAAC9A0FF)
+    )
+    return palette[index % palette.size]
+}
+
 /**
- * Slot posisi kelopak — pure calculation, no Compose state.
+ * Gambar satu kelopak kipas (oval memanjang) dari [origin] ke arah [angleDeg]
+ * (0° = ke atas, positif = kanan).
+ */
+private fun DrawScope.drawFanPetal(
+    origin: Offset,
+    angleDeg: Float,
+    length: Float,
+    width: Float,
+    color: Color
+) {
+    if (length < 4f || width < 2f) return
+    rotate(degrees = angleDeg, pivot = origin) {
+        // Oval tegak di atas origin: tip mengarah ke atas layar
+        val left = origin.x - width * 0.5f
+        val top = origin.y - length
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    color.copy(alpha = color.alpha * 0.15f),
+                    color.copy(alpha = color.alpha * 0.55f),
+                    color.copy(alpha = color.alpha * 0.85f),
+                    color.copy(alpha = color.alpha * 0.35f)
+                ),
+                startY = top,
+                endY = origin.y
+            ),
+            topLeft = Offset(left, top),
+            size = Size(width, length),
+            cornerRadius = CornerRadius(width * 0.5f, width * 0.5f)
+        )
+        // Highlight tipis di tepi
+        drawRoundRect(
+            color = Color.White.copy(alpha = color.alpha * 0.22f),
+            topLeft = Offset(left, top),
+            size = Size(width, length),
+            cornerRadius = CornerRadius(width * 0.5f, width * 0.5f),
+            style = Stroke(width = 1.2f)
+        )
+    }
+}
+
+/**
+ * Slot kipas bunga dari pangkal bawah.
+ * - angle 0 = lurus ke atas; negatif = kiri; positif = kanan
+ * - ring 0 terdekat tombol (favorit), ring luar menjauh ke atas
  */
 internal fun generateFlowerSlots(
     count: Int,
@@ -711,19 +752,25 @@ internal fun generateFlowerSlots(
     width: Float,
     height: Float,
     iconSize: Float,
-    centerRadius: Float
+    originX: Float,
+    originY: Float,
+    buttonRadius: Float
 ): List<PetalSlot> {
     if (count <= 0) return emptyList()
 
-    val cx = width * 0.5f
-    val cy = height * 0.48f
-    val maxR = min(width, height) * 0.42f
-    val minR = centerRadius + iconSize * 0.72f
-    val minDist = iconSize * 0.90f
+    val topMargin = height * 0.04f
+    val sideMargin = iconSize * 0.55f
+    val maxR = (originY - topMargin).coerceAtLeast(iconSize * 3f)
+    val minR = buttonRadius + iconSize * 0.85f
+    // Lebar kipas ~ ±95° dari vertikal (hampir setengah lingkaran ke atas)
+    val maxAngle = (PI * 0.52).toFloat()
+    val minDist = iconSize * 0.88f
 
     val result = ArrayList<PetalSlot>(count)
 
     fun canPlace(x: Float, y: Float): Boolean {
+        if (x < sideMargin || x > width - sideMargin) return false
+        if (y < topMargin || y > originY - iconSize * 0.35f) return false
         for (existing in result) {
             if (hypot(x - existing.x, y - existing.y) < minDist) return false
         }
@@ -731,63 +778,71 @@ internal fun generateFlowerSlots(
     }
 
     val rings = when {
-        count <= 8 -> 1
-        count <= 20 -> 2
-        count <= 40 -> 3
-        else -> 4
+        count <= 10 -> 1
+        count <= 24 -> 2
+        count <= 48 -> 3
+        count <= 72 -> 4
+        else -> 5
     }
-    val favSlots = centerFavoriteCount.coerceAtMost(count)
     var placed = 0
 
-    for (ring in 1..rings) {
+    for (ring in 0 until rings) {
         if (placed >= count) break
-        val t = ring / (rings + 0.35f)
+        val t = (ring + 1f) / (rings + 0.25f)
         val radius = minR + (maxR - minR) * t
+        // Ring luar lebih lebar (lebih banyak slot)
         val remaining = count - placed
-        val idealOnRing = when (ring) {
-            1 -> (if (favSlots > 0) favSlots.coerceAtLeast(6) else 8).coerceAtMost(remaining)
-            2 -> 12.coerceAtMost(remaining)
-            3 -> 16.coerceAtMost(remaining)
-            else -> remaining
-        }
-        val onRing = idealOnRing.coerceAtLeast(1)
-        val angleOffset = ring * 0.31f
+        val ideal = when (ring) {
+            0 -> (8 + centerFavoriteCount / 2).coerceIn(6, 12)
+            1 -> 14
+            2 -> 18
+            3 -> 22
+            else -> 28
+        }.coerceAtMost(remaining)
+        val onArc = ideal.coerceAtLeast(1)
+        // Sedikit putar tiap ring agar tidak sejajar kaku
+        val angleShift = if (ring % 2 == 0) 0f else (maxAngle / onArc) * 0.5f
 
-        for (i in 0 until onRing) {
+        for (i in 0 until onArc) {
             if (placed >= count) break
-            val ang = (i.toFloat() / onRing) * 2f * PI.toFloat() + angleOffset
-            val rJitter = 1f + 0.045f * sin(i * 1.7f + ring)
-            val x = cx + cos(ang.toDouble()).toFloat() * radius * rJitter
-            val y = cy + sin(ang.toDouble()).toFloat() * radius * rJitter
+            val frac = if (onArc == 1) 0.5f else i.toFloat() / (onArc - 1)
+            val ang = -maxAngle + frac * (2f * maxAngle) + angleShift
+            // ang: 0 = atas; x = sin, y = -cos dari origin
+            val rJitter = 1f + 0.03f * sin(i * 1.9f + ring)
+            val r = radius * rJitter
+            val x = originX + sin(ang.toDouble()).toFloat() * r
+            val y = originY - cos(ang.toDouble()).toFloat() * r
             if (canPlace(x, y)) {
-                result += PetalSlot(x, y, ang, ring - 1, rings - 1)
+                result += PetalSlot(x, y, ang, ring, rings - 1)
                 placed++
             }
         }
     }
 
+    // Cadangan: isi sisa dengan spiral kipas
     var guard = 0
-    while (result.size < count && guard < count * 4) {
-        val golden = 2.399963f
-        val ang = result.size * golden + guard * 0.07f
-        val r = minR + (maxR - minR) * ((result.size + 1f) / (count + 1f)).coerceIn(0.15f, 1f)
-        val x = cx + cos(ang.toDouble()).toFloat() * r
-        val y = cy + sin(ang.toDouble()).toFloat() * r
+    while (result.size < count && guard < count * 5) {
+        val i = result.size + guard
+        val ringApprox = (i * rings / count.coerceAtLeast(1)).coerceIn(0, rings - 1)
+        val t = (ringApprox + 1f) / (rings + 0.25f)
+        val r = minR + (maxR - minR) * t * (0.85f + (guard % 5) * 0.03f)
+        val ang = -maxAngle + ((i * 0.618033988f) % 1f) * (2f * maxAngle)
+        val x = originX + sin(ang.toDouble()).toFloat() * r
+        val y = originY - cos(ang.toDouble()).toFloat() * r
         if (canPlace(x, y)) {
-            val ringApprox = ((r - minR) / (maxR - minR).coerceAtLeast(1f) * rings)
-                .toInt().coerceIn(0, rings - 1)
             result += PetalSlot(x, y, ang, ringApprox, rings - 1)
         }
         guard++
     }
 
+    // Favorit ke ring dalam (terdekat pangkal)
     if (centerFavoriteCount > 0 && result.isNotEmpty()) {
-        val sortedByCenter = result.withIndex()
-            .sortedBy { hypot(it.value.x - cx, it.value.y - cy) }
+        val sortedByOrigin = result.withIndex()
+            .sortedBy { hypot(it.value.x - originX, it.value.y - originY) }
         val reordered = ArrayList<PetalSlot>(result.size)
         val used = BooleanArray(result.size)
         for (i in 0 until centerFavoriteCount.coerceAtMost(result.size)) {
-            val idx = sortedByCenter[i].index
+            val idx = sortedByOrigin[i].index
             reordered += result[idx]
             used[idx] = true
         }
