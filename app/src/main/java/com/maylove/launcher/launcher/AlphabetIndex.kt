@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,8 +61,7 @@ import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val DefaultAccent = Color(0xFF65E8FF)
-private val HoloViolet = Color(0xFFB68CFF)
+private val DefaultAccent = Color(0xFFFF8AB4)
 
 /** Lebar sebaran efek gelombang, dalam satuan slot huruf. */
 private const val WAVE_SIGMA = 1.15f
@@ -98,11 +97,9 @@ internal fun AlphabetIndex(
     onCommit: (Char) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
-    val glowColor = remember(accent) { lerp(accent, HoloViolet, 0.28f) }
+    val glowColor = remember(accent) { lerp(accent, Color(0xFFE91E63), 0.35f) }
     val bubbleBrush = remember(accent) {
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF142C50), accent.copy(alpha = 0.92f), Color(0xFF553D91))
-        )
+        Brush.linearGradient(listOf(accent, lerp(accent, Color.Black, 0.28f)))
     }
     val currentSelect by rememberUpdatedState(onSelect)
     val currentCommit by rememberUpdatedState(onCommit)
@@ -163,56 +160,33 @@ internal fun AlphabetIndex(
             }
             .drawBehind {
                 val a = engage.value.coerceIn(0f, 1f)
-                val radius = CornerRadius(size.width / 2f, size.width / 2f)
-                // Rel hologram tetap tampak tipis saat idle, lalu menyala ketika disentuh.
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0x2226CFFF), Color(0x101B2C55), Color(0x2226CFFF))
-                    ),
-                    cornerRadius = radius
-                )
-                drawRoundRect(
-                    color = Color(0x335DEBFF),
-                    cornerRadius = radius,
-                    style = Stroke(width = 0.8.dp.toPx())
-                )
-                // Garis scan holografik halus.
-                val scanStep = 5.dp.toPx()
-                var scanY = 2.dp.toPx()
-                while (scanY < size.height) {
-                    drawLine(
-                        color = Color(0x12A8F4FF),
-                        start = Offset(3.dp.toPx(), scanY),
-                        end = Offset(size.width - 3.dp.toPx(), scanY),
-                        strokeWidth = 0.55.dp.toPx()
-                    )
-                    scanY += scanStep
-                }
                 if (a > 0.01f) {
+                    val radius = CornerRadius(size.width / 2f, size.width / 2f)
+                    // Panel kaca
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.16f * a), Color(0x2248DFFF).copy(alpha = a))
+                            listOf(Color.White.copy(alpha = 0.13f * a), Color.White.copy(alpha = 0.05f * a))
                         ),
                         cornerRadius = radius
                     )
                     drawRoundRect(
-                        color = Color(0x99A8F8FF).copy(alpha = a),
+                        color = Color.White.copy(alpha = 0.14f * a),
                         cornerRadius = radius,
                         style = Stroke(width = 1.dp.toPx())
                     )
-                    // Cahaya cyan-violet mengikuti posisi jari.
+                    // Cahaya lembut mengikuti jari
                     if (slotCount > 0) {
                         val slotH = size.height / slotCount
                         val cy = (focus.value + 0.5f) * slotH
-                        val r = 30.dp.toPx()
+                        val r = 26.dp.toPx()
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(glowColor.copy(alpha = 0.58f * a), Color.Transparent),
-                                center = Offset(size.width / 2f + 5.dp.toPx(), cy),
+                                colors = listOf(glowColor.copy(alpha = 0.42f * a), Color.Transparent),
+                                center = Offset(size.width / 2f + 6.dp.toPx(), cy),
                                 radius = r
                             ),
                             radius = r,
-                            center = Offset(size.width / 2f + 5.dp.toPx(), cy)
+                            center = Offset(size.width / 2f + 6.dp.toPx(), cy)
                         )
                     }
                 }
@@ -299,18 +273,14 @@ internal fun AlphabetIndex(
                     }
                     .shadow(
                         elevation = 14.dp,
-                        shape = RoundedCornerShape(19.dp),
+                        shape = CircleShape,
                         clip = false,
                         ambientColor = glowColor,
                         spotColor = glowColor
                     )
-                    .clip(RoundedCornerShape(19.dp))
+                    .clip(CircleShape)
                     .background(bubbleBrush)
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(listOf(Color(0xFFFFFFFF), accent, HoloViolet)),
-                        RoundedCornerShape(19.dp)
-                    ),
+                    .border(1.dp, Color(0x55FFFFFF), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 // Huruf bergulir ke arah geser: naik jika huruf berikutnya ada di bawah.
@@ -368,34 +338,13 @@ private fun IndexLetter(
             },
             contentAlignment = Alignment.Center
         ) {
-            // Lapisan putih-cyan memberi kesan karakter hologram tanpa mengubah target sentuh.
-            Text(
-                text = label,
-                color = Color(0xFFDDFBFF),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = androidx.compose.ui.text.TextStyle(
-                    shadow = androidx.compose.ui.graphics.Shadow(Color(0x8873EFFF), Offset(0f, 0f), 7f)
-                )
-            )
-            Text(
-                text = label,
-                color = HoloViolet,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.graphicsLayer {
-                    val d = abs(slot - focus.value)
-                    val influence = exp(-(d * d) / (2f * WAVE_SIGMA * WAVE_SIGMA)) * engage.value
-                    alpha = maxOf(influence * 0.72f, passiveAmount.value * 0.7f).coerceIn(0f, 0.85f)
-                    translationX = 0.7.dp.toPx()
-                    translationY = (-0.4).dp.toPx()
-                }
-            )
+            Text(text = label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            // Lapisan pink: alpha-nya mengikuti gelombang/penanda, jadi warna berubah tanpa recomposition.
             Text(
                 text = label,
                 color = accent,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.graphicsLayer {
                     val d = abs(slot - focus.value)
                     val influence = exp(-(d * d) / (2f * WAVE_SIGMA * WAVE_SIGMA)) * engage.value

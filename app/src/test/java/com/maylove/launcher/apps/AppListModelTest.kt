@@ -116,8 +116,6 @@ class AppListModelTest {
         assertEquals(listOf('A', 'Z', '#'), indexes.keys.toList())
         indexes.forEach { (letter, i) -> assertEquals(ListRow.Header(letter), rows[i]) }
     }
-}
-
 
     @Test
     fun group_rows_by_letter_keeps_header_and_items_per_letter() {
@@ -146,3 +144,4 @@ class AppListModelTest {
         // Search results have Section(Results) + Items, no Headers.
         assertTrue(groupRowsByLetter(rows).isEmpty())
     }
+}
