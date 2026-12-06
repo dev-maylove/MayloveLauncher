@@ -1,12 +1,13 @@
 package com.maylove.launcher.launcher
 
 import android.content.Context
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -14,11 +15,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,47 +27,71 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Durasi satu siklus efek salju lembut, ms. */
-private const val SNOW_CYCLE_MS = 2800
+/** Easing organik mekar (overshoot lembut). */
+private val BloomOpenEasing = CubicBezierEasing(0.22f, 1.15f, 0.36f, 1f)
+
+/** Easing menutup kelopak. */
+private val BloomCloseEasing = CubicBezierEasing(0.55f, 0.05f, 0.75f, 0.25f)
+
+// Holographic palette — constant, no alloc per frame
+private val HoloCyan = Color(0xFF5CE1FF)
+private val HoloMagenta = Color(0xFFFF5CE1)
+private val HoloGold = Color(0xFFFFD56A)
+private val HoloViolet = Color(0xFFB794FF)
+private val HoloSoftWhite = Color(0xFFF5FBFF)
+private val HoloCoreDark = Color(0xFF1A0A2E)
 
 /**
- * Love Shape Interface — ikon aplikasi tersusun mengikuti bentuk hati yang jelas.
- * Favorit di pusat/lobus; cahaya lembut; efek denyut diganti partikel salju halus.
+ * Flower Petal Interface — GPU-optimized.
+ *
+ * Optimisasi utama:
+ * - Transform kelopak hanya di [graphicsLayer] (translation/scale/alpha/rotation)
+ *   → invalidasi layer, bukan recomposition + layout tiap frame.
+ * - [bloomProgress]/[bloomRipple] dibaca di draw/layer phase, bukan body composable.
+ * - Infinite shimmer hanya aktif di tier performance; balanced/efficient lebih hemat.
+ * - Shadow dibatasi (favorit + center, atau dimatikan di efficient).
+ * - Sparkle count & efek disesuaikan [LocalAdaptiveMotion].
+ * - Brush/warna statis di-cache; [drawWithCache] untuk bagian yang jarang berubah.
  */
 @Composable
 internal fun LoveShapeDrawer(
@@ -86,206 +111,417 @@ internal fun LoveShapeDrawer(
     }
     val favCount = ordered.count { it.packageName in favoritePackages }
 
+    val motion = LocalAdaptiveMotion.current
+    val isEfficient = motion.tier == "efficient"
+    val isPerformance = motion.tier == "performance"
+    val durationScale = motion.durationScale.coerceIn(0.5f, 1.2f)
+
+    // ── Bloom state (Animatable → dibaca di layer/draw, minim recomposition) ──
+    var bloomed by remember { mutableStateOf(false) }
+    val bloomProgress = remember { Animatable(0f) }
+    val bloomRipple = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+
+    LaunchedEffect(durationScale) {
+        bloomProgress.snapTo(0f)
+        bloomRipple.snapTo(0f)
+        val openMs = (780 * durationScale).toInt().coerceAtLeast(280)
+        val rippleMs = (640 * durationScale).toInt().coerceAtLeast(220)
+        // Ripple & bloom paralel agar terasa cepat di GPU lemah
+        launch {
+            bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
+        }
+        bloomProgress.animateTo(1f, tween(openMs, easing = BloomOpenEasing))
+        bloomed = true
+    }
+
+    fun openBloom() {
+        scope.launch {
+            if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            bloomed = true
+            val openMs = (760 * durationScale).toInt().coerceAtLeast(280)
+            val rippleMs = (600 * durationScale).toInt().coerceAtLeast(200)
+            launch {
+                bloomRipple.snapTo(0f)
+                bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
+            }
+            bloomProgress.animateTo(1f, tween(openMs, easing = BloomOpenEasing))
+        }
+    }
+
+    fun closeBloom() {
+        scope.launch {
+            if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            bloomed = false
+            val closeMs = (360 * durationScale).toInt().coerceAtLeast(180)
+            bloomProgress.animateTo(0f, tween(closeMs, easing = BloomCloseEasing))
+            bloomRipple.snapTo(0f)
+        }
+    }
+
+    fun toggleBloom() {
+        if (bloomed) closeBloom() else openBloom()
+    }
+
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
         val side = min(widthPx, heightPx) * 0.94f
-        val iconPx = iconSizeForCount(ordered.size, side)
+        val iconPx = flowerIconSizeForCount(ordered.size, side)
         val iconDp = with(density) { iconPx.toDp() }
+        val centerBtnPx = (side * 0.148f).coerceIn(side * 0.12f, side * 0.18f)
+        val centerBtnDp = with(density) { centerBtnPx.toDp() }
+        val cx = widthPx * 0.5f
+        val cy = heightPx * 0.48f
+        val halfIcon = iconPx * 0.5f
 
-        val slots = remember(ordered.size, widthPx, heightPx, iconPx) {
-            generateHeartSlots(
+        val slots = remember(ordered.size, widthPx, heightPx, iconPx, favCount) {
+            generateFlowerSlots(
                 count = ordered.size,
                 centerFavoriteCount = favCount.coerceAtMost(ordered.size),
                 width = widthPx,
                 height = heightPx,
                 iconSize = iconPx,
-                margin = iconPx * 0.48f
+                centerRadius = centerBtnPx * 0.62f
             )
         }
 
-        // Efek salju lembut: partikel jatuh pelan + kilau opacity, bukan denyut jantung kuat.
-        val snow = rememberInfiniteTransition(label = "snow-pulse")
-        val snowPhase by snow.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(SNOW_CYCLE_MS, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "snowPhase"
-        )
-        val softGlow by snow.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 0.55f,
-            animationSpec = infiniteRepeatable(
-                animation = keyframes {
-                    durationMillis = SNOW_CYCLE_MS
-                    0.55f at 0
-                    0.85f at (SNOW_CYCLE_MS * 0.35f).toInt() using FastOutSlowInEasing
-                    0.60f at (SNOW_CYCLE_MS * 0.55f).toInt()
-                    0.90f at (SNOW_CYCLE_MS * 0.78f).toInt() using FastOutSlowInEasing
-                    0.55f at SNOW_CYCLE_MS
-                },
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "softGlow"
-        )
-        // Scale sangat lembut agar tidak "detak jantung" lagi.
-        val gentleScale by snow.animateFloat(
-            initialValue = 1f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = keyframes {
-                    durationMillis = SNOW_CYCLE_MS
-                    1.00f at 0
-                    1.012f at (SNOW_CYCLE_MS * 0.4f).toInt() using FastOutSlowInEasing
-                    1.00f at (SNOW_CYCLE_MS * 0.7f).toInt()
-                    1.00f at SNOW_CYCLE_MS
-                },
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "gentleScale"
-        )
-
-        val pink = Color(0xFFFF8AB4)
-        val softWhite = Color(0xFFF0F7FF)
-        val iceBlue = Color(0xFFB8D4FF)
-        val accent = Color(settings.themeAccent)
-
-        // Seed partikel salju (deterministik per ukuran layar)
-        val flakes = remember(widthPx, heightPx) {
-            val n = 22
-            List(n) { i ->
-                val seed = (i * 9973 + 13) % 10000
-                SnowFlake(
-                    baseX = ((seed % 1000) / 1000f),
-                    baseY = ((seed / 1000 % 1000) / 1000f),
-                    size = 1.6f + (seed % 7) * 0.55f,
-                    speed = 0.18f + (seed % 5) * 0.04f,
-                    drift = ((seed % 11) - 5) * 0.012f,
-                    phase = (seed % 100) / 100f
+        // Precompute stagger constants per slot (no per-frame alloc)
+        val petalParams = remember(slots) {
+            slots.map { slot ->
+                val ringNorm = (slot.ring.toFloat() / slot.maxRing.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val angleNorm = ((slot.angle / (2f * PI.toFloat())) % 1f + 1f) % 1f
+                val staggerStart = ringNorm * 0.34f + angleNorm * 0.06f
+                val denom = (1f - staggerStart).coerceAtLeast(0.2f)
+                PetalAnimParam(
+                    slot = slot,
+                    staggerStart = staggerStart,
+                    denom = denom,
+                    foldSign = if ((slot.ring + slot.angle.toRawBits()) and 1 == 0) 1f else -1f
                 )
             }
         }
 
+        // Infinite shimmer — State dibaca HANYA di draw/layer phase
+        // agar tidak memicu recomposition seluruh pohon ikon tiap frame.
+        val holo = rememberInfiniteTransition(label = "holo")
+        val phaseState = holo.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = when {
+                        isEfficient -> 12_000
+                        isPerformance -> 4200
+                        else -> 6400
+                    },
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "holoPhase"
+        )
+        val glowState = holo.animateFloat(
+            initialValue = 0.6f,
+            targetValue = 0.85f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = when {
+                        isEfficient -> 10_000
+                        isPerformance -> 3200
+                        else -> 4800
+                    },
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "softGlow"
+        )
+        val swayState = holo.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = if (isPerformance) 5600 else 9000,
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "idleSway"
+        )
+
+        val accent = Color(settings.themeAccent)
+        val sparkleCount = when {
+            isEfficient -> 0
+            isPerformance -> 12
+            else -> 6
+        }
+        val allowIconShadow = !isEfficient
+        val allowCenterShadow = true
+        val enableSway = isPerformance
+
+        // Background: drawBehind reads State → draw invalidation only
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = gentleScale
-                    scaleY = gentleScale
-                    transformOrigin = TransformOrigin(0.5f, 0.46f)
+                    compositingStrategy = CompositingStrategy.Auto
                 }
                 .drawBehind {
-                    val cx = size.width * 0.5f
-                    val cy = size.height * 0.46f
-                    val base = min(size.width, size.height) * 0.48f
+                    val progress = bloomProgress.value
+                    val ripple = bloomRipple.value
+                    val softGlow = if (isEfficient) 0.65f else glowState.value
+                    val holoPhase = if (isEfficient) 0f else phaseState.value
+                    val base = min(size.width, size.height) * 0.46f
+                    val c = Offset(cx, cy)
 
-                    // Halo lembut putih-biru (nuansa salju) + sedikit pink love
+                    // Halo — 1 radial circle
+                    val haloR = base * (1.15f + 0.35f * progress)
+                    val haloA = 0.08f + 0.12f * progress * softGlow
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                softWhite.copy(alpha = 0.22f * softGlow),
-                                iceBlue.copy(alpha = 0.12f * softGlow),
-                                pink.copy(alpha = 0.08f * softGlow),
+                                HoloCyan.copy(alpha = haloA),
+                                HoloMagenta.copy(alpha = haloA * 0.55f),
                                 Color.Transparent
                             ),
-                            center = Offset(cx, cy),
-                            radius = base * 1.45f
+                            center = c,
+                            radius = haloR
                         ),
-                        radius = base * 1.45f,
-                        center = Offset(cx, cy)
+                        radius = haloR,
+                        center = c
                     )
-                    // Inti lembut
+
+                    // Ripple hanya saat animasi aktif
+                    if (ripple in 0.02f..0.97f) {
+                        val rippleR = base * (0.15f + 1.5f * ripple)
+                        val rippleA = (1f - ripple) * 0.28f * softGlow
+                        drawCircle(
+                            color = HoloCyan.copy(alpha = rippleA * 0.5f),
+                            radius = rippleR,
+                            center = c,
+                            style = Stroke(width = 2f * (1f - ripple * 0.4f))
+                        )
+                        if (isPerformance) {
+                            drawCircle(
+                                color = HoloMagenta.copy(alpha = rippleA * 0.25f),
+                                radius = rippleR * 0.92f,
+                                center = c,
+                                style = Stroke(width = 1.2f)
+                            )
+                        }
+                    }
+
+                    // Core glow
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                softWhite.copy(alpha = 0.18f * softGlow),
-                                pink.copy(alpha = 0.10f * softGlow),
+                                HoloSoftWhite.copy(alpha = 0.18f * softGlow),
+                                HoloMagenta.copy(alpha = 0.08f * softGlow),
                                 Color.Transparent
                             ),
-                            center = Offset(cx, cy - base * 0.06f),
-                            radius = base * 0.68f
+                            center = c,
+                            radius = base * 0.34f
                         ),
-                        radius = base * 0.68f,
-                        center = Offset(cx, cy - base * 0.06f)
+                        radius = base * 0.34f,
+                        center = c
                     )
 
-                    // Partikel salju jatuh pelan di sekitar bentuk hati
-                    flakes.forEach { flake ->
-                        val localPhase = (snowPhase + flake.phase) % 1f
-                        val fy = (flake.baseY + localPhase * flake.speed * 1.6f) % 1.15f
-                        val fx = flake.baseX + sin((localPhase * 2f * PI + flake.phase).toDouble()).toFloat() * flake.drift * 3.5f
-                        // Hanya gambar di sekitar area hati (mengurangi noise di tepi layar)
-                        val px = cx + (fx - 0.5f) * base * 2.1f
-                        val py = cy - base * 0.75f + fy * base * 1.9f
-                        val alpha = when {
-                            fy < 0.08f -> fy / 0.08f
-                            fy > 0.92f -> (1.15f - fy) / 0.23f
-                            else -> 0.55f + 0.35f * softGlow
-                        }.coerceIn(0f, 0.85f)
-                        if (alpha > 0.02f) {
-                            val r = flake.size * (0.85f + 0.25f * softGlow)
-                            // titik salju utama
-                            drawCircle(
-                                color = softWhite.copy(alpha = alpha * 0.9f),
-                                radius = r,
-                                center = Offset(px, py)
-                            )
-                            // kilau kecil
-                            drawCircle(
-                                color = iceBlue.copy(alpha = alpha * 0.45f),
-                                radius = r * 0.45f,
-                                center = Offset(px - r * 0.2f, py - r * 0.15f)
-                            )
+                    // Sparkles — jumlah per tier
+                    if (sparkleCount > 0 && progress > 0.05f) {
+                        val twoPi = (2f * PI).toFloat()
+                        for (i in 0 until sparkleCount) {
+                            val ang = (i.toFloat() / sparkleCount) * twoPi + holoPhase * twoPi * 0.3f
+                            val r = base * (0.42f + 0.48f * progress) * (0.8f + 0.2f * (i % 3) / 2f)
+                            val px = c.x + cos(ang) * r
+                            val py = c.y + sin(ang) * r
+                            val a = progress * (0.18f + 0.35f * softGlow)
+                            if (a > 0.05f) {
+                                val col = when (i % 4) {
+                                    0 -> HoloCyan
+                                    1 -> HoloMagenta
+                                    2 -> HoloGold
+                                    else -> HoloViolet
+                                }
+                                drawCircle(
+                                    color = col.copy(alpha = a * 0.55f),
+                                    radius = 1.6f + (i % 3) * 0.8f,
+                                    center = Offset(px, py)
+                                )
+                            }
                         }
                     }
                 }
         ) {
-            ordered.forEachIndexed { index, app ->
-                val slot = slots.getOrNull(index) ?: return@forEachIndexed
-                LoveAppIcon(
+            // ── Petals: pure GPU transforms via graphicsLayer ────────────────
+            petalParams.forEachIndexed { index, param ->
+                if (index >= ordered.size) return@forEachIndexed
+                val app = ordered[index]
+                val slot = param.slot
+                val targetTx = slot.x - halfIcon
+                val targetTy = slot.y - halfIcon
+                val originTx = cx - halfIcon
+                val originTy = cy - halfIcon
+
+                FlowerAppIcon(
                     app = app,
                     isFavorite = app.packageName in favoritePackages,
                     settings = settings,
                     notificationCount = counts[app.packageName] ?: 0,
                     size = iconDp,
                     accent = accent,
+                    allowShadow = allowIconShadow && app.packageName in favoritePackages,
                     onLaunch = { onLaunch(app.packageName) },
                     onToggleFavorite = { onToggleFavorite(app.packageName) },
                     onHide = { onHide(app.packageName) },
-                    modifier = Modifier.offset {
-                        IntOffset(
-                            (slot.x - iconPx / 2f).roundToInt(),
-                            (slot.y - iconPx / 2f).roundToInt()
-                        )
+                    modifier = Modifier.graphicsLayer {
+                        val progress = bloomProgress.value
+                        val localT = ((progress - param.staggerStart) / param.denom).coerceIn(0f, 1f)
+                        val eased = localT * localT * (3f - 2f * localT)
+
+                        translationX = originTx + (targetTx - originTx) * eased
+                        translationY = originTy + (targetTy - originTy) * eased
+
+                        val s = 0.12f + 0.88f * eased
+                        scaleX = s
+                        scaleY = s
+                        alpha = (eased * 1.12f).coerceIn(0f, 1f)
+
+                        val fold = param.foldSign * 28f * (1f - eased)
+                        val sway = if (enableSway && progress > 0.92f) {
+                            val idle = swayState.value
+                            sin((idle * 2f * PI + slot.angle).toDouble()).toFloat() * 2f
+                        } else 0f
+                        rotationZ = fold + sway
+                        transformOrigin = TransformOrigin.Center
+                        compositingStrategy = if (alpha < 0.99f) {
+                            CompositingStrategy.ModulateAlpha
+                        } else {
+                            CompositingStrategy.Auto
+                        }
                     }
                 )
             }
+
+            // ── Center button ────────────────────────────────────────────────
+            CenterPetalButton(
+                size = centerBtnDp,
+                bloomed = bloomed,
+                allowShadow = allowCenterShadow,
+                isPerformance = isPerformance,
+                onClick = { toggleBloom() },
+                modifier = Modifier.graphicsLayer {
+                    translationX = cx - centerBtnPx * 0.5f
+                    translationY = cy - centerBtnPx * 0.5f
+                    val p = bloomProgress.value
+                    val pulse = 0.94f + 0.06f * p
+                    scaleX = pulse
+                    scaleY = pulse
+                    if (isPerformance) {
+                        rotationZ = phaseState.value * 8f * if (p > 0.5f) 1f else -0.4f
+                    }
+                }
+            )
         }
     }
 }
 
-private data class SnowFlake(
-    val baseX: Float,
-    val baseY: Float,
-    val size: Float,
-    val speed: Float,
-    val drift: Float,
-    val phase: Float
+/** Parameter animasi per kelopak — dihitung sekali, dipakai tiap frame di layer. */
+private data class PetalAnimParam(
+    val slot: PetalSlot,
+    val staggerStart: Float,
+    val denom: Float,
+    val foldSign: Float
 )
+
+@Composable
+private fun CenterPetalButton(
+    size: Dp,
+    bloomed: Boolean,
+    allowShadow: Boolean,
+    isPerformance: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Brush statis — tidak alokasi ulang tiap frame
+    val fillBrush = remember {
+        Brush.radialGradient(
+            colors = listOf(
+                Color(0xEEFFFFFF),
+                Color(0xCC5CE1FF),
+                Color(0xAAFF5CE1),
+                Color(0x88B794FF)
+            )
+        )
+    }
+    val borderBrush = remember {
+        Brush.sweepGradient(
+            colors = listOf(
+                HoloCyan, HoloGold, HoloMagenta, HoloViolet, HoloCyan
+            )
+        )
+    }
+    val innerBrush = remember {
+        Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.95f),
+                HoloCyan.copy(alpha = 0.55f),
+                HoloMagenta.copy(alpha = 0.35f)
+            )
+        )
+    }
+
+    Box(
+        modifier
+            .size(size)
+            .then(
+                if (allowShadow) {
+                    Modifier.shadow(
+                        elevation = if (isPerformance) 14.dp else 8.dp,
+                        shape = CircleShape,
+                        clip = false,
+                        ambientColor = HoloCyan,
+                        spotColor = HoloMagenta
+                    )
+                } else Modifier
+            )
+            .clip(CircleShape)
+            .drawWithCache {
+                onDrawBehind {
+                    drawCircle(brush = fillBrush)
+                }
+            }
+            .border(1.5.dp, borderBrush, CircleShape)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { onClick() })
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .size(size * 0.55f)
+                .clip(CircleShape)
+                .background(innerBrush)
+        )
+        Text(
+            text = if (bloomed) "❀" else "❁",
+            color = HoloCoreDark.copy(alpha = 0.85f)
+        )
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LoveAppIcon(
+private fun FlowerAppIcon(
     app: AppInfo,
     isFavorite: Boolean,
     settings: LauncherSettings,
     notificationCount: Int,
     size: Dp,
     accent: Color,
+    allowShadow: Boolean,
     onLaunch: () -> Unit,
     onToggleFavorite: () -> Unit,
     onHide: () -> Unit,
@@ -298,47 +534,66 @@ private fun LoveAppIcon(
     val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
         value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName) }
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = remember { RoundedCornerShape(16.dp) }
+
+    // Brush di-remember — tidak buat ulang tiap recomposition
+    val bgBrush = remember {
+        Brush.verticalGradient(
+            listOf(
+                Color(0x44FFFFFF),
+                Color(0x18FFFFFF),
+                Color(0x22B794FF).copy(alpha = 0.16f)
+            )
+        )
+    }
+    val favBorder = remember {
+        Brush.linearGradient(listOf(HoloCyan, HoloGold, HoloMagenta, HoloViolet))
+    }
+    val normalBorder = remember {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.42f),
+                HoloCyan.copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.18f)
+            )
+        )
+    }
 
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .fillMaxSize()
                 .then(
-                    if (isFavorite) {
+                    if (allowShadow) {
                         Modifier.shadow(
                             10.dp,
                             shape,
                             clip = false,
-                            ambientColor = Color(0xFFFF8AB4),
-                            spotColor = Color(0xFFE91E63)
+                            ambientColor = HoloCyan,
+                            spotColor = HoloMagenta
                         )
                     } else Modifier
                 )
                 .clip(shape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
-                    )
-                )
+                .background(bgBrush)
                 .border(
-                    width = if (isFavorite) 1.4.dp else 0.7.dp,
-                    brush = if (isFavorite) {
-                        Brush.linearGradient(listOf(Color(0xFFFF8AB4), Color(0xFFE91E63)))
-                    } else {
-                        Brush.linearGradient(listOf(Color(0x40FFFFFF), Color(0x18FFFFFF)))
-                    },
+                    width = if (isFavorite) 1.5.dp else 0.8.dp,
+                    brush = if (isFavorite) favBorder else normalBorder,
                     shape = shape
                 )
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = null,
                     onClick = {
-                        if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (settings.allowHaptic) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         onLaunch()
                     },
                     onLongClick = {
-                        if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (settings.allowHaptic) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                         menuOpen = true
                     }
                 ),
@@ -348,7 +603,7 @@ private fun LoveAppIcon(
                 Image(
                     bitmap = bmp,
                     contentDescription = app.label,
-                    modifier = Modifier.size(size * 0.92f)
+                    modifier = Modifier.size(size * 0.90f)
                 )
             }
         }
@@ -357,7 +612,6 @@ private fun LoveAppIcon(
                 Modifier
                     .align(Alignment.TopEnd)
                     .size(9.dp)
-                    .shadow(4.dp, CircleShape, clip = false, ambientColor = accent, spotColor = accent)
                     .clip(CircleShape)
                     .background(accent)
             )
@@ -382,7 +636,6 @@ private fun LoveAppIcon(
     }
 }
 
-/** Buka halaman detail aplikasi sistem. */
 private fun openAppInfo(context: Context, packageName: String) {
     try {
         context.startActivity(
@@ -395,124 +648,105 @@ private fun openAppInfo(context: Context, packageName: String) {
     }
 }
 
-private fun iconSizeForCount(count: Int, sidePx: Float): Float {
-    if (count <= 0) return sidePx * 0.12f
-    // Hati mengisi ~0.48–0.55 area; ikon sedikit lebih besar agar siluet hati terbaca.
-    val area = sidePx * sidePx * 0.48f
-    val raw = sqrt(area / count.coerceAtLeast(1)) * 0.88f
-    return raw.coerceIn(sidePx * 0.052f, sidePx * 0.145f)
+private fun flowerIconSizeForCount(count: Int, sidePx: Float): Float {
+    if (count <= 0) return sidePx * 0.11f
+    val area = sidePx * sidePx * 0.52f
+    val raw = sqrt(area / count.coerceAtLeast(1)) * 0.86f
+    return raw.coerceIn(sidePx * 0.048f, sidePx * 0.135f)
 }
 
+/** Slot kelopak + metadata animasi. */
+internal data class PetalSlot(
+    val x: Float,
+    val y: Float,
+    val angle: Float,
+    val ring: Int,
+    val maxRing: Int
+)
+
 /**
- * Titik slot mengikuti siluet hati yang jelas.
- * - Jumlah kecil (≤14): ikon diletakkan di outline hati agar bentuk "love" langsung terlihat.
- * - Jumlah sedang/besar: outline + isi interior, favorit di dekat pusat/lobus atas.
+ * Slot posisi kelopak — pure calculation, no Compose state.
  */
-internal fun generateHeartSlots(
+internal fun generateFlowerSlots(
     count: Int,
     centerFavoriteCount: Int,
     width: Float,
     height: Float,
     iconSize: Float,
-    margin: Float
-): List<Offset> {
+    centerRadius: Float
+): List<PetalSlot> {
     if (count <= 0) return emptyList()
 
     val cx = width * 0.5f
-    val cy = height * 0.46f
-    // Skala lebih besar agar hati memenuhi area tengah dengan jelas.
-    val scaleX = (width - margin * 2f) * 0.48f
-    val scaleY = (height - margin * 2f) * 0.46f
+    val cy = height * 0.48f
+    val maxR = min(width, height) * 0.42f
+    val minR = centerRadius + iconSize * 0.72f
+    val minDist = iconSize * 0.90f
 
-    val minDist = iconSize * 0.92f
-    val result = ArrayList<Offset>(count)
+    val result = ArrayList<PetalSlot>(count)
 
-    fun canPlace(p: Offset): Boolean {
+    fun canPlace(x: Float, y: Float): Boolean {
         for (existing in result) {
-            if (hypot(p.x - existing.x, p.y - existing.y) < minDist) return false
+            if (hypot(x - existing.x, y - existing.y) < minDist) return false
         }
         return true
     }
 
-    // 1) Outline utama — prioritas tinggi agar bentuk hati selalu terbaca.
-    val outlineCount = when {
-        count <= 6 -> count
-        count <= 14 -> (count * 0.85f).roundToInt().coerceAtLeast(count - 2)
-        else -> (count * 0.55f).roundToInt().coerceIn(10, 22)
+    val rings = when {
+        count <= 8 -> 1
+        count <= 20 -> 2
+        count <= 40 -> 3
+        else -> 4
     }
-    val outlinePoints = ArrayList<Offset>(outlineCount + 4)
-    for (i in 0 until outlineCount) {
-        // Sampling non-uniform sedikit lebih padat di lobus atas & ujung bawah.
-        val t = (i.toFloat() / outlineCount) * (2f * PI.toFloat())
-        val hp = heartNorm(t)
-        // Radius outline ~0.88–1.0
-        val r = 0.90f + 0.08f * sin(t * 2f)
-        outlinePoints += Offset(cx + hp.x * scaleX * r, cy + hp.y * scaleY * r)
-    }
-    // Tambah sedikit titik di ujung lobus & titik bawah agar siluet tajam.
-    listOf(0.15f, 0.85f, 1.55f, 4.70f).forEach { t ->
-        val hp = heartNorm(t)
-        outlinePoints += Offset(cx + hp.x * scaleX * 0.96f, cy + hp.y * scaleY * 0.96f)
-    }
+    val favSlots = centerFavoriteCount.coerceAtMost(count)
+    var placed = 0
 
-    // Urutkan outline dari atas ke bawah lalu kiri-kanan agar distribusi merata.
-    outlinePoints.sortWith(compareBy({ it.y }, { it.x }))
-    for (p in outlinePoints) {
-        if (result.size >= count) break
-        if (canPlace(p)) result += p
-    }
+    for (ring in 1..rings) {
+        if (placed >= count) break
+        val t = ring / (rings + 0.35f)
+        val radius = minR + (maxR - minR) * t
+        val remaining = count - placed
+        val idealOnRing = when (ring) {
+            1 -> (if (favSlots > 0) favSlots.coerceAtLeast(6) else 8).coerceAtMost(remaining)
+            2 -> 12.coerceAtMost(remaining)
+            3 -> 16.coerceAtMost(remaining)
+            else -> remaining
+        }
+        val onRing = idealOnRing.coerceAtLeast(1)
+        val angleOffset = ring * 0.31f
 
-    // 2) Interior rings (dari luar ke dalam) untuk sisa slot.
-    if (result.size < count) {
-        val rings = 5
-        for (ring in rings downTo 1) {
-            val radius = ring / (rings + 0.6f) // 0.15 .. ~0.85
-            val pointsOnRing = (8 + (rings - ring) * 3).coerceAtLeast(8)
-            val ringPts = ArrayList<Offset>(pointsOnRing)
-            for (i in 0 until pointsOnRing) {
-                val t = (i.toFloat() / pointsOnRing) * (2f * PI.toFloat()) + ring * 0.17f
-                val hp = heartNorm(t)
-                ringPts += Offset(cx + hp.x * scaleX * radius, cy + hp.y * scaleY * radius)
+        for (i in 0 until onRing) {
+            if (placed >= count) break
+            val ang = (i.toFloat() / onRing) * 2f * PI.toFloat() + angleOffset
+            val rJitter = 1f + 0.045f * sin(i * 1.7f + ring)
+            val x = cx + cos(ang.toDouble()).toFloat() * radius * rJitter
+            val y = cy + sin(ang.toDouble()).toFloat() * radius * rJitter
+            if (canPlace(x, y)) {
+                result += PetalSlot(x, y, ang, ring - 1, rings - 1)
+                placed++
             }
-            // Acak ringan urutan agar tidak selalu mengisi sisi yang sama dulu.
-            ringPts.shuffle()
-            for (p in ringPts) {
-                if (result.size >= count) break
-                if (canPlace(p)) result += p
-            }
-            if (result.size >= count) break
         }
     }
 
-    // 3) Titik pusat / favorit (jika masih kosong atau untuk memastikan ada di tengah).
-    val centerCandidates = listOf(
-        Offset(cx, cy),
-        Offset(cx, cy - iconSize * 0.38f),
-        Offset(cx - iconSize * 0.42f, cy + iconSize * 0.12f),
-        Offset(cx + iconSize * 0.42f, cy + iconSize * 0.12f),
-        Offset(cx, cy + iconSize * 0.28f)
-    )
-    for (p in centerCandidates) {
-        if (result.size >= count) break
-        if (canPlace(p)) result += p
-    }
-
-    // 4) Cadangan jika masih kurang (seharusnya jarang).
     var guard = 0
-    while (result.size < count && guard < count * 3) {
-        val t = (result.size + guard).toFloat() * 0.618033988f * (2f * PI.toFloat())
-        val hp = heartNorm(t)
-        val r = 0.55f + (guard % 5) * 0.08f
-        val p = Offset(cx + hp.x * scaleX * r, cy + hp.y * scaleY * r)
-        if (canPlace(p)) result += p
+    while (result.size < count && guard < count * 4) {
+        val golden = 2.399963f
+        val ang = result.size * golden + guard * 0.07f
+        val r = minR + (maxR - minR) * ((result.size + 1f) / (count + 1f)).coerceIn(0.15f, 1f)
+        val x = cx + cos(ang.toDouble()).toFloat() * r
+        val y = cy + sin(ang.toDouble()).toFloat() * r
+        if (canPlace(x, y)) {
+            val ringApprox = ((r - minR) / (maxR - minR).coerceAtLeast(1f) * rings)
+                .toInt().coerceIn(0, rings - 1)
+            result += PetalSlot(x, y, ang, ringApprox, rings - 1)
+        }
         guard++
     }
 
-    // Favorit diletakkan di slot terdekat pusat (swap).
     if (centerFavoriteCount > 0 && result.isNotEmpty()) {
-        val sortedByCenter = result.withIndex().sortedBy { hypot(it.value.x - cx, it.value.y - cy) }
-        val reordered = ArrayList<Offset>(result.size)
-        // Ambil slot terdekat untuk favorit
+        val sortedByCenter = result.withIndex()
+            .sortedBy { hypot(it.value.x - cx, it.value.y - cy) }
+        val reordered = ArrayList<PetalSlot>(result.size)
         val used = BooleanArray(result.size)
         for (i in 0 until centerFavoriteCount.coerceAtMost(result.size)) {
             val idx = sortedByCenter[i].index
@@ -526,14 +760,4 @@ internal fun generateHeartSlots(
     }
 
     return result.take(count)
-}
-
-/** Hati parametrik dinormalisasi ke kisaran ~[-1, 1]. */
-private fun heartNorm(t: Float): Offset {
-    val s = sin(t.toDouble())
-    val c = cos(t.toDouble())
-    val x = 16.0 * s * s * s
-    val y = -(13.0 * c - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t))
-    // Bounding kasar: x∈[-16,16], y∈[-17,12] → normalisasi.
-    return Offset((x / 16.0).toFloat(), (y / 17.0).toFloat())
 }

@@ -76,8 +76,9 @@ import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.launch
 
 /**
- * App drawer — Love Shape Interface.
- * Ikon tersusun membentuk hati (favorit di pusat), cahaya pink/merah, denyut lembut.
+ * App drawer — Flower Petal Interface.
+ * Ikon tersusun seperti kelopak bunga (favorit di ring dalam), tombol utama di tengah,
+ * kelopak membuka saat disentuh, gradasi holografik cyan–magenta–gold–violet.
  * Indeks alfabet memfilter huruf; pencarian memakai daftar vertikal.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -331,12 +332,12 @@ internal fun AllAppsScreen(
                             }
                         }
                     } else {
-                        // Love Shape Interface: ikon membentuk hati, favorit di pusat.
-                        val heartApps = remember(listRows) {
+                        // Flower Petal Interface: ikon sebagai kelopak, tombol utama di tengah.
+                        val petalApps = remember(listRows) {
                             listRows.filterIsInstance<ListRow.Item>().map { it.app }
                         }
                         LoveShapeDrawer(
-                            apps = heartApps,
+                            apps = petalApps,
                             favoritePackages = favorites,
                             settings = settings,
                             counts = counts,
