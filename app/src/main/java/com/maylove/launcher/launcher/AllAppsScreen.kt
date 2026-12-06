@@ -76,10 +76,9 @@ import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.launch
 
 /**
- * Semua aplikasi dikelompokkan per huruf.
- * Memilih huruf di indeks menampilkan HANYA aplikasi huruf tersebut;
- * memilih huruf yang sama lagi mengembalikan tampilan semua huruf.
- * Indeks alfabet di KIRI; FAB search kanan bawah.
+ * App drawer — Love Shape Interface.
+ * Ikon tersusun membentuk hati (favorit di pusat), cahaya pink/merah, denyut lembut.
+ * Indeks alfabet memfilter huruf; pencarian memakai daftar vertikal.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -281,69 +280,76 @@ internal fun AllAppsScreen(
                 )
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(
-                            start = 40.dp,
-                            end = 20.dp,
-                            top = 4.dp,
-                            bottom = 88.dp
-                        ),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(listRows, key = { it.key }) { row ->
-                            when (row) {
-                                is ListRow.Section -> {
-                                    val title = when (row.kind) {
-                                        SectionKind.Results -> "HASIL PENCARIAN"
-                                        SectionKind.Favorites -> "FAVORIT"
-                                        SectionKind.Apps -> ""
+                    if (searching) {
+                        // Mode pencarian: daftar vertikal agar hasil mudah dibaca.
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(
+                                start = 40.dp,
+                                end = 20.dp,
+                                top = 4.dp,
+                                bottom = 88.dp
+                            ),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(listRows, key = { it.key }) { row ->
+                                when (row) {
+                                    is ListRow.Section -> {
+                                        if (row.kind == SectionKind.Results) {
+                                            Text(
+                                                "HASIL PENCARIAN",
+                                                color = Color(0x88FFFFFF),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 1.2.sp,
+                                                modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
+                                            )
+                                        }
                                     }
-                                    if (title.isNotEmpty()) {
-                                        Text(
-                                            title,
-                                            color = Color(0x88FFFFFF),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = 1.2.sp,
-                                            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
+                                    is ListRow.Item -> {
+                                        val pkg = row.app.packageName
+                                        AppEntry(
+                                            app = row.app,
+                                            isFavorite = pkg in favorites,
+                                            settings = settings,
+                                            notificationCount = counts[pkg] ?: 0,
+                                            large = false,
+                                            onLaunch = { onLaunch(pkg) },
+                                            onToggleFavorite = { onToggleFavorite(pkg) },
+                                            onMove = { delta -> onMoveFavorite(pkg, delta) },
+                                            onHide = { onHide(pkg) },
+                                            showLabel = true
                                         )
                                     }
+                                    else -> Unit
                                 }
-                                is ListRow.Header -> {
-                                    Text(
-                                        row.letter.toString(),
-                                        color = Color(0x99FFFFFF),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
-                                    )
-                                }
-                                is ListRow.Item -> {
-                                    val pkg = row.app.packageName
-                                    AppEntry(
-                                        app = row.app,
-                                        isFavorite = pkg in favorites,
-                                        settings = settings,
-                                        notificationCount = counts[pkg] ?: 0,
-                                        large = false,
-                                        onLaunch = { onLaunch(pkg) },
-                                        onToggleFavorite = { onToggleFavorite(pkg) },
-                                        onMove = { delta -> onMoveFavorite(pkg, delta) },
-                                        onHide = { onHide(pkg) },
-                                        showLabel = false
-                                    )
+                            }
+                            if (settings.smartSearch) {
+                                item(key = "web_search") {
+                                    WebSearchRow(query, accent) { webSearch(context, query) }
                                 }
                             }
                         }
-                        if (searching && settings.smartSearch) {
-                            item(key = "web_search") {
-                                WebSearchRow(query, accent) { webSearch(context, query) }
-                            }
+                    } else {
+                        // Love Shape Interface: ikon membentuk hati, favorit di pusat.
+                        val heartApps = remember(listRows) {
+                            listRows.filterIsInstance<ListRow.Item>().map { it.app }
                         }
+                        LoveShapeDrawer(
+                            apps = heartApps,
+                            favoritePackages = favorites,
+                            settings = settings,
+                            counts = counts,
+                            onLaunch = onLaunch,
+                            onToggleFavorite = onToggleFavorite,
+                            onHide = onHide,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 28.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
+                        )
                     }
 
-                    // Indeks alfabet KIRI (bubble ikut digambar oleh komponen ini)
+                    // Indeks alfabet KIRI
                     if (!searching && alphabet.isNotEmpty()) {
                         AlphabetIndex(
                             letters = alphabet,
@@ -356,9 +362,6 @@ internal fun AllAppsScreen(
                                 .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
                                 .width(30.dp),
                             onSelect = { letter, _ ->
-                                // Ketuk/geser huruf: tampilkan HANYA aplikasi huruf itu.
-                                // Ketuk huruf yang sama lagi: tampilkan semua huruf.
-                                // Lookup O(1) lewat letterGroups — tidak memindai ulang daftar.
                                 letterFilter = if (letterFilter == letter) null else letter
                             }
                         )
