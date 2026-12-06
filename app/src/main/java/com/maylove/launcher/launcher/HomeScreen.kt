@@ -133,11 +133,11 @@ internal fun HomeScreen(
                 })
             }
     ) {
-        // Konten utama; padding kiri lebih besar agar tidak bentrok dengan indeks alfabet.
+        // Konten utama Home
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(start = 40.dp, end = 20.dp),
+                .padding(start = 20.dp, end = 20.dp),
             horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
         ) {
             Row(
@@ -228,15 +228,14 @@ internal fun HomeScreen(
             }
         }
 
-        if (settings.mayloveButton) {
-            MayloveButton(
-                accent = accent,
-                onClick = onOpenAllApps,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp)
-            )
-        }
+        // Tombol bunga selalu tampil — membuka Flower Petal (semua aplikasi)
+        MayloveButton(
+            accent = accent,
+            onClick = onOpenAllApps,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 16.dp)
+        )
     }
 }
 

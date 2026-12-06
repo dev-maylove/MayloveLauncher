@@ -218,50 +218,66 @@ internal fun HomeIconButton(icon: ImageVector, description: String, onClick: () 
     }
 }
 
-/** Tombol MaYlove: cincin denyut lembut di belakang, tombol bergradien aksen dengan cahaya. */
+/**
+ * Tombol bunga di Home — membuka Flower Petal (semua aplikasi).
+ * Tanpa denyut; gradasi holografik cyan–magenta.
+ */
 @Composable
 internal fun MayloveButton(accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "maylove-pulse")
-    val pulse by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Restart),
-        label = "pulse"
-    )
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val press by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
+        targetValue = if (pressed) 0.92f else 1f,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-        label = "maylove-press"
+        label = "flower-press"
     )
-    Box(modifier.size(84.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(54.dp)
-                .graphicsLayer {
-                    val s = 1f + 0.5f * pulse
-                    scaleX = s
-                    scaleY = s
-                    alpha = 0.32f * (1f - pulse)
-                }
-                .background(accent, CircleShape)
+    val fillBrush = remember {
+        Brush.radialGradient(
+            colors = listOf(
+                Color(0xEEFFFFFF),
+                Color(0xCC5CE1FF),
+                Color(0xAAFF5CE1),
+                Color(0x88B794FF)
+            )
         )
+    }
+    val borderBrush = remember {
+        Brush.sweepGradient(
+            colors = listOf(
+                Color(0xFF5CE1FF),
+                Color(0xFFFFD56A),
+                Color(0xFFFF5CE1),
+                Color(0xFFB794FF),
+                Color(0xFF5CE1FF)
+            )
+        )
+    }
+    Box(modifier.size(72.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(54.dp)
+                .size(56.dp)
                 .graphicsLayer {
                     scaleX = press
                     scaleY = press
                 }
-                .shadow(12.dp, CircleShape, clip = false, ambientColor = accent, spotColor = accent)
+                .shadow(
+                    14.dp,
+                    CircleShape,
+                    clip = false,
+                    ambientColor = Color(0xFF5CE1FF),
+                    spotColor = Color(0xFFFF5CE1)
+                )
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(accent, lerp(accent, Color.Black, 0.3f))))
-                .border(0.8.dp, Color(0x55FFFFFF), CircleShape)
+                .background(fillBrush)
+                .border(1.5.dp, borderBrush, CircleShape)
                 .clickable(interactionSource = source, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.Apps, contentDescription = "Semua aplikasi", tint = Color.White)
+            Text(
+                text = "❀",
+                color = Color(0xFF1A0A2E).copy(alpha = 0.85f),
+                fontSize = 22.sp
+            )
         }
     }
 }
@@ -294,7 +310,7 @@ internal fun EmptyFavorites(accent: Color, onClick: () -> Unit, modifier: Modifi
         Spacer(Modifier.height(10.dp))
         Text("Mulai dengan favoritmu", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
         Text(
-            "Sentuh atau geser huruf di kiri untuk membuka daftar aplikasi, lalu tahan sebuah aplikasi dan pilih \u201cTambah ke favorit\u201d.",
+            "Ketuk tombol bunga di bawah untuk membuka semua aplikasi, lalu tahan sebuah aplikasi dan pilih \u201cTambah ke favorit\u201d.",
             color = Color(0xB3FFFFFF),
             fontSize = 13.sp,
             lineHeight = 19.sp,
