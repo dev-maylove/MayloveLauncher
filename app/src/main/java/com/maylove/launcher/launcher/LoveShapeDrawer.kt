@@ -73,8 +73,8 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Easing default mekar (overshoot lembut). */
-private val BloomOpenEasing = CubicBezierEasing(0.22f, 1.15f, 0.36f, 1f)
+/** Easing global timeline — linear agar stagger kiri→kanan terbaca jelas. */
+private val BloomTimelineEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 
 /** Easing default menutup kelopak. */
 private val BloomCloseEasing = CubicBezierEasing(0.55f, 0.05f, 0.75f, 0.25f)
@@ -83,8 +83,8 @@ private val BloomCloseEasing = CubicBezierEasing(0.55f, 0.05f, 0.75f, 0.25f)
 private fun petalOpenEasing(style: Int) = when (style) {
     0 -> FastOutSlowInEasing
     2 -> CubicBezierEasing(0.2f, 0f, 0f, 1f)
-    3 -> CubicBezierEasing(0.15f, 1.35f, 0.25f, 1f)
-    else -> BloomOpenEasing // Bouncy
+    3 -> CubicBezierEasing(0.15f, 1.25f, 0.25f, 1f)
+    else -> BloomTimelineEasing
 }
 
 private fun petalCloseEasing(style: Int) = when (style) {
@@ -95,10 +95,43 @@ private fun petalCloseEasing(style: Int) = when (style) {
 }
 
 private fun petalFoldDegrees(style: Int) = when (style) {
-    0 -> 14f
-    2 -> 20f
-    3 -> 42f
-    else -> 28f
+    0 -> 12f
+    2 -> 18f
+    3 -> 36f
+    else -> 24f
+}
+
+/** Smoothstep 0..1 */
+private fun smoothstep(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
+}
+
+/**
+ * Premium per-petal curve: cepat di awal, soft settle + slight overshoot pada scale.
+ * Mengembalikan progress posisi 0..1 (tanpa overshoot).
+ */
+private fun premiumReveal(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    // Approx ease-out cubic
+    val inv = 1f - x
+    return 1f - inv * inv * inv
+}
+
+/** Scale dengan micro-overshoot di akhir (premium pop). */
+private fun premiumScale(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return when {
+        x < 0.75f -> {
+            val u = x / 0.75f
+            0.08f + 0.97f * (u * u * (3f - 2f * u))
+        }
+        else -> {
+            // 0.75→1.0: 1.05 → 1.0
+            val u = (x - 0.75f) / 0.25f
+            1.05f - 0.05f * smoothstep(u)
+        }
+    }
 }
 
 // Holographic palette — constant, no alloc per frame
@@ -145,10 +178,10 @@ internal fun LoveShapeDrawer(
     // Gabungan profil perangkat + preferensi pengguna (petalSpeed >1 = lebih cepat)
     val userSpeed = settings.petalSpeed.coerceIn(0.5f, 1.6f)
     val durationScale = (motion.durationScale.coerceIn(0.5f, 1.2f) / userSpeed).coerceIn(0.35f, 1.8f)
-    val openEasing = remember(settings.petalStyle) { petalOpenEasing(settings.petalStyle) }
     val closeEasing = remember(settings.petalStyle) { petalCloseEasing(settings.petalStyle) }
     val foldDegrees = if (settings.petalFold) petalFoldDegrees(settings.petalStyle) else 0f
-    val staggerAmount = settings.petalStagger.coerceIn(0f, 1f)
+    // Stagger kiri→kanan: minimal 0.7 agar selalu sequential; setting memperhalus/memperkuat
+    val staggerAmount = settings.petalStagger.coerceIn(0f, 1f).let { if (it < 0.15f) 0.75f else it.coerceAtLeast(0.55f) }
     val enableRipple = settings.petalRipple && !isEfficient
     val enableSwayUser = settings.petalSway
 
@@ -159,7 +192,12 @@ internal fun LoveShapeDrawer(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(durationScale, settings.petalStyle, settings.petalAutoBloom) {
+    // Durasi lebih panjang agar cascade kiri→kanan terasa premium
+    fun openDurationMs(): Int = (1280 * durationScale).toInt().coerceIn(480, 2200)
+    fun closeDurationMs(): Int = (420 * durationScale).toInt().coerceIn(180, 700)
+    fun rippleDurationMs(): Int = (900 * durationScale).toInt().coerceIn(280, 1400)
+
+    LaunchedEffect(durationScale, settings.petalStyle, settings.petalAutoBloom, staggerAmount) {
         if (!settings.petalAutoBloom) {
             bloomProgress.snapTo(1f)
             bloomRipple.snapTo(0f)
@@ -168,14 +206,14 @@ internal fun LoveShapeDrawer(
         }
         bloomProgress.snapTo(0f)
         bloomRipple.snapTo(0f)
-        val openMs = (780 * durationScale).toInt().coerceAtLeast(220)
-        val rippleMs = (640 * durationScale).toInt().coerceAtLeast(180)
+        val openMs = openDurationMs()
+        val rippleMs = rippleDurationMs()
         if (enableRipple) {
             launch {
                 bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
             }
         }
-        bloomProgress.animateTo(1f, tween(openMs, easing = openEasing))
+        bloomProgress.animateTo(1f, tween(openMs, easing = BloomTimelineEasing))
         bloomed = true
     }
 
@@ -183,15 +221,15 @@ internal fun LoveShapeDrawer(
         scope.launch {
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             bloomed = true
-            val openMs = (760 * durationScale).toInt().coerceAtLeast(220)
-            val rippleMs = (600 * durationScale).toInt().coerceAtLeast(160)
+            val openMs = openDurationMs()
+            val rippleMs = rippleDurationMs()
             if (enableRipple) {
                 launch {
                     bloomRipple.snapTo(0f)
                     bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
                 }
             }
-            bloomProgress.animateTo(1f, tween(openMs, easing = openEasing))
+            bloomProgress.animateTo(1f, tween(openMs, easing = BloomTimelineEasing))
         }
     }
 
@@ -199,8 +237,8 @@ internal fun LoveShapeDrawer(
         scope.launch {
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             bloomed = false
-            val closeMs = (360 * durationScale).toInt().coerceAtLeast(150)
-            bloomProgress.animateTo(0f, tween(closeMs, easing = closeEasing))
+            // Tutup kanan→kiri (mirror) dengan membalik progress cepat
+            bloomProgress.animateTo(0f, tween(closeDurationMs(), easing = closeEasing))
             bloomRipple.snapTo(0f)
         }
     }
@@ -239,19 +277,29 @@ internal fun LoveShapeDrawer(
             )
         }
 
-        // Precompute stagger: kelopak tengah dulu, lalu sisi; ring luar belakangan
+        // Stagger KIRI → KANAN berdasarkan sudut kelopak (angle naik = ke kanan)
         val petalParams = remember(slots, staggerAmount) {
-            slots.map { slot ->
-                val ringNorm = (slot.ring.toFloat() / slot.maxRing.coerceAtLeast(1)).coerceIn(0f, 1f)
-                val sideNorm = (kotlin.math.abs(slot.angle) / (PI.toFloat() * 0.55f)).coerceIn(0f, 1f)
-                val staggerStart = (ringNorm * 0.28f + sideNorm * 0.12f) * staggerAmount
-                val denom = (1f - staggerStart).coerceAtLeast(0.2f)
-                PetalAnimParam(
-                    slot = slot,
-                    staggerStart = staggerStart,
-                    denom = denom,
-                    foldSign = if (slot.angle >= 0f) 1f else -1f
-                )
+            if (slots.isEmpty()) emptyList()
+            else {
+                val minA = slots.minOf { it.angle }
+                val maxA = slots.maxOf { it.angle }
+                val span = (maxA - minA).coerceAtLeast(0.001f)
+                // Window per-kelopak: overlap agar cascade halus, bukan hop kaku
+                val cascadeWindow = 0.78f * staggerAmount.coerceIn(0.4f, 1f)
+                slots.map { slot ->
+                    val leftToRight = ((slot.angle - minA) / span).coerceIn(0f, 1f)
+                    // Ring luar sedikit lebih lambat (kedalaman)
+                    val depthBias = (slot.ring.toFloat() / slot.maxRing.coerceAtLeast(1)) * 0.06f
+                    val staggerStart = (leftToRight * cascadeWindow + depthBias).coerceIn(0f, 0.82f)
+                    val denom = (1f - staggerStart).coerceAtLeast(0.18f)
+                    PetalAnimParam(
+                        slot = slot,
+                        staggerStart = staggerStart,
+                        denom = denom,
+                        foldSign = if (slot.angle >= 0f) 1f else -1f,
+                        order = leftToRight
+                    )
+                }
             }
         }
 
@@ -339,30 +387,30 @@ internal fun LoveShapeDrawer(
                         )
                     }
 
-                    // Gambar kelopak kaca kipas (seperti referensi) — di belakang ikon
-                    if (progress > 0.04f && slots.isNotEmpty()) {
-                        val petalCount = min(slots.size, if (isEfficient) 18 else 36)
-                        for (i in 0 until petalCount) {
-                            val slot = slots[i]
-                            val localT = ((progress - (slot.ring * 0.08f * staggerAmount)) /
-                                (1f - slot.ring * 0.08f * staggerAmount).coerceAtLeast(0.25f))
-                                .coerceIn(0f, 1f)
-                            if (localT < 0.02f) continue
-                            val eased = localT * localT * (3f - 2f * localT)
+                    // Kelopak kaca — muncul kiri→kanan mengikuti stagger yang sama
+                    if (progress > 0.02f && petalParams.isNotEmpty()) {
+                        val limit = min(petalParams.size, if (isEfficient) 20 else 40)
+                        for (i in 0 until limit) {
+                            val param = petalParams[i]
+                            val slot = param.slot
+                            val localT = ((progress - param.staggerStart) / param.denom).coerceIn(0f, 1f)
+                            if (localT < 0.015f) continue
+                            val eased = premiumReveal(localT)
                             val tipR = hypot(slot.x - originX, slot.y - originY) * eased
                             if (tipR < 8f) continue
-                            // sudut dari vertikal atas: 0 = ke atas, + = kanan
                             val angDeg = Math.toDegrees(slot.angle.toDouble()).toFloat()
                             val petalW = (iconPx * (1.15f + 0.35f * (1f - slot.ring.toFloat() /
                                 slot.maxRing.coerceAtLeast(1).toFloat())))
                                 .coerceIn(iconPx * 0.9f, iconPx * 1.8f)
                             val col = petalGlassColor(i)
+                            // Alpha: fade-in sedikit lebih lambat dari panjang (premium lag)
+                            val alphaT = premiumReveal((localT - 0.05f).coerceIn(0f, 1f) / 0.95f)
                             drawFanPetal(
                                 origin = origin,
                                 angleDeg = angDeg,
                                 length = tipR + iconPx * 0.35f,
-                                width = petalW * eased,
-                                color = col.copy(alpha = col.alpha * (0.35f + 0.45f * eased) * softGlow)
+                                width = petalW * (0.35f + 0.65f * eased),
+                                color = col.copy(alpha = col.alpha * (0.28f + 0.52f * alphaT) * softGlow)
                             )
                         }
                     }
@@ -392,23 +440,33 @@ internal fun LoveShapeDrawer(
                     modifier = Modifier.graphicsLayer {
                         val progress = bloomProgress.value
                         val localT = ((progress - param.staggerStart) / param.denom).coerceIn(0f, 1f)
-                        val eased = localT * localT * (3f - 2f * localT)
+                        // Cascade kiri→kanan: posisi, scale overshoot, alpha lag, unfurl
+                        val moveT = premiumReveal(localT)
+                        // Y sedikit tertinggal → kesan "mengangkat" premium
+                        val moveY = premiumReveal((localT - 0.04f).coerceIn(0f, 1f) / 0.96f)
+                        val alphaT = premiumReveal((localT - 0.06f).coerceIn(0f, 1f) / 0.94f)
+                        val scaleT = localT
 
-                        translationX = originTx + (targetTx - originTx) * eased
-                        translationY = originTy + (targetTy - originTy) * eased
+                        translationX = originTx + (targetTx - originTx) * moveT
+                        translationY = originTy + (targetTy - originTy) * moveY
 
-                        val s = 0.12f + 0.88f * eased
+                        val s = premiumScale(scaleT)
                         scaleX = s
                         scaleY = s
-                        alpha = (eased * 1.12f).coerceIn(0f, 1f)
+                        alpha = alphaT.coerceIn(0f, 1f)
 
-                        // Unfurl: kelopak "membuka" dari sumbu vertikal
-                        val fold = param.foldSign * foldAmt * (1f - eased)
-                        val sway = if (enableSway && progress > 0.92f) {
-                            val idle = swayState.value
-                            sin((idle * 2f * PI + slot.angle).toDouble()).toFloat() * 1.6f
+                        // Unfurl + settle: rotasi dari terlipat → 0 dengan soft ease
+                        val fold = param.foldSign * foldAmt * (1f - moveT)
+                        // Micro counter-rotate di 70–100% untuk settle profesional
+                        val settle = if (moveT > 0.7f) {
+                            val u = (moveT - 0.7f) / 0.3f
+                            param.foldSign * -3.5f * (1f - u) * u * 4f // peak di tengah settle
                         } else 0f
-                        rotationZ = fold + sway
+                        val sway = if (enableSway && progress > 0.94f) {
+                            val idle = swayState.value
+                            sin((idle * 2f * PI + slot.angle).toDouble()).toFloat() * 1.4f
+                        } else 0f
+                        rotationZ = fold + settle + sway
                         transformOrigin = TransformOrigin.Center
                         compositingStrategy = if (alpha < 0.99f) {
                             CompositingStrategy.ModulateAlpha
@@ -442,7 +500,9 @@ private data class PetalAnimParam(
     val slot: PetalSlot,
     val staggerStart: Float,
     val denom: Float,
-    val foldSign: Float
+    val foldSign: Float,
+    /** 0 = paling kiri, 1 = paling kanan (untuk cascade). */
+    val order: Float
 )
 
 @Composable
