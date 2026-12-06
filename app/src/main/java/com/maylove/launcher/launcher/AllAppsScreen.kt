@@ -71,13 +71,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maylove.launcher.apps.ListRow
 import com.maylove.launcher.apps.SectionKind
+import com.maylove.launcher.apps.groupRowsByLetter
 import com.maylove.launcher.apps.headerIndexes
 import com.maylove.launcher.settings.LauncherSettings
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Semua aplikasi A–Z.
+ * Semua aplikasi dikelompokkan per huruf.
+ * Memilih huruf di indeks menampilkan HANYA aplikasi huruf tersebut;
+ * memilih huruf yang sama lagi mengembalikan tampilan semua huruf.
  * Indeks alfabet di KIRI; FAB search kanan bawah.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -105,12 +107,35 @@ internal fun AllAppsScreen(
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(false) }
 
-    val listRows = remember(rows, searching) {
+    // Filter huruf: null = tampilkan semua huruf; non-null = hanya aplikasi huruf tersebut.
+    // Dibuka dari Home dengan huruf → langsung terfilter. Ketuk huruf yang sama lagi → tampil semua.
+    var letterFilter by remember { mutableStateOf<Char?>(initialLetter) }
+    var initialHandled by remember { mutableStateOf(false) }
+    LaunchedEffect(initialLetter) {
+        if (!initialHandled) {
+            letterFilter = initialLetter
+            initialHandled = true
+        }
+    }
+    // Saat pencarian aktif, filter huruf diabaikan.
+    LaunchedEffect(searching) {
+        if (searching) letterFilter = null
+    }
+
+    // Satu kali: buang Section, lalu indeks per huruf. Ganti filter = lookup O(1), tanpa scan ulang label.
+    val baseRows = remember(rows, searching) {
         if (searching) rows else rows.filterNot { it is ListRow.Section }
     }
+    val letterGroups = remember(baseRows) { groupRowsByLetter(baseRows) }
+    val alphabet = remember(letterGroups) { letterGroups.keys.toList() }
+
+    val listRows = remember(baseRows, letterGroups, letterFilter, searching) {
+        when {
+            searching || letterFilter == null -> baseRows
+            else -> letterGroups[letterFilter].orEmpty()
+        }
+    }
     val indexes = remember(listRows) { headerIndexes(listRows) }
-    val alphabet = remember(indexes) { indexes.keys.toList() }
-    var scrollJob by remember { mutableStateOf<Job?>(null) }
     val context = LocalContext.current
     val accent = Color(settings.themeAccent)
     // Latar All Apps: gradien tema digelapkan agar daftar tetap terbaca di atas wallpaper apa pun.
@@ -124,19 +149,21 @@ internal fun AllAppsScreen(
         )
     }
 
-    // Huruf bagian yang sedang terlihat, dipakai sebagai penanda pasif di indeks alfabet.
+    // Huruf aktif: filter yang dipilih, atau huruf yang sedang terlihat saat tampil semua.
     val headerPositions = remember(indexes) { indexes.entries.map { it.value to it.key }.sortedBy { it.first } }
-    val currentLetter by remember(headerPositions, listState) {
+    val visibleLetter by remember(headerPositions, listState) {
         derivedStateOf {
             val first = listState.firstVisibleItemIndex
             headerPositions.lastOrNull { it.first <= first }?.second ?: headerPositions.firstOrNull()?.second
         }
     }
+    val currentLetter = letterFilter ?: visibleLetter
 
     // Fokus ke kolom pencarian dengan aman: BasicTextField baru ada di komposisi setelah
     // AnimatedVisibility terpasang, jadi tunggu satu frame dan jangan crash jika belum siap.
     suspend fun focusSearchField() {
         searchOpen = true
+        letterFilter = null
         withFrameNanos { }
         withFrameNanos { }
         try {
@@ -151,15 +178,11 @@ internal fun AllAppsScreen(
         if (focusSearch) focusSearchField()
     }
 
-    // Saat layar dibuka: lompat ke huruf yang dipilih dari Home, atau mulai dari atas.
-    // Daftar dipakai bersama antar kunjungan, jadi tanpa reset posisinya bisa tertinggal di tengah.
-    // Huruf awal hanya dipakai sekali; setelah itu (mis. pencarian dihapus) kembali ke atas.
-    var initialHandled by remember { mutableStateOf(false) }
-    LaunchedEffect(initialLetter, indexes.isNotEmpty(), searching) {
-        if (searching || focusSearch || indexes.isEmpty()) return@LaunchedEffect
-        val target = if (initialHandled) 0 else (initialLetter?.let { indexes[it] } ?: 0)
-        initialHandled = true
-        listState.scrollToItem(target)
+    // Saat filter berubah, pastikan daftar di atas.
+    LaunchedEffect(letterFilter, searching) {
+        if (!searching) {
+            listState.scrollToItem(0)
+        }
     }
 
     Box(
@@ -243,6 +266,12 @@ internal fun AllAppsScreen(
                         WebSearchRow(query, accent) { webSearch(context, query) }
                     }
                 }
+            } else if (listRows.isEmpty() && letterFilter != null) {
+                Text(
+                    "Tidak ada aplikasi untuk huruf $letterFilter",
+                    color = Color(0x88FFFFFF),
+                    modifier = Modifier.padding(start = 44.dp, top = 24.dp)
+                )
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyColumn(
@@ -318,16 +347,11 @@ internal fun AllAppsScreen(
                                 .fillMaxHeight(0.5f)
                                 .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
                                 .width(30.dp),
-                            onSelect = { letter, first ->
-                                val idx = indexes[letter]
-                                if (idx != null) {
-                                    // Batalkan scroll sebelumnya agar daftar tidak tertinggal di belakang jari.
-                                    scrollJob?.cancel()
-                                    scrollJob = scope.launch {
-                                        if (first) listState.animateScrollToItem(idx)
-                                        else listState.scrollToItem(idx)
-                                    }
-                                }
+                            onSelect = { letter, _ ->
+                                // Ketuk/geser huruf: tampilkan HANYA aplikasi huruf itu.
+                                // Ketuk huruf yang sama lagi: tampilkan semua huruf.
+                                // Lookup O(1) lewat letterGroups — tidak memindai ulang daftar.
+                                letterFilter = if (letterFilter == letter) null else letter
                             }
                         )
                     }

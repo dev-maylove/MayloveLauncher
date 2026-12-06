@@ -117,3 +117,32 @@ class AppListModelTest {
         indexes.forEach { (letter, i) -> assertEquals(ListRow.Header(letter), rows[i]) }
     }
 }
+
+
+    @Test
+    fun group_rows_by_letter_keeps_header_and_items_per_letter() {
+        val rows = buildRows(listOf(app("Amazon"), app("Zoom"), app("1Password")), emptySet(), "")
+            .filterNot { it is ListRow.Section }
+        val groups = groupRowsByLetter(rows)
+        assertEquals(listOf('A', 'Z', '#'), groups.keys.toList())
+        assertEquals(listOf("Amazon"), groups.getValue('A').filterIsInstance<ListRow.Item>().map { it.app.label })
+        assertEquals(listOf("Zoom"), groups.getValue('Z').filterIsInstance<ListRow.Item>().map { it.app.label })
+        assertEquals(listOf("1Password"), groups.getValue('#').filterIsInstance<ListRow.Item>().map { it.app.label })
+        // Header is the first row of each bucket.
+        assertTrue(groups.getValue('A').first() is ListRow.Header)
+    }
+
+    @Test
+    fun group_rows_by_letter_lookup_is_empty_for_missing_letter() {
+        val rows = buildRows(listOf(app("Chrome")), emptySet(), "").filterNot { it is ListRow.Section }
+        val groups = groupRowsByLetter(rows)
+        assertTrue(groups['X'].orEmpty().isEmpty())
+        assertEquals(1, groups.getValue('C').filterIsInstance<ListRow.Item>().size)
+    }
+
+    @Test
+    fun group_rows_by_letter_ignores_search_section_rows() {
+        val rows = buildRows(listOf(app("Chrome"), app("Kamera")), emptySet(), "chr")
+        // Search results have Section(Results) + Items, no Headers.
+        assertTrue(groupRowsByLetter(rows).isEmpty())
+    }

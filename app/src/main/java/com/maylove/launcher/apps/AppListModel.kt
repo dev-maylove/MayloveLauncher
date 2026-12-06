@@ -66,6 +66,28 @@ fun buildRows(apps: List<AppInfo>, favorites: Set<String>, query: String): List<
     return rows
 }
 
+
+/**
+ * Mengelompokkan baris A–Z menjadi peta huruf → (Header + Item).
+ * Dibangun sekali; filter huruf kemudian hanya lookup O(1).
+ * Section diabaikan. Urutan huruf mengikuti urutan kemunculan di [rows].
+ */
+fun groupRowsByLetter(rows: List<ListRow>): LinkedHashMap<Char, List<ListRow>> {
+    val result = LinkedHashMap<Char, List<ListRow>>()
+    var bucket: MutableList<ListRow>? = null
+    for (row in rows) {
+        when (row) {
+            is ListRow.Header -> {
+                bucket = mutableListOf(row)
+                result[row.letter] = bucket
+            }
+            is ListRow.Item -> bucket?.add(row)
+            else -> Unit
+        }
+    }
+    return result
+}
+
 /** Peta huruf -> indeks baris header, dipakai oleh indeks alfabet. */
 fun headerIndexes(rows: List<ListRow>): Map<Char, Int> {
     val result = LinkedHashMap<Char, Int>()
