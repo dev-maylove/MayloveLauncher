@@ -40,7 +40,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.buildRows
 import com.maylove.launcher.apps.orderedFavorites
-import com.maylove.launcher.apps.sectionLetter
+
 import com.maylove.launcher.notifications.NotificationCounts
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.widgets.LauncherWidgetHost
@@ -71,7 +71,7 @@ fun LauncherHome(
     var query by rememberSaveable { mutableStateOf("") }
     var showWidgetPicker by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
-    var pendingLetter by remember { mutableStateOf<Char?>(null) }
+
     val listState = rememberLazyListState()
     val rawCounts by NotificationCounts.counts.collectAsState()
     // Titik notifikasi mengikuti pengaturan Home Screen Notifications.
@@ -92,18 +92,11 @@ fun LauncherHome(
     val favoriteSet = remember(favorites) { favorites.toSet() }
     val favoriteApps = remember(apps, favorites) { orderedFavorites(apps, favorites) }
     val rows = remember(orderedApps, query) { buildRows(orderedApps, emptySet(), query) }
-    val alphabet = remember(apps) {
-        apps.map { sectionLetter(it.label) }.distinct().sortedWith(
-            compareBy { if (it == '#') Char.MAX_VALUE else it }
-        )
-    }
-
     fun goHome() {
         screen = Screen.Home
         query = ""
         showWidgetPicker = false
         focusSearch = false
-        pendingLetter = null
         focusManager.clearFocus()
     }
 
@@ -116,7 +109,6 @@ fun LauncherHome(
 
     LaunchedEffect(screen) {
         if (screen != Screen.AllApps) {
-            pendingLetter = null
             focusSearch = false
         }
     }
@@ -202,7 +194,6 @@ fun LauncherHome(
                 apps = apps,
                 favoriteApps = favoriteApps,
                 usage = usage,
-                alphabet = alphabet,
                 settings = settings,
                 counts = counts,
                 onLaunch = { launchApp(context, it) },
@@ -210,18 +201,11 @@ fun LauncherHome(
                 onMoveFavorite = onMoveFavorite,
                 onHide = onHideApp,
                 onOpenAllApps = {
-                    pendingLetter = null
-                    focusSearch = false
-                    screen = Screen.AllApps
-                },
-                onOpenLetter = { letter ->
-                    pendingLetter = letter
                     focusSearch = false
                     screen = Screen.AllApps
                 },
                 onOpenSettings = { screen = Screen.Settings },
                 onSearch = {
-                    pendingLetter = null
                     focusSearch = true
                     screen = Screen.AllApps
                 }
@@ -236,7 +220,6 @@ fun LauncherHome(
                 settings = settings,
                 counts = counts,
                 focusSearch = focusSearch,
-                initialLetter = pendingLetter,
                 listState = listState,
                 onLaunch = { launchApp(context, it) },
                 onToggleFavorite = onToggleFavorite,

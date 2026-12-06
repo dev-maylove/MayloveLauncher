@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -47,7 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,16 +68,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maylove.launcher.apps.ListRow
 import com.maylove.launcher.apps.SectionKind
-import com.maylove.launcher.apps.groupRowsByLetter
-import com.maylove.launcher.apps.headerIndexes
 import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.launch
 
 /**
  * App drawer — Flower Petal Interface.
- * Ikon tersusun seperti kelopak bunga (favorit di ring dalam), tombol utama di tengah,
- * kelopak membuka saat disentuh, gradasi holografik cyan–magenta–gold–violet.
- * Indeks alfabet memfilter huruf; pencarian memakai daftar vertikal.
+ * Ikon tersusun seperti kelopak bunga (semua aplikasi, favorit di ring dalam),
+ * tombol bunga di bawah tengah, kelopak mekar saat disentuh, gradasi holografik.
+ * Pencarian memakai daftar vertikal.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -92,7 +88,7 @@ internal fun AllAppsScreen(
     settings: LauncherSettings,
     counts: Map<String, Int>,
     focusSearch: Boolean,
-    initialLetter: Char?,
+    initialLetter: Char? = null,
     listState: LazyListState,
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
@@ -107,38 +103,14 @@ internal fun AllAppsScreen(
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(false) }
 
-    // Filter huruf: null = tampilkan semua huruf; non-null = hanya aplikasi huruf tersebut.
-    // Dibuka dari Home dengan huruf → langsung terfilter. Ketuk huruf yang sama lagi → tampil semua.
-    var letterFilter by remember { mutableStateOf<Char?>(initialLetter) }
-    var initialHandled by remember { mutableStateOf(false) }
-    LaunchedEffect(initialLetter) {
-        if (!initialHandled) {
-            letterFilter = initialLetter
-            initialHandled = true
-        }
-    }
-    // Saat pencarian aktif, filter huruf diabaikan.
-    LaunchedEffect(searching) {
-        if (searching) letterFilter = null
-    }
-
-    // Satu kali: buang Section, lalu indeks per huruf. Ganti filter = lookup O(1), tanpa scan ulang label.
+    // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
+    // Mode pencarian tetap memakai daftar vertikal.
     val baseRows = remember(rows, searching) {
         if (searching) rows else rows.filterNot { it is ListRow.Section }
     }
-    val letterGroups = remember(baseRows) { groupRowsByLetter(baseRows) }
-    val alphabet = remember(letterGroups) { letterGroups.keys.toList() }
-
-    val listRows = remember(baseRows, letterGroups, letterFilter, searching) {
-        when {
-            searching || letterFilter == null -> baseRows
-            else -> letterGroups[letterFilter].orEmpty()
-        }
-    }
-    val indexes = remember(listRows) { headerIndexes(listRows) }
+    val listRows = baseRows
     val context = LocalContext.current
     val accent = Color(settings.themeAccent)
-    // Latar All Apps: sama transparan dengan Home — wallpaper sistem terlihat.
     val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
         Brush.verticalGradient(
             listOf(
@@ -156,21 +128,8 @@ internal fun AllAppsScreen(
         )
     }
 
-    // Huruf aktif: filter yang dipilih, atau huruf yang sedang terlihat saat tampil semua.
-    val headerPositions = remember(indexes) { indexes.entries.map { it.value to it.key }.sortedBy { it.first } }
-    val visibleLetter by remember(headerPositions, listState) {
-        derivedStateOf {
-            val first = listState.firstVisibleItemIndex
-            headerPositions.lastOrNull { it.first <= first }?.second ?: headerPositions.firstOrNull()?.second
-        }
-    }
-    val currentLetter = letterFilter ?: visibleLetter
-
-    // Fokus ke kolom pencarian dengan aman: BasicTextField baru ada di komposisi setelah
-    // AnimatedVisibility terpasang, jadi tunggu satu frame dan jangan crash jika belum siap.
     suspend fun focusSearchField() {
         searchOpen = true
-        letterFilter = null
         withFrameNanos { }
         withFrameNanos { }
         try {
@@ -183,13 +142,6 @@ internal fun AllAppsScreen(
 
     LaunchedEffect(focusSearch) {
         if (focusSearch) focusSearchField()
-    }
-
-    // Saat filter berubah, pastikan daftar di atas.
-    LaunchedEffect(letterFilter, searching) {
-        if (!searching) {
-            listState.scrollToItem(0)
-        }
     }
 
     Box(
@@ -268,18 +220,12 @@ internal fun AllAppsScreen(
                     modifier = Modifier.padding(start = 44.dp, top = 24.dp)
                 )
             } else if (listRows.isEmpty() && searching) {
-                Column(Modifier.padding(start = 44.dp, top = 24.dp, end = 20.dp)) {
+                Column(Modifier.padding(start = 24.dp, top = 24.dp, end = 20.dp)) {
                     Text("Tidak ada hasil", color = Color(0x88FFFFFF))
                     if (settings.smartSearch) {
                         WebSearchRow(query, accent) { webSearch(context, query) }
                     }
                 }
-            } else if (listRows.isEmpty() && letterFilter != null) {
-                Text(
-                    "Tidak ada aplikasi untuk huruf $letterFilter",
-                    color = Color(0x88FFFFFF),
-                    modifier = Modifier.padding(start = 44.dp, top = 24.dp)
-                )
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (searching) {
@@ -287,7 +233,7 @@ internal fun AllAppsScreen(
                         LazyColumn(
                             state = listState,
                             contentPadding = PaddingValues(
-                                start = 40.dp,
+                                start = 20.dp,
                                 end = 20.dp,
                                 top = 4.dp,
                                 bottom = 88.dp
@@ -333,7 +279,7 @@ internal fun AllAppsScreen(
                             }
                         }
                     } else {
-                        // Flower Petal Interface: ikon sebagai kelopak, tombol utama di tengah.
+                        // Flower Petal: semua aplikasi sebagai kelopak (tanpa filter huruf).
                         val petalApps = remember(listRows) {
                             listRows.filterIsInstance<ListRow.Item>().map { it.app }
                         }
@@ -347,30 +293,7 @@ internal fun AllAppsScreen(
                             onHide = onHide,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(start = 28.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
-                        )
-                    }
-
-                    // Indeks alfabet KIRI — π di paling bawah membuka pengaturan
-                    if (!searching && alphabet.isNotEmpty()) {
-                        val indexLetters = remember(alphabet) { alphabet + SETTINGS_INDEX_CHAR }
-                        AlphabetIndex(
-                            letters = indexLetters,
-                            highlight = currentLetter,
-                            accent = Color(settings.themeAccent),
-                            hapticEnabled = settings.allowHaptic,
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .fillMaxHeight(0.55f)
-                                .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
-                                .width(30.dp),
-                            onSelect = { letter, _ ->
-                                if (letter == SETTINGS_INDEX_CHAR) {
-                                    onOpenSettings()
-                                } else {
-                                    letterFilter = if (letterFilter == letter) null else letter
-                                }
-                            }
+                                .padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
                         )
                     }
                 }

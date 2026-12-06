@@ -264,22 +264,8 @@ internal fun LoveShapeDrawer(
             ),
             label = "holoPhase"
         )
-        val glowState = holo.animateFloat(
-            initialValue = 0.6f,
-            targetValue = 0.85f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = when {
-                        isEfficient -> 10_000
-                        isPerformance -> 3200
-                        else -> 4800
-                    },
-                    easing = FastOutSlowInEasing
-                ),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "softGlow"
-        )
+        // Glow tetap konstan — tanpa denyut/pulse agar tidak terasa "detak jantung".
+        val softGlowStatic = 0.72f
         val swayState = holo.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
@@ -314,7 +300,7 @@ internal fun LoveShapeDrawer(
                 .drawBehind {
                     val progress = bloomProgress.value
                     val ripple = bloomRipple.value
-                    val softGlow = if (isEfficient) 0.65f else glowState.value
+                    val softGlow = softGlowStatic
                     val holoPhase = if (isEfficient) 0f else phaseState.value
                     val base = min(size.width, size.height) * 0.46f
                     val c = Offset(cx, cy)
@@ -460,13 +446,9 @@ internal fun LoveShapeDrawer(
                 modifier = Modifier.graphicsLayer {
                     translationX = cx - centerBtnPx * 0.5f
                     translationY = btnY
-                    val p = bloomProgress.value
-                    val pulse = 0.94f + 0.06f * p
-                    scaleX = pulse
-                    scaleY = pulse
-                    if (isPerformance) {
-                        rotationZ = phaseState.value * 8f * if (p > 0.5f) 1f else -0.4f
-                    }
+                    // Skala tetap — tanpa pulse/denyut pada tombol pusat
+                    scaleX = 1f
+                    scaleY = 1f
                 }
             )
         }

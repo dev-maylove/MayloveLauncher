@@ -53,14 +53,13 @@ import java.util.Locale
 
 /**
  * Home: sapaan + jam bergulir + tanggal, lalu blok info opsional dan favorit (ikon + nama).
- * Indeks alfabet di tepi kiri. Entrance bertahap saat Home tampil; item favorit berpindah dengan animasi.
+ * Entrance bertahap saat Home tampil; item favorit berpindah dengan animasi.
  */
 @Composable
 internal fun HomeScreen(
     apps: List<AppInfo>,
     favoriteApps: List<AppInfo>,
     usage: Map<String, Long>,
-    alphabet: List<Char>,
     settings: LauncherSettings,
     counts: Map<String, Int>,
     onLaunch: (String) -> Unit,
@@ -68,7 +67,6 @@ internal fun HomeScreen(
     onMoveFavorite: (String, Int) -> Unit,
     onHide: (String) -> Unit,
     onOpenAllApps: () -> Unit,
-    onOpenLetter: (Char) -> Unit,
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit
 ) {
@@ -228,25 +226,6 @@ internal fun HomeScreen(
                     }
                 }
             }
-        }
-
-        // Indeks alfabet di TEPI KIRI. π di paling bawah → pengaturan.
-        if (alphabet.isNotEmpty()) {
-            val indexLetters = remember(alphabet) { alphabet + SETTINGS_INDEX_CHAR }
-            AlphabetIndex(
-                letters = indexLetters,
-                accent = accent,
-                hapticEnabled = settings.allowHaptic,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight(0.55f)
-                    .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
-                    .width(30.dp),
-                onCommit = { letter ->
-                    if (letter == SETTINGS_INDEX_CHAR) onOpenSettings()
-                    else onOpenLetter(letter)
-                }
-            )
         }
 
         if (settings.mayloveButton) {
