@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,9 +61,7 @@ import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val PinkSoft = Color(0xFFFF8AB4)
-private val PinkGlow = Color(0xFFE91E63)
-private val BubbleBrush = Brush.linearGradient(listOf(Color(0xFFFF7BAA), Color(0xFFE91E63)))
+private val DefaultAccent = Color(0xFFFF8AB4)
 
 /** Lebar sebaran efek gelombang, dalam satuan slot huruf. */
 private const val WAVE_SIGMA = 1.15f
@@ -91,12 +90,17 @@ internal fun AlphabetIndex(
     letters: List<Char>,
     modifier: Modifier = Modifier,
     highlight: Char? = null,
+    accent: Color = DefaultAccent,
     hapticEnabled: Boolean = true,
     onPressChange: (Boolean) -> Unit = {},
     onSelect: (letter: Char, first: Boolean) -> Unit = { _, _ -> },
     onCommit: (Char) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
+    val glowColor = remember(accent) { lerp(accent, Color(0xFFE91E63), 0.35f) }
+    val bubbleBrush = remember(accent) {
+        Brush.linearGradient(listOf(accent, lerp(accent, Color.Black, 0.28f)))
+    }
     val currentSelect by rememberUpdatedState(onSelect)
     val currentCommit by rememberUpdatedState(onCommit)
     val currentPress by rememberUpdatedState(onPressChange)
@@ -177,7 +181,7 @@ internal fun AlphabetIndex(
                         val r = 26.dp.toPx()
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(PinkGlow.copy(alpha = 0.42f * a), Color.Transparent),
+                                colors = listOf(glowColor.copy(alpha = 0.42f * a), Color.Transparent),
                                 center = Offset(size.width / 2f + 6.dp.toPx(), cy),
                                 radius = r
                             ),
@@ -234,6 +238,7 @@ internal fun AlphabetIndex(
                     label = letter.toString(),
                     slot = i,
                     passive = highlight == letter,
+                    accent = accent,
                     focus = focus,
                     engage = engage,
                     modifier = Modifier.weight(1f)
@@ -270,11 +275,11 @@ internal fun AlphabetIndex(
                         elevation = 14.dp,
                         shape = CircleShape,
                         clip = false,
-                        ambientColor = PinkGlow,
-                        spotColor = PinkGlow
+                        ambientColor = glowColor,
+                        spotColor = glowColor
                     )
                     .clip(CircleShape)
-                    .background(BubbleBrush)
+                    .background(bubbleBrush)
                     .border(1.dp, Color(0x55FFFFFF), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -307,6 +312,7 @@ private fun IndexLetter(
     label: String,
     slot: Int,
     passive: Boolean,
+    accent: Color,
     focus: State<Float>,
     engage: State<Float>,
     modifier: Modifier = Modifier
@@ -336,7 +342,7 @@ private fun IndexLetter(
             // Lapisan pink: alpha-nya mengikuti gelombang/penanda, jadi warna berubah tanpa recomposition.
             Text(
                 text = label,
-                color = PinkSoft,
+                color = accent,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.graphicsLayer {

@@ -65,6 +65,16 @@ class AppRepository(private val context: Context) {
         saveFavorites(list)
     }
 
+    /** Aplikasi yang disembunyikan pengguna dari Home dan All Apps. */
+    fun loadHidden(): Set<String> = prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty().toSet()
+
+    fun setHidden(packageName: String, hidden: Boolean) {
+        val next = loadHidden().toMutableSet()
+        if (hidden) next.add(packageName) else next.remove(packageName)
+        // StringSet harus disimpan sebagai salinan baru, bukan objek yang dikembalikan getStringSet.
+        prefs.edit().putStringSet(KEY_HIDDEN, next).apply()
+    }
+
     private fun saveFavorites(list: List<String>) {
         prefs.edit().putString(KEY_ORDERED, list.joinToString("\n")).apply()
     }
@@ -73,5 +83,6 @@ class AppRepository(private val context: Context) {
         const val PREFERENCES_NAME = "launcher_preferences"
         const val KEY_ORDERED = "favorites_ordered"
         const val KEY_LEGACY = "favorites"
+        const val KEY_HIDDEN = "hidden_apps"
     }
 }

@@ -1,5 +1,16 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.heightIn
+import android.widget.Toast
+import android.net.Uri
+import android.content.Intent
+import android.content.Context
+import android.content.ActivityNotFoundException
+import android.app.SearchManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -85,6 +96,7 @@ internal fun AllAppsScreen(
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
+    onHide: (String) -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -99,6 +111,18 @@ internal fun AllAppsScreen(
     val indexes = remember(listRows) { headerIndexes(listRows) }
     val alphabet = remember(indexes) { indexes.keys.toList() }
     var scrollJob by remember { mutableStateOf<Job?>(null) }
+    val context = LocalContext.current
+    val accent = Color(settings.themeAccent)
+    // Latar All Apps: gradien tema digelapkan agar daftar tetap terbaca di atas wallpaper apa pun.
+    val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
+        val a = maxOf(0.8f, settings.themeDim)
+        Brush.verticalGradient(
+            listOf(
+                lerp(Color(settings.themeTop), Color(0xFF0A0E0C), 0.7f).copy(alpha = a),
+                lerp(Color(settings.themeBottom), Color(0xFF0A0E0C), 0.7f).copy(alpha = a)
+            )
+        )
+    }
 
     // Huruf bagian yang sedang terlihat, dipakai sebagai penanda pasif di indeks alfabet.
     val headerPositions = remember(indexes) { indexes.entries.map { it.value to it.key }.sortedBy { it.first } }
@@ -141,7 +165,7 @@ internal fun AllAppsScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xCC0A0E0C))
+            .background(bgBrush)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -213,11 +237,12 @@ internal fun AllAppsScreen(
                     modifier = Modifier.padding(start = 44.dp, top = 24.dp)
                 )
             } else if (listRows.isEmpty() && searching) {
-                Text(
-                    "Tidak ada hasil",
-                    color = Color(0x88FFFFFF),
-                    modifier = Modifier.padding(start = 44.dp, top = 24.dp)
-                )
+                Column(Modifier.padding(start = 44.dp, top = 24.dp, end = 20.dp)) {
+                    Text("Tidak ada hasil", color = Color(0x88FFFFFF))
+                    if (settings.smartSearch) {
+                        WebSearchRow(query, accent) { webSearch(context, query) }
+                    }
+                }
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyColumn(
@@ -266,12 +291,17 @@ internal fun AllAppsScreen(
                                         settings = settings,
                                         notificationCount = counts[pkg] ?: 0,
                                         large = false,
-                                        forceShowIcon = true,
                                         onLaunch = { onLaunch(pkg) },
                                         onToggleFavorite = { onToggleFavorite(pkg) },
-                                        onMove = { delta -> onMoveFavorite(pkg, delta) }
+                                        onMove = { delta -> onMoveFavorite(pkg, delta) },
+                                        onHide = { onHide(pkg) }
                                     )
                                 }
+                            }
+                        }
+                        if (searching && settings.smartSearch) {
+                            item(key = "web_search") {
+                                WebSearchRow(query, accent) { webSearch(context, query) }
                             }
                         }
                     }
@@ -281,6 +311,7 @@ internal fun AllAppsScreen(
                         AlphabetIndex(
                             letters = alphabet,
                             highlight = currentLetter,
+                            accent = Color(settings.themeAccent),
                             hapticEnabled = settings.allowHaptic,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
@@ -315,6 +346,43 @@ internal fun AllAppsScreen(
                 .size(56.dp)
         ) {
             Icon(Icons.Default.Search, contentDescription = "Cari")
+        }
+    }
+}
+
+@Composable
+private fun WebSearchRow(query: String, accent: Color, onClick: () -> Unit) {
+    Text(
+        text = "Cari \u201c${query.trim()}\u201d di web",
+        color = accent,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(top = 14.dp)
+    )
+}
+
+/** Membuka pencarian web di peramban/aplikasi pencarian pilihan pengguna. */
+internal fun webSearch(context: Context, query: String) {
+    val q = query.trim()
+    if (q.isEmpty()) return
+    val search = Intent(Intent.ACTION_WEB_SEARCH)
+        .putExtra(SearchManager.QUERY, q)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(search)
+    } catch (_: ActivityNotFoundException) {
+        try {
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(view)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "Tidak ada peramban untuk mencari", Toast.LENGTH_SHORT).show()
         }
     }
 }

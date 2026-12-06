@@ -3,8 +3,10 @@ package com.maylove.launcher.settings
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.maylove.launcher.media.NowPlaying
 
 /** Preferensi launcher; state Compose agar UI reaktif. */
 class LauncherSettings(context: Context) {
@@ -18,8 +20,24 @@ class LauncherSettings(context: Context) {
     var textScale by mutableFloatStateOf(prefs.getFloat(KEY_TEXT_SCALE, 1f))
         private set
 
+    // Tema aktif
+    var themeAccent by mutableIntStateOf(prefs.getInt(KEY_THEME_ACCENT, DEFAULT_ACCENT))
+        private set
+    var themeTop by mutableIntStateOf(prefs.getInt(KEY_THEME_TOP, DEFAULT_TOP))
+        private set
+    var themeBottom by mutableIntStateOf(prefs.getInt(KEY_THEME_BOTTOM, DEFAULT_BOTTOM))
+        private set
+    var themeDim by mutableFloatStateOf(prefs.getFloat(KEY_THEME_DIM, DEFAULT_DIM))
+        private set
+    var myThemes by mutableStateOf(decodeThemes(prefs.getString(KEY_MY_THEMES, null)))
+        private set
+
+    // Pencarian
+    var smartSearch by mutableStateOf(prefs.getBoolean(KEY_SMART_SEARCH, true))
+        private set
+
     // Productivity — Instant Access
-    var homeScreenNotifications by mutableStateOf(prefs.getBoolean(KEY_HOME_NOTIF, false))
+    var homeScreenNotifications by mutableStateOf(prefs.getBoolean(KEY_HOME_NOTIF, true))
         private set
     var calendarPreview by mutableStateOf(prefs.getBoolean(KEY_CAL_PREVIEW, false))
         private set
@@ -56,6 +74,53 @@ class LauncherSettings(context: Context) {
     var allowHaptic by mutableStateOf(prefs.getBoolean(KEY_HAPTIC, true))
         private set
 
+    fun updateSmartSearch(v: Boolean) { smartSearch = v; prefs.edit().putBoolean(KEY_SMART_SEARCH, v).apply() }
+
+    fun updateThemeAccent(v: Int) { themeAccent = v; persistTheme() }
+    fun updateThemeDim(v: Float) { themeDim = v.coerceIn(0f, 0.9f); persistTheme() }
+    fun updateThemeBackground(top: Int, bottom: Int) { themeTop = top; themeBottom = bottom; persistTheme() }
+
+    /** Menerapkan tema sebagai tampilan aktif. */
+    fun applyTheme(t: ThemeSpec) {
+        themeAccent = t.accent; themeTop = t.top; themeBottom = t.bottom; themeDim = t.dim
+        persistTheme()
+    }
+
+    /** Menyimpan tampilan aktif sebagai tema baru di My Themes. */
+    fun saveCurrentThemeAs(name: String): ThemeSpec {
+        val spec = ThemeSpec(
+            id = "t_${System.currentTimeMillis()}",
+            name = name.trim().ifBlank { "Tema saya" },
+            accent = themeAccent, top = themeTop, bottom = themeBottom, dim = themeDim
+        )
+        addTheme(spec)
+        return spec
+    }
+
+    fun addTheme(spec: ThemeSpec) {
+        myThemes = (myThemes + spec).takeLast(30)
+        prefs.edit().putString(KEY_MY_THEMES, encodeThemes(myThemes)).apply()
+    }
+
+    fun deleteTheme(id: String) {
+        myThemes = myThemes.filterNot { it.id == id }
+        prefs.edit().putString(KEY_MY_THEMES, encodeThemes(myThemes)).apply()
+    }
+
+    /** Tema aktif sebagai objek, untuk dibagikan atau disimpan. */
+    fun currentTheme(name: String = "Tema saya"): ThemeSpec = ThemeSpec(
+        id = "current", name = name, accent = themeAccent, top = themeTop, bottom = themeBottom, dim = themeDim
+    )
+
+    private fun persistTheme() {
+        prefs.edit()
+            .putInt(KEY_THEME_ACCENT, themeAccent)
+            .putInt(KEY_THEME_TOP, themeTop)
+            .putInt(KEY_THEME_BOTTOM, themeBottom)
+            .putFloat(KEY_THEME_DIM, themeDim)
+            .apply()
+    }
+
     fun updateAlignEnd(v: Boolean) { alignEnd = v; prefs.edit().putBoolean(KEY_ALIGN_END, v).apply() }
     fun updateShowIcons(v: Boolean) { showIcons = v; prefs.edit().putBoolean(KEY_SHOW_ICONS, v).apply() }
     fun updateTextScale(v: Float) { textScale = v; prefs.edit().putFloat(KEY_TEXT_SCALE, v).apply() }
@@ -63,7 +128,11 @@ class LauncherSettings(context: Context) {
     fun updateHomeScreenNotifications(v: Boolean) { homeScreenNotifications = v; prefs.edit().putBoolean(KEY_HOME_NOTIF, v).apply() }
     fun updateCalendarPreview(v: Boolean) { calendarPreview = v; prefs.edit().putBoolean(KEY_CAL_PREVIEW, v).apply() }
     fun updateWeatherForecast(v: Boolean) { weatherForecast = v; prefs.edit().putBoolean(KEY_WEATHER, v).apply() }
-    fun updateMediaPlayer(v: Boolean) { mediaPlayer = v; prefs.edit().putBoolean(KEY_MEDIA, v).apply() }
+    fun updateMediaPlayer(v: Boolean) {
+        mediaPlayer = v
+        prefs.edit().putBoolean(KEY_MEDIA, v).apply()
+        NowPlaying.setEnabled(v)
+    }
     fun updateMusicApps(v: Boolean) { musicApps = v; prefs.edit().putBoolean(KEY_MUSIC_APPS, v).apply() }
 
     fun updateUsageBreaker(v: Boolean) { usageBreaker = v; prefs.edit().putBoolean(KEY_USAGE_BREAKER, v).apply() }
@@ -79,7 +148,19 @@ class LauncherSettings(context: Context) {
     fun updateAllowHomeRotation(v: Boolean) { allowHomeRotation = v; prefs.edit().putBoolean(KEY_HOME_ROTATION, v).apply() }
     fun updateAllowHaptic(v: Boolean) { allowHaptic = v; prefs.edit().putBoolean(KEY_HAPTIC, v).apply() }
 
+    init {
+        // Metadata media hanya dibaca saat pengguna mengaktifkan Media Player.
+        NowPlaying.setEnabled(mediaPlayer)
+    }
+
     private companion object {
+        const val KEY_THEME_ACCENT = "theme_accent"
+        const val KEY_THEME_TOP = "theme_top"
+        const val KEY_THEME_BOTTOM = "theme_bottom"
+        const val KEY_THEME_DIM = "theme_dim"
+        const val KEY_MY_THEMES = "my_themes"
+        const val KEY_SMART_SEARCH = "smart_search"
+
         const val KEY_ALIGN_END = "align_end"
         const val KEY_SHOW_ICONS = "show_icons"
         const val KEY_TEXT_SCALE = "text_scale"

@@ -1,5 +1,21 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -39,6 +55,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,6 +81,8 @@ internal fun AppEntry(
     onLaunch: () -> Unit,
     onToggleFavorite: () -> Unit,
     onMove: (Int) -> Unit = {},
+    onHide: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     forceShowIcon: Boolean = false
 ) {
     val context = LocalContext.current
@@ -74,6 +93,21 @@ internal fun AppEntry(
     val nameSize = if (large) (20f * scale).sp else (15.5f * scale).sp
     val iconSize: Dp = if (large) 42.dp else 38.dp
     val rowPadV = if (large) 9.dp else 7.dp
+    val rightAlign = settings.alignEnd && large
+
+    // Umpan balik sentuh: baris menyusut sedikit dengan pegas dan sorotan kaca memudar masuk.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.965f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "entry-press"
+    )
+    val pressGlow by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = tween(140),
+        label = "entry-glow"
+    )
 
     val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, showIcon) {
         if (!showIcon) {
@@ -85,11 +119,26 @@ internal fun AppEntry(
         }
     }
 
-    Box(Modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                    transformOrigin = TransformOrigin(if (rightAlign) 1f else 0f, 0.5f)
+                }
+                .drawBehind {
+                    if (pressGlow > 0.01f) {
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.10f * pressGlow),
+                            cornerRadius = CornerRadius(14.dp.toPx())
+                        )
+                    }
+                }
                 .combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
                     onClick = {
                         if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onLaunch()
@@ -102,43 +151,28 @@ internal fun AppEntry(
                 .padding(vertical = rowPadV, horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (showIcon) {
-                Box(
-                    Modifier
-                        .size(iconSize)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x18FFFFFF)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (icon != null) {
-                        Image(
-                            bitmap = icon!!,
-                            contentDescription = null,
-                            modifier = Modifier.size(iconSize)
-                        )
-                    }
-                }
+            if (showIcon && !rightAlign) {
+                AppIcon(icon, iconSize)
                 Spacer(Modifier.width(14.dp))
             }
+            if (notificationCount > 0 && rightAlign) NotificationDot(Color(settings.themeAccent), Modifier.padding(end = 8.dp))
 
             Text(
                 text = app.label,
                 color = Color.White,
                 fontSize = nameSize,
                 fontWeight = if (large) FontWeight.Medium else FontWeight.Normal,
+                style = LabelStyle,
+                textAlign = if (rightAlign) TextAlign.End else TextAlign.Start,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
 
-            if (notificationCount > 0) {
-                Box(
-                    Modifier
-                        .padding(start = 8.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFFF6B9D))
-                )
+            if (notificationCount > 0 && !rightAlign) NotificationDot(Color(settings.themeAccent), Modifier.padding(start = 8.dp))
+            if (showIcon && rightAlign) {
+                Spacer(Modifier.width(14.dp))
+                AppIcon(icon, iconSize)
             }
         }
 
@@ -166,6 +200,15 @@ internal fun AppEntry(
                     }
                 )
             }
+            if (onHide != null) {
+                DropdownMenuItem(
+                    text = { Text("Sembunyikan dari daftar") },
+                    onClick = {
+                        menuOpen = false
+                        onHide()
+                    }
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Info aplikasi") },
                 onClick = {
@@ -184,6 +227,37 @@ internal fun AppEntry(
             }
         }
     }
+}
+
+@Composable
+private fun AppIcon(icon: ImageBitmap?, size: Dp) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .size(size)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x0FFFFFFF))))
+            .border(0.6.dp, Color(0x2EFFFFFF), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (icon != null) {
+            Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(size))
+        }
+    }
+}
+
+/** Bayangan teks halus agar nama aplikasi tetap terbaca di atas wallpaper terang. */
+private val LabelStyle = TextStyle(shadow = Shadow(Color(0x59000000), Offset(0f, 2f), 8f))
+
+@Composable
+private fun NotificationDot(color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(8.dp)
+            .shadow(6.dp, CircleShape, clip = false, ambientColor = color, spotColor = color)
+            .clip(CircleShape)
+            .background(color)
+    )
 }
 
 /** Cache ikon di memori. Harus dibersihkan saat paket berubah, supaya ikon hasil update tidak basi. */

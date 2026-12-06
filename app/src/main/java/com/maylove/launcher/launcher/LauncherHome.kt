@@ -1,5 +1,9 @@
 package com.maylove.launcher.launcher
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.maylove.launcher.usage.UsageRepository
+import androidx.compose.runtime.produceState
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
@@ -55,7 +59,10 @@ fun LauncherHome(
     onAddWidget: (AppWidgetProviderInfo) -> Unit,
     onRemoveWidget: (Int) -> Unit,
     onToggleFavorite: (String) -> Unit,
-    onMoveFavorite: (String, Int) -> Unit
+    onMoveFavorite: (String, Int) -> Unit,
+    hiddenApps: List<AppInfo>,
+    onHideApp: (String) -> Unit,
+    onUnhideApp: (String) -> Unit
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -66,11 +73,25 @@ fun LauncherHome(
     var focusSearch by remember { mutableStateOf(false) }
     var pendingLetter by remember { mutableStateOf<Char?>(null) }
     val listState = rememberLazyListState()
-    val counts by NotificationCounts.counts.collectAsState()
+    val rawCounts by NotificationCounts.counts.collectAsState()
+    // Titik notifikasi mengikuti pengaturan Home Screen Notifications.
+    val counts = if (settings.homeScreenNotifications) rawCounts else emptyMap()
+
+    // Statistik pemakaian 7 hari, dipakai untuk urutan, saran, dan hanya jika aksesnya diberikan.
+    val needsUsage = settings.sortByUsage || settings.suggestOftenUsed
+    val usage by produceState(emptyMap<String, Long>(), needsUsage, screen, homeSignal) {
+        value = if (needsUsage) {
+            withContext(Dispatchers.IO) { UsageRepository(context).weekly() }
+        } else emptyMap()
+    }
+    val orderedApps = remember(apps, usage, settings.sortByUsage) {
+        // sortedByDescending stabil: di dalam tiap huruf, yang paling sering dipakai tampil lebih dulu.
+        if (settings.sortByUsage && usage.isNotEmpty()) apps.sortedByDescending { usage[it.packageName] ?: 0L } else apps
+    }
 
     val favoriteSet = remember(favorites) { favorites.toSet() }
     val favoriteApps = remember(apps, favorites) { orderedFavorites(apps, favorites) }
-    val rows = remember(apps, query) { buildRows(apps, emptySet(), query) }
+    val rows = remember(orderedApps, query) { buildRows(orderedApps, emptySet(), query) }
     val alphabet = remember(apps) {
         apps.map { sectionLetter(it.label) }.distinct().sortedWith(
             compareBy { if (it == '#') Char.MAX_VALUE else it }
@@ -178,13 +199,16 @@ fun LauncherHome(
     ) { current ->
         when (current) {
             Screen.Home -> HomeScreen(
+                apps = apps,
                 favoriteApps = favoriteApps,
+                usage = usage,
                 alphabet = alphabet,
                 settings = settings,
                 counts = counts,
                 onLaunch = { launchApp(context, it) },
                 onToggleFavorite = onToggleFavorite,
                 onMoveFavorite = onMoveFavorite,
+                onHide = onHideApp,
                 onOpenAllApps = {
                     pendingLetter = null
                     focusSearch = false
@@ -217,6 +241,7 @@ fun LauncherHome(
                 onLaunch = { launchApp(context, it) },
                 onToggleFavorite = onToggleFavorite,
                 onMoveFavorite = onMoveFavorite,
+                onHide = onHideApp,
                 onBack = { goHome() }
             )
 
@@ -241,6 +266,8 @@ fun LauncherHome(
 
             Screen.Settings -> SettingsScreen(
                 settings = settings,
+                hiddenApps = hiddenApps,
+                onUnhideApp = onUnhideApp,
                 onBack = { goHome() },
                 onOpenWidgets = {
                     widgetReturnScreen = Screen.Settings

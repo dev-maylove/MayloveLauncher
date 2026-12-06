@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,9 +17,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
@@ -46,7 +49,8 @@ class MainActivity : ComponentActivity() {
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var refreshJob: Job? = null
 
-    private var apps by mutableStateOf<List<AppInfo>>(emptyList())
+    private var allApps by mutableStateOf<List<AppInfo>>(emptyList())
+    private var hidden by mutableStateOf<Set<String>>(emptySet())
     private var favorites by mutableStateOf<List<String>>(emptyList())
     private var widgetIds by mutableStateOf<List<Int>>(emptyList())
     private var homeSignal by mutableIntStateOf(0)
@@ -80,13 +84,34 @@ class MainActivity : ComponentActivity() {
         widgetStore = WidgetStore(applicationContext)
         settings = LauncherSettings(applicationContext)
         favorites = repository.loadFavorites()
+        hidden = repository.loadHidden()
         widgetIds = widgetStore.load()
 
         setContent {
+            // Rotasi Home mengikuti pengaturan (default: terkunci potret).
+            val rotate = settings.allowHomeRotation
+            LaunchedEffect(rotate) {
+                requestedOrientation = if (rotate) {
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+            }
+            val visibleApps = remember(allApps, hidden) { allApps.filter { it.packageName !in hidden } }
+            val hiddenApps = remember(allApps, hidden) { allApps.filter { it.packageName in hidden } }
             LauncherTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = ComposeColor.Transparent) {
                     LauncherHome(
-                        apps = apps,
+                        apps = visibleApps,
+                        hiddenApps = hiddenApps,
+                        onHideApp = { packageName ->
+                            repository.setHidden(packageName, true)
+                            hidden = repository.loadHidden()
+                        },
+                        onUnhideApp = { packageName ->
+                            repository.setHidden(packageName, false)
+                            hidden = repository.loadHidden()
+                        },
                         favorites = favorites,
                         widgetIds = widgetIds,
                         widgetHost = widgetHost,
@@ -144,7 +169,7 @@ class MainActivity : ComponentActivity() {
     private fun refreshApps() {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
-            apps = withContext(Dispatchers.Default) { repository.loadApps() }
+            allApps = withContext(Dispatchers.Default) { repository.loadApps() }
         }
     }
 

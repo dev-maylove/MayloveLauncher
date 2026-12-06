@@ -1,5 +1,28 @@
 package com.maylove.launcher.launcher
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.maylove.launcher.settings.toShareText
+import com.maylove.launcher.settings.parseShareText
+import com.maylove.launcher.settings.ThemeSpec
+import com.maylove.launcher.settings.ReadyThemes
+import com.maylove.launcher.settings.DEFAULT_TOP
+import com.maylove.launcher.settings.DEFAULT_DIM
+import com.maylove.launcher.settings.DEFAULT_BOTTOM
+import com.maylove.launcher.settings.AccentChoices
+import com.maylove.launcher.usage.UsageRepository
+import com.maylove.launcher.system.QuickLock
+import com.maylove.launcher.backup.BackupManager
+import com.maylove.launcher.apps.AppInfo
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.pm.PackageManager
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -120,20 +143,29 @@ private val SwitchThumb = Color(0xFFFFE6F2)         // soft pink-white thumb
 
 private enum class SettingsPage {
     Main, Productivity, Themes, ThemesMy, ThemesReady, ThemesCommunity,
-    ThemesEdit, ThemesWallpaper, Help, Advanced
+    ThemesEdit, ThemesWallpaper, Help, Advanced, HiddenApps, Backup, Guide
 }
 
 @Composable
-fun SettingsScreen(settings: LauncherSettings, onBack: () -> Unit, onOpenWidgets: () -> Unit = {}) {
+fun SettingsScreen(
+    settings: LauncherSettings,
+    hiddenApps: List<AppInfo>,
+    onUnhideApp: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpenWidgets: () -> Unit = {}
+) {
     var page by remember { mutableStateOf(SettingsPage.Main) }
+    var guideFrom by remember { mutableStateOf(SettingsPage.Help) }
     val context = LocalContext.current
 
     BackHandler {
         page = when (page) {
             SettingsPage.Main -> { onBack(); return@BackHandler }
+            SettingsPage.ThemesWallpaper -> SettingsPage.ThemesEdit
             SettingsPage.ThemesMy, SettingsPage.ThemesReady, SettingsPage.ThemesCommunity,
-            SettingsPage.ThemesEdit, SettingsPage.ThemesWallpaper -> SettingsPage.Themes
-            SettingsPage.Help -> SettingsPage.Main
+            SettingsPage.ThemesEdit -> SettingsPage.Themes
+            SettingsPage.HiddenApps -> SettingsPage.Productivity
+            SettingsPage.Guide -> guideFrom
             else -> SettingsPage.Main
         }
     }
@@ -167,37 +199,44 @@ fun SettingsScreen(settings: LauncherSettings, onBack: () -> Unit, onOpenWidgets
                 )
                 SettingsPage.Productivity -> ProductivityPage(
                     settings = settings,
+                    hiddenCount = hiddenApps.size,
                     onBack = { page = SettingsPage.Main },
-                    onOpenNotificationAccess = {
-                        safeStart(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    },
-                    onOpenWidgets = onOpenWidgets
+                    onOpenWidgets = onOpenWidgets,
+                    onOpenHidden = { page = SettingsPage.HiddenApps }
                 )
                 SettingsPage.Themes -> ThemesHubPage(
                     onBack = { page = SettingsPage.Main },
                     onOpen = { page = it }
                 )
                 SettingsPage.ThemesMy -> MyThemesPage(
+                    settings = settings,
                     onBack = { page = SettingsPage.Themes },
                     onPickReady = { page = SettingsPage.ThemesReady },
                     onCreate = { page = SettingsPage.ThemesEdit }
                 )
                 SettingsPage.ThemesReady -> ReadyMadeThemesPage(
+                    settings = settings,
                     onBack = { page = SettingsPage.Themes },
-                    onApply = {
-                        Toast.makeText(context, "Theme applied (preview)", Toast.LENGTH_SHORT).show()
+                    onApplied = { theme ->
+                        Toast.makeText(context, "Tema \u201c${theme.name}\u201d diterapkan", Toast.LENGTH_SHORT).show()
                         page = SettingsPage.Themes
                     }
                 )
                 SettingsPage.ThemesCommunity -> CommunityThemesPage(
-                    onBack = { page = SettingsPage.Themes }
+                    settings = settings,
+                    onBack = { page = SettingsPage.Themes },
+                    onOpenGuide = {
+                        guideFrom = SettingsPage.ThemesCommunity
+                        page = SettingsPage.Guide
+                    }
                 )
                 SettingsPage.ThemesEdit -> EditThemePage(
                     settings = settings,
                     onBack = { page = SettingsPage.Themes },
                     onWallpaper = { page = SettingsPage.ThemesWallpaper },
                     onDone = {
-                        Toast.makeText(context, "Theme saved", Toast.LENGTH_SHORT).show()
+                        val saved = settings.saveCurrentThemeAs("Tema ${settings.myThemes.size + 1}")
+                        Toast.makeText(context, "Tema disimpan sebagai \u201c${saved.name}\u201d", Toast.LENGTH_SHORT).show()
                         page = SettingsPage.Themes
                     }
                 )
@@ -205,8 +244,19 @@ fun SettingsScreen(settings: LauncherSettings, onBack: () -> Unit, onOpenWidgets
                     onBack = { page = SettingsPage.ThemesEdit }
                 )
                 SettingsPage.Help -> HelpFeedbackPage(
-                    onBack = { page = SettingsPage.Main }
+                    onBack = { page = SettingsPage.Main },
+                    onOpenGuide = {
+                        guideFrom = SettingsPage.Help
+                        page = SettingsPage.Guide
+                    }
                 )
+                SettingsPage.Guide -> GuidePage(onBack = { page = guideFrom })
+                SettingsPage.HiddenApps -> HiddenAppsPage(
+                    hiddenApps = hiddenApps,
+                    onUnhide = onUnhideApp,
+                    onBack = { page = SettingsPage.Productivity }
+                )
+                SettingsPage.Backup -> BackupPage(onBack = { page = SettingsPage.Main })
                 SettingsPage.Advanced -> AdvancedPage(
                     settings = settings,
                     onBack = { page = SettingsPage.Main },
@@ -220,7 +270,8 @@ fun SettingsScreen(settings: LauncherSettings, onBack: () -> Unit, onOpenWidgets
                                 data = Uri.parse("package:${context.packageName}")
                             }
                         )
-                    }
+                    },
+                    onOpenBackup = { page = SettingsPage.Backup }
                 )
             }
         }
@@ -295,13 +346,11 @@ private fun MainSettingsPage(
             )
             NavDivider()
             NavItem(
-                icon = Icons.Outlined.StarOutline,
-                title = "MaYlove Pro",
-                subtitle = "Try for 7 days",
+                icon = Icons.Outlined.Save,
+                title = "Backup & Restore",
+                subtitle = "Cadangkan pengaturan, favorit, dan tema",
                 accent = true,
-                onClick = {
-                    Toast.makeText(context, "MaYlove Pro coming soon", Toast.LENGTH_SHORT).show()
-                }
+                onClick = { onOpen(SettingsPage.Backup) }
             )
         }
 
@@ -316,12 +365,10 @@ private fun MainSettingsPage(
             )
             NavDivider()
             NavItem(
-                icon = Icons.Outlined.Groups,
-                title = "Community",
-                subtitle = "Tips and home screen ideas",
-                onClick = {
-                    Toast.makeText(context, "Community coming soon", Toast.LENGTH_SHORT).show()
-                }
+                icon = Icons.Outlined.Share,
+                title = "Share launcher",
+                subtitle = "Ajak teman mencoba MaYlove Launcher",
+                onClick = { shareApp(context) }
             )
         }
 
@@ -376,7 +423,7 @@ private fun ThemesHubPage(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
         MenuRow(Icons.Outlined.Brush, "Ready-Made Themes", "Pick from handcrafted themes with just one tap") {
             onOpen(SettingsPage.ThemesReady)
         }
-        MenuRow(Icons.Outlined.FavoriteBorder, "Community Themes", "Discover themes made by our community") {
+        MenuRow(Icons.Outlined.FavoriteBorder, "Share & Import Themes", "Bagikan temamu atau impor tema dari teman") {
             onOpen(SettingsPage.ThemesCommunity)
         }
         Spacer(Modifier.height(24.dp))
@@ -395,7 +442,7 @@ private fun ThemesHubPage(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
 // ---- My Themes empty state ----
 
 @Composable
-private fun MyThemesPage(
+private fun MyThemesEmpty(
     onBack: () -> Unit,
     onPickReady: () -> Unit,
     onCreate: () -> Unit
@@ -481,17 +528,99 @@ private fun MiniPhonePreview(bg: Color, modifier: Modifier) {
     }
 }
 
+
+@Composable
+private fun MyThemesPage(
+    settings: LauncherSettings,
+    onBack: () -> Unit,
+    onPickReady: () -> Unit,
+    onCreate: () -> Unit
+) {
+    val context = LocalContext.current
+    if (settings.myThemes.isEmpty()) {
+        MyThemesEmpty(onBack, onPickReady, onCreate)
+        return
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        SubPageHeader("My Themes", onBack)
+        settings.myThemes.forEach { t ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SettingsCardSoft)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.linearGradient(listOf(Color(t.top), Color(t.bottom)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(Color(t.accent))
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t.name, color = SettingsText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Aksen dan latar tersimpan", color = SettingsMuted, fontSize = 12.sp)
+                }
+                Text(
+                    "Terapkan",
+                    color = SettingsAccent,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clickable {
+                            settings.applyTheme(t)
+                            Toast.makeText(context, "Tema \u201c${t.name}\u201d diterapkan", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(8.dp)
+                )
+                Text(
+                    "Hapus",
+                    color = SettingsMuted,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clickable { settings.deleteTheme(t.id) }
+                        .padding(8.dp)
+                )
+            }
+        }
+        Text(
+            "Buat tema baru",
+            color = SettingsText,
+            fontSize = 15.sp,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .clickable(onClick = onCreate)
+                .padding(16.dp)
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
 // ---- Ready-made theme apply preview ----
 
 @Composable
-private fun ReadyMadeThemesPage(onBack: () -> Unit, onApply: () -> Unit) {
-    val samples = listOf(
-        Color(0xFF1A237E) to Color(0xFF7C4DFF),
-        Color(0xFF4A148C) to Color(0xFFE040FB),
-        Color(0xFF004D40) to Color(0xFF00BFA5),
-        Color(0xFFB71C1C) to Color(0xFFFF5252)
-    )
+private fun ReadyMadeThemesPage(
+    settings: LauncherSettings,
+    onBack: () -> Unit,
+    onApplied: (ThemeSpec) -> Unit
+) {
     var selected by remember { mutableStateOf(0) }
+    val theme = ReadyThemes[selected]
 
     Box(Modifier.fillMaxSize()) {
         RoundBack(onBack, Modifier.padding(start = 20.dp, top = 12.dp))
@@ -502,41 +631,24 @@ private fun ReadyMadeThemesPage(onBack: () -> Unit, onApply: () -> Unit) {
                 .padding(top = 56.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(0.72f)
-                    .aspectRatio(0.48f)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(samples[selected].first, samples[selected].second)
-                        )
-                    )
-                    .border(2.dp, Color.White.copy(0.2f), RoundedCornerShape(28.dp))
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("9:41", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light)
-                    Text("Fri, Dec 4", color = Color.White.copy(0.7f), fontSize = 12.sp)
-                    Spacer(Modifier.height(16.dp))
-                    listOf("WhatsApp", "WA Business", "Mobile Legends", "Mises").forEach {
-                        Text(it, color = Color.White.copy(0.9f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
+            ThemePreview(
+                spec = theme,
+                modifier = Modifier
+                    .fillMaxWidth(0.6f)
+                    .aspectRatio(0.52f),
+                alignEnd = settings.alignEnd
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(theme.name, color = SettingsText, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                samples.forEachIndexed { i, (a, b) ->
+                ReadyThemes.forEachIndexed { i, t ->
                     Box(
                         Modifier
                             .size(if (i == selected) 36.dp else 28.dp)
                             .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(a, b)))
-                            .border(
-                                if (i == selected) 2.dp else 0.dp,
-                                Color.White,
-                                CircleShape
-                            )
+                            .background(Brush.linearGradient(listOf(Color(t.top), Color(t.bottom))))
+                            .border(if (i == selected) 2.dp else 0.dp, Color.White, CircleShape)
                             .clickable { selected = i }
                     )
                 }
@@ -549,7 +661,10 @@ private fun ReadyMadeThemesPage(onBack: () -> Unit, onApply: () -> Unit) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color(0xFFD1C4E9))
-                    .clickable(onClick = onApply)
+                    .clickable {
+                        settings.applyTheme(theme)
+                        onApplied(theme)
+                    }
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -563,10 +678,64 @@ private fun ReadyMadeThemesPage(onBack: () -> Unit, onApply: () -> Unit) {
     }
 }
 
+/** Pratinjau Home dengan nilai tema sungguhan (aksen, gradien, redup). */
+@Composable
+private fun ThemePreview(spec: ThemeSpec, modifier: Modifier = Modifier, alignEnd: Boolean = false) {
+    val shape = RoundedCornerShape(24.dp)
+    val accent = Color(spec.accent)
+    Box(
+        modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF3B3B4F), Color(0xFF1B1B26))))
+            .border(2.dp, Color.White.copy(alpha = 0.2f), shape)
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(spec.top).copy(alpha = spec.dim),
+                            Color(spec.bottom).copy(alpha = spec.dim)
+                        )
+                    )
+                )
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 26.dp, end = 14.dp, top = 16.dp),
+            horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
+        ) {
+            Text("9:41", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
+            Text("Fri, Dec 4", color = Color.White.copy(0.7f), fontSize = 11.sp)
+            Spacer(Modifier.height(10.dp))
+            listOf("WhatsApp", "Chrome", "Kamera", "Musik").forEach {
+                Text(it, color = Color.White.copy(0.9f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp))
+            }
+        }
+        Column(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            "ABCDE".forEach { c ->
+                Text(
+                    c.toString(),
+                    color = if (c == 'C') accent else Color.White.copy(0.6f),
+                    fontSize = if (c == 'C') 12.sp else 8.sp,
+                    fontWeight = if (c == 'C') FontWeight.Bold else FontWeight.Normal
+                )
+            }
+        }
+    }
+}
+
 // ---- Community themes sheet ----
 
 @Composable
-private fun CommunityThemesPage(onBack: () -> Unit) {
+private fun CommunityThemesPage(settings: LauncherSettings, onBack: () -> Unit, onOpenGuide: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier
@@ -582,25 +751,48 @@ private fun CommunityThemesPage(onBack: () -> Unit) {
                 .padding(horizontal = 24.dp, vertical = 28.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text("Community Themes", color = SettingsText, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+            Text("Share & Import", color = SettingsText, fontSize = 24.sp, fontWeight = FontWeight.Medium)
             Text(
-                "Share themes you've built, or use and remix themes from our community.",
+                "Bagikan temamu sebagai teks ke aplikasi apa pun, atau tempel tema dari temanmu ke My Themes.",
                 color = SettingsMuted,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
             )
-            CommunityCard(Icons.Outlined.Groups, "Browse Community", "Discover what others created and download their shared themes") {
-                Toast.makeText(context, "Community browser coming soon", Toast.LENGTH_SHORT).show()
+            CommunityCard(Icons.Outlined.Share, "Share Current Theme", "Kirim tema aktif lewat aplikasi pesan atau email") {
+                val text = settings.currentTheme("Tema ${settings.myThemes.size + 1}").toShareText()
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                try {
+                    context.startActivity(Intent.createChooser(send, "Bagikan tema"))
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Tidak ada aplikasi untuk membagikan", Toast.LENGTH_SHORT).show()
+                }
             }
-            CommunityCard(Icons.Outlined.Share, "Share Current Theme", "Export your theme to share it with others") {
-                Toast.makeText(context, "Export coming soon", Toast.LENGTH_SHORT).show()
+            CommunityCard(Icons.Outlined.Save, "Copy Current Theme", "Salin tema aktif ke clipboard") {
+                val text = settings.currentTheme("Tema ${settings.myThemes.size + 1}").toShareText()
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("MaYlove theme", text))
+                Toast.makeText(context, "Tema disalin ke clipboard", Toast.LENGTH_SHORT).show()
             }
-            CommunityCard(Icons.Outlined.Download, "Import Community Theme", "Add downloaded themes to My Themes to use them yourself") {
-                Toast.makeText(context, "Import coming soon", Toast.LENGTH_SHORT).show()
+            CommunityCard(Icons.Outlined.Download, "Import Theme", "Tambahkan tema yang disalin ke clipboard ke My Themes") {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                val clip = clipboard?.primaryClip
+                val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context)?.toString() else null
+                val spec = parseShareText(text)
+                if (spec != null) {
+                    settings.addTheme(spec)
+                    Toast.makeText(context, "Tema \u201c${spec.name}\u201d ditambahkan ke My Themes", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Clipboard tidak berisi tema MaYlove. Salin teks tema yang dibagikan, lalu coba lagi.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
-            CommunityCard(Icons.Outlined.HelpOutline, "Need Help?", "Read our step-by-step guide to theme sharing") {
-                Toast.makeText(context, "Help guide coming soon", Toast.LENGTH_SHORT).show()
-            }
+            CommunityCard(Icons.Outlined.HelpOutline, "Need Help?", "Panduan menggunakan MaYlove Launcher", onOpenGuide)
         }
     }
 }
@@ -644,6 +836,8 @@ private fun EditThemePage(
     onWallpaper: () -> Unit,
     onDone: () -> Unit
 ) {
+    val spec = settings.currentTheme()
+    val backgrounds = listOf(DEFAULT_TOP to DEFAULT_BOTTOM) + ReadyThemes.drop(1).map { it.top to it.bottom }
     Box(Modifier.fillMaxSize()) {
         RoundBack(onBack, Modifier.padding(start = 16.dp, top = 12.dp))
         Box(
@@ -655,78 +849,104 @@ private fun EditThemePage(
                 .clickable(onClick = onDone)
                 .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
-            Icon(Icons.Outlined.Check, null, tint = PinkBtnDark, modifier = Modifier.size(22.dp))
+            Icon(Icons.Outlined.Check, "Simpan tema", tint = PinkBtnDark, modifier = Modifier.size(22.dp))
         }
 
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(top = 64.dp, bottom = 24.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(top = 64.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(0.78f)
-                    .weight(1f)
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(Color(0xFF4A1010))
-                    .border(3.dp, Color.White.copy(0.85f), RoundedCornerShape(32.dp))
-            ) {
-                Column(Modifier.padding(22.dp)) {
-                    Text("9:43", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
-                    Text("Fri, Dec 4", color = Color.White.copy(0.75f), fontSize = 13.sp)
-                    Spacer(Modifier.height(18.dp))
-                    listOf("WhatsApp", "WA Business", "Mobile Legends: Bang Bang", "Mises").forEach {
-                        Text(it, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(vertical = 6.dp))
-                    }
-                }
-                // Fake alphabet rail
-                Column(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 8.dp, top = 80.dp, bottom = 80.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    "★ABCDEFGHIJKLMNOPQRSTUVWXYZ".forEach { c ->
-                        Text(c.toString(), color = Color.White.copy(0.55f), fontSize = 8.sp)
-                    }
-                }
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0x55FFFFFF))
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Info, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Can't Show Wallpaper", color = Color.White, fontSize = 11.sp)
-                    }
+            ThemePreview(
+                spec = spec,
+                modifier = Modifier
+                    .fillMaxWidth(0.55f)
+                    .aspectRatio(0.55f),
+                alignEnd = settings.alignEnd
+            )
+
+            Spacer(Modifier.height(18.dp))
+            EditLabel("Warna aksen")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AccentChoices.forEach { c ->
+                    val selected = settings.themeAccent == c
+                    Box(
+                        Modifier
+                            .size(if (selected) 36.dp else 30.dp)
+                            .clip(CircleShape)
+                            .background(Color(c))
+                            .border(if (selected) 2.dp else 0.dp, Color.White, CircleShape)
+                            .clickable { settings.updateThemeAccent(c) }
+                    )
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
-            // Bottom toolbar
+            Spacer(Modifier.height(16.dp))
+            EditLabel("Latar")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                backgrounds.forEach { (top, bottom) ->
+                    val selected = settings.themeTop == top && settings.themeBottom == bottom
+                    Box(
+                        Modifier
+                            .size(if (selected) 36.dp else 30.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(Color(top), Color(bottom))))
+                            .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(0.25f), CircleShape)
+                            .clickable {
+                                settings.updateThemeBackground(top, bottom)
+                                // Latar berwarna butuh redup yang cukup agar warnanya terlihat.
+                                if (top != DEFAULT_TOP && settings.themeDim < 0.4f) settings.updateThemeDim(0.5f)
+                            }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            EditLabel("Redup latar")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Terang" to DEFAULT_DIM, "Sedang" to 0.4f, "Gelap" to 0.65f).forEach { (name, value) ->
+                    val selected = kotlin.math.abs(settings.themeDim - value) < 0.05f
+                    Text(
+                        name,
+                        color = if (selected) PinkBtnDark else SettingsText,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) PinkBtn else SettingsPill)
+                            .clickable { settings.updateThemeDim(value) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
             Row(
                 Modifier
                     .clip(RoundedCornerShape(28.dp))
                     .background(PinkBtn)
                     .padding(horizontal = 22.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                horizontalArrangement = Arrangement.spacedBy(26.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ToolbarIcon(Icons.Outlined.Image, onWallpaper)
-                ToolbarIcon(Icons.Outlined.AccessTime) {}
-                ToolbarIcon(Icons.Outlined.TextFields) {
-                    settings.updateShowIcons(!settings.showIcons)
-                }
-                ToolbarIcon(Icons.Outlined.Brush) {}
-                ToolbarIcon(Icons.Outlined.MoreHoriz) {}
+                ToolbarIcon(Icons.Outlined.TextFields) { settings.updateShowIcons(!settings.showIcons) }
+                ToolbarIcon(Icons.Outlined.Home) { settings.updateAlignEnd(!settings.alignEnd) }
             }
+            Text(
+                "Wallpaper  \u00B7  Ikon aplikasi  \u00B7  Rata kanan",
+                color = SettingsMuted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
     }
+}
+
+@Composable
+private fun EditLabel(text: String) {
+    Text(text, color = SettingsMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
 }
 
 @Composable
@@ -748,6 +968,8 @@ private data class WallpaperCategory(val name: String, val colors: List<Color>)
 @Composable
 private fun WallpaperPickerPage(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
     val categories = listOf(
         WallpaperCategory("Abstract", listOf(Color(0xFF1A1A1A), Color(0xFF444444))),
         WallpaperCategory("Animals", listOf(Color(0xFF3E2723), Color(0xFFFF8A65))),
@@ -826,12 +1048,19 @@ private fun WallpaperPickerPage(onBack: () -> Unit) {
                         .aspectRatio(1.35f)
                         .clip(RoundedCornerShape(18.dp))
                         .background(Brush.verticalGradient(cat.colors))
-                        .clickable {
-                            Toast.makeText(
-                                context,
-                                "${cat.name} pack coming soon — use Photos for now",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        .clickable(enabled = !busy) {
+                            busy = true
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    applyGeneratedWallpaper(context, cat.colors.map { it.toArgb() }, cat.name.hashCode())
+                                }
+                                busy = false
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "Wallpaper ${cat.name} diterapkan" else "Gagal menerapkan wallpaper",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                 ) {
                     Row(
@@ -855,31 +1084,57 @@ private fun WallpaperPickerPage(onBack: () -> Unit) {
 @Composable
 private fun ProductivityPage(
     settings: LauncherSettings,
+    hiddenCount: Int,
     onBack: () -> Unit,
-    onOpenNotificationAccess: () -> Unit,
-    onOpenWidgets: () -> Unit
+    onOpenWidgets: () -> Unit,
+    onOpenHidden: () -> Unit
 ) {
     val context = LocalContext.current
 
-    fun openCategory(category: String, fallback: Intent? = null, message: String) {
-        val intent = try {
-            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
-        } catch (_: Exception) { fallback }
-        try {
-            if (intent != null) context.startActivity(intent)
-            else Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        } catch (_: Exception) {
-            if (fallback != null && fallback !== intent) {
-                try { context.startActivity(fallback); return }
-                catch (_: Exception) { }
-            }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        }
+    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) settings.updateCalendarPreview(true)
+        else Toast.makeText(context, "Izin kalender diperlukan untuk menampilkan agenda", Toast.LENGTH_SHORT).show()
+    }
+    val lockAdmin = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (QuickLock.isAdminActive(context)) settings.updateQuickLock(true)
+        else Toast.makeText(context, "Izin admin tidak diberikan, Quick Lock tidak aktif", Toast.LENGTH_SHORT).show()
     }
 
-    fun openSystem(action: String, message: String) {
-        try { context.startActivity(Intent(action)) }
-        catch (_: Exception) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    fun needListenerAccess(): Boolean {
+        val granted = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+        if (!granted) {
+            Toast.makeText(
+                context,
+                "Aktifkan akses notifikasi untuk MaYlove Launcher, lalu kembali ke sini",
+                Toast.LENGTH_LONG
+            ).show()
+            safeStart(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        return !granted
+    }
+
+    fun needUsageAccess(): Boolean {
+        val granted = UsageRepository(context).hasAccess()
+        if (!granted) {
+            Toast.makeText(
+                context,
+                "Aktifkan Usage access untuk MaYlove Launcher, lalu kembali ke sini",
+                Toast.LENGTH_LONG
+            ).show()
+            safeStart(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+        return !granted
+    }
+
+    fun openCalendarApp() {
+        try {
+            context.startActivity(
+                Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            Toast.makeText(context, "Tidak ada aplikasi kalender yang tersedia", Toast.LENGTH_SHORT).show()
+        }
     }
 
     Column(
@@ -891,86 +1146,137 @@ private fun ProductivityPage(
         SubPageHeader("Productivity", onBack)
 
         SectionHeader("Instant Access")
-        NavRow(Icons.Outlined.Notifications, "Home Screen Notifications", "Buka izin akses notifikasi Android") {
-            onOpenNotificationAccess()
+        ToggleRow(
+            Icons.Outlined.Notifications, "Home Screen Notifications",
+            "Titik penanda di aplikasi yang punya notifikasi (butuh akses notifikasi)",
+            checked = settings.homeScreenNotifications
+        ) {
+            settings.updateHomeScreenNotifications(it)
+            if (it) needListenerAccess()
         }
-        NavRow(Icons.Outlined.CalendarToday, "Calendar Agenda", "Buka aplikasi kalender di perangkat") {
-            openCategory(
-                Intent.CATEGORY_APP_CALENDAR,
-                Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time")),
-                "Tidak ada aplikasi kalender yang tersedia"
-            )
+        ToggleRow(
+            Icons.Outlined.CalendarToday, "Calendar Preview",
+            "Acara kalender berikutnya tampil di bawah jam",
+            checked = settings.calendarPreview
+        ) { on ->
+            if (!on) settings.updateCalendarPreview(false)
+            else if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) {
+                settings.updateCalendarPreview(true)
+            } else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
         }
-        NavRow(Icons.Outlined.CalendarToday, "Calendar Preview", "Lihat agenda melalui aplikasi kalender") {
-            openCategory(Intent.CATEGORY_APP_CALENDAR, null, "Aplikasi kalender tidak ditemukan")
-        }
-        NavRow(Icons.Outlined.Cloud, "Weather Forecast", "Buka prakiraan cuaca") {
+        NavRow(Icons.Outlined.CalendarToday, "Open Calendar", "Buka aplikasi kalender di perangkat") { openCalendarApp() }
+        NavRow(Icons.Outlined.Cloud, "Weather Forecast", "Buka prakiraan cuaca di peramban") {
             safeStart(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=weather")))
         }
-        NavRow(Icons.Outlined.PlayArrow, "Media Player", "Buka pemutar media yang tersedia") {
-            openCategory(Intent.CATEGORY_APP_MUSIC, null, "Tidak ada pemutar musik yang tersedia")
+        ToggleRow(
+            Icons.Outlined.PlayArrow, "Media Player",
+            "Kartu lagu yang sedang diputar dengan tombol putar/jeda (butuh akses notifikasi)",
+            checked = settings.mediaPlayer
+        ) {
+            settings.updateMediaPlayer(it)
+            if (it) needListenerAccess()
         }
-        NavRow(Icons.Outlined.MusicNote, "Music Apps", "Tampilkan aplikasi musik di perangkat") {
-            openCategory(Intent.CATEGORY_APP_MUSIC, null, "Tidak ada aplikasi musik yang tersedia")
-        }
+        ToggleRow(
+            Icons.Outlined.MusicNote, "Music Apps",
+            "Pintasan aplikasi musik di Home saat tidak ada lagu diputar",
+            checked = settings.musicApps
+        ) { settings.updateMusicApps(it) }
 
         SectionHeader("Digital Wellbeing")
-        NavRow(Icons.Outlined.Timer, "Usage Breaker", "Kelola batas dan waktu penggunaan aplikasi Android") {
-            openSystem(Settings.ACTION_USAGE_ACCESS_SETTINGS, "Pengaturan penggunaan aplikasi tidak tersedia")
+        ToggleRow(
+            Icons.Outlined.Timer, "Usage Breaker",
+            "Pengingat istirahat setelah 2 jam memakai aplikasi dalam sehari (butuh Usage access)",
+            checked = settings.usageBreaker
+        ) {
+            settings.updateUsageBreaker(it)
+            if (it) needUsageAccess()
         }
-        NavRow(Icons.Outlined.Notifications, "Notification Summary", "Kelola akses dan notifikasi aplikasi") {
-            onOpenNotificationAccess()
+        ToggleRow(
+            Icons.Outlined.Notifications, "Notification Summary",
+            "Ringkasan jumlah notifikasi di Home; ketuk untuk membuka aplikasi teratas",
+            checked = settings.notificationSummary
+        ) {
+            settings.updateNotificationSummary(it)
+            if (it) needListenerAccess()
         }
 
         SectionHeader("App Organization")
-        NavRow(Icons.Outlined.VisibilityOff, "Hide Apps", "Kelola aplikasi dari pengaturan Android") {
-            openSystem(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, "Pengaturan aplikasi tidak tersedia")
+        NavRow(
+            Icons.Outlined.VisibilityOff, "Hide Apps",
+            if (hiddenCount == 0) "Sembunyikan aplikasi dari Home dan All Apps" else "$hiddenCount aplikasi disembunyikan",
+            onOpenHidden
+        )
+        NavRow(Icons.Outlined.Folder, "App Notification Settings", "Atur notifikasi per aplikasi di Android") {
+            safeStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
-        NavRow(Icons.Outlined.Folder, "Folders & Pop-Ups", "Kelola aplikasi dan notifikasi pop-up") {
-            openSystem(Settings.ACTION_APP_NOTIFICATION_SETTINGS, "Pengaturan notifikasi tidak tersedia")
+        ToggleRow(
+            Icons.Outlined.StarOutline, "Suggest Often-Used Apps",
+            "Tampilkan 3 aplikasi yang paling sering dipakai di Home (butuh Usage access)",
+            checked = settings.suggestOftenUsed
+        ) {
+            settings.updateSuggestOftenUsed(it)
+            if (it) needUsageAccess()
         }
-        NavRow(Icons.Outlined.StarOutline, "Suggest Often-Used Apps", "Atur izin Usage Access untuk rekomendasi aplikasi") {
-            openSystem(Settings.ACTION_USAGE_ACCESS_SETTINGS, "Pengaturan penggunaan tidak tersedia")
-        }
-        NavRow(Icons.Outlined.Timer, "Sort App List by Usage", "Buka izin Usage Access Android") {
-            openSystem(Settings.ACTION_USAGE_ACCESS_SETTINGS, "Pengaturan penggunaan tidak tersedia")
+        ToggleRow(
+            Icons.Outlined.Timer, "Sort App List by Usage",
+            "Di tiap huruf, aplikasi yang paling sering dipakai tampil lebih dulu (butuh Usage access)",
+            checked = settings.sortByUsage
+        ) {
+            settings.updateSortByUsage(it)
+            if (it) needUsageAccess()
         }
 
         SectionHeader("Smart Search")
-        NavRow(Icons.Outlined.Search, "Smart Search", "Cari di web menggunakan browser") {
-            safeStart(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=")))
-        }
+        ToggleRow(
+            Icons.Outlined.Search, "Smart Search",
+            "Tampilkan \u201cCari di web\u201d di hasil pencarian aplikasi",
+            checked = settings.smartSearch
+        ) { settings.updateSmartSearch(it) }
 
         SectionHeader("Shortcuts & Gestures")
-        NavRow(Icons.Outlined.Apps, "MaYlove Button", "Buka pengaturan pintasan dan asisten perangkat") {
-            try { context.startActivity(Intent(Intent.ACTION_ASSIST)) }
-            catch (_: Exception) { openSystem(Settings.ACTION_SETTINGS, "Pengaturan tidak tersedia") }
-        }
-        NavRow(Icons.Outlined.Lock, "Quick Lock", "Atur kunci layar dan keamanan perangkat") {
-            openSystem(Settings.ACTION_SECURITY_SETTINGS, "Pengaturan keamanan tidak tersedia")
+        ToggleRow(
+            Icons.Outlined.Apps, "MaYlove Button",
+            "Tombol mengambang di Home untuk membuka semua aplikasi",
+            checked = settings.mayloveButton
+        ) { settings.updateMayloveButton(it) }
+        ToggleRow(
+            Icons.Outlined.Lock, "Quick Lock",
+            "Ketuk dua kali di Home untuk mengunci layar (butuh izin admin perangkat)",
+            checked = settings.quickLock
+        ) { on ->
+            if (!on) {
+                settings.updateQuickLock(false)
+                QuickLock.removeAdmin(context)
+            } else if (QuickLock.isAdminActive(context)) {
+                settings.updateQuickLock(true)
+            } else {
+                lockAdmin.launch(QuickLock.requestAdminIntent(context))
+            }
         }
 
         SectionHeader("Advanced")
         NavRow(Icons.Outlined.Widgets, "Manage Widgets", "Add, preview, and remove Android widgets", onOpenWidgets)
-        NavRow(Icons.Outlined.BatteryStd, "Show Battery Percentage", "Atur tampilan persentase baterai Android") {
-            openSystem(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan tampilan tidak tersedia")
-        }
-        NavRow(Icons.Outlined.ScreenRotation, "Allow Home Screen Rotation", "Atur rotasi layar perangkat") {
-            openSystem(Settings.ACTION_DISPLAY_SETTINGS, "Pengaturan tampilan tidak tersedia")
-        }
         ToggleRow(
-            Icons.Outlined.Vibration,
-            "Allow Haptic Feedback",
+            Icons.Outlined.BatteryStd, "Show Battery Percentage",
+            "Tampilkan persentase baterai di samping tanggal",
+            checked = settings.showBatteryPercent
+        ) { settings.updateShowBatteryPercent(it) }
+        ToggleRow(
+            Icons.Outlined.ScreenRotation, "Allow Home Screen Rotation",
+            "Jika mati, Home terkunci dalam mode potret",
+            checked = settings.allowHomeRotation
+        ) { settings.updateAllowHomeRotation(it) }
+        ToggleRow(
+            Icons.Outlined.Vibration, "Allow Haptic Feedback",
             "Getaran halus saat memilih huruf dan membuka aplikasi",
-            checked = settings.allowHaptic,
-            onChange = { settings.updateAllowHaptic(it) }
-        )
+            checked = settings.allowHaptic
+        ) { settings.updateAllowHaptic(it) }
         Spacer(Modifier.height(32.dp))
     }
 }
 
 @Composable
-private fun HelpFeedbackPage(onBack: () -> Unit) {
+private fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier
@@ -983,37 +1289,22 @@ private fun HelpFeedbackPage(onBack: () -> Unit) {
         MenuRow(
             Icons.Outlined.Description,
             "How-To's",
-            "Learn how to use MaYlove Launcher's features"
-        ) {
-            Toast.makeText(
-                context,
-                "How-To:\n• Tap alphabet to jump\n• Long-press app for menu\n• Double-tap home for all apps\n• Favorites via long-press",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+            "Pelajari cara memakai fitur MaYlove Launcher",
+            onOpenGuide
+        )
 
         MenuRow(
-            Icons.Outlined.Groups,
-            "Ask our community",
-            "Join our community for assistance, useful tips, and creative home screen ideas"
-        ) {
-            Toast.makeText(context, "Community coming soon", Toast.LENGTH_SHORT).show()
-        }
-
-        MenuRow(
-            Icons.Outlined.StarOutline,
-            "MaYlove Pro help",
-            "Everything about MaYlove Launcher's premium membership"
-        ) {
-            Toast.makeText(context, "MaYlove Pro help coming soon", Toast.LENGTH_SHORT).show()
-        }
+            Icons.Outlined.Share,
+            "Share MaYlove Launcher",
+            "Ajak teman mencoba launcher ini"
+        ) { shareApp(context) }
 
         MenuRow(
             Icons.Outlined.Lightbulb,
             "Request a feature",
             "Do you have an idea for MaYlove Launcher?"
         ) {
-            openEmail(context, "Feature request — MaYlove Launcher", "Describe your idea:\n\n")
+            openEmail(context, "Feature request \u2014 MaYlove Launcher", "Describe your idea:\n\n")
         }
 
         MenuRow(
@@ -1023,7 +1314,7 @@ private fun HelpFeedbackPage(onBack: () -> Unit) {
         ) {
             openEmail(
                 context,
-                "Bug report — MaYlove Launcher ${BuildConfig.VERSION_NAME}",
+                "Bug report \u2014 MaYlove Launcher ${BuildConfig.VERSION_NAME}",
                 "What happened?\n\nSteps to reproduce:\n1.\n2.\n\nDevice / Android version:\n"
             )
         }
@@ -1039,22 +1330,242 @@ private fun HelpFeedbackPage(onBack: () -> Unit) {
         MenuRow(
             Icons.Outlined.HelpOutline,
             "Help Page",
-            "Read through documented issues, features, our design philosophy and more"
-        ) {
-            Toast.makeText(context, "Help docs coming soon", Toast.LENGTH_SHORT).show()
-        }
+            "Panduan fitur, izin yang diminta, dan pemecahan masalah",
+            onOpenGuide
+        )
 
         MenuRow(
             Icons.Outlined.Email,
             "Contact our support",
             "Get in touch when facing individual or complex issues"
         ) {
-            openEmail(context, "Support — MaYlove Launcher", "")
+            openEmail(context, "Support \u2014 MaYlove Launcher", "")
         }
 
         Spacer(Modifier.height(32.dp))
     }
 }
+
+private fun shareApp(context: android.content.Context) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "Coba MaYlove Launcher: launcher Android minimalis dengan indeks alfabet, favorit, dan tema."
+        )
+    }
+    try {
+        context.startActivity(Intent.createChooser(send, "Bagikan MaYlove Launcher").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        Toast.makeText(context, "Tidak ada aplikasi untuk membagikan", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private class GuideSection(val title: String, val body: String)
+
+private val GuideSections = listOf(
+    GuideSection(
+        "Home dan favorit",
+        "Home menampilkan jam, tanggal, dan daftar favorit. Tahan sebuah aplikasi lalu pilih \u201cTambah ke favorit\u201d. " +
+            "Favorit bisa dipindah naik/turun dari menu yang sama. Ketuk dua kali di area kosong untuk membuka semua aplikasi."
+    ),
+    GuideSection(
+        "Indeks alfabet",
+        "Sentuh dan geser jari di sepanjang huruf di tepi kiri; lepas jari untuk membuka All Apps di huruf itu. " +
+            "Di All Apps, daftar ikut bergulir saat jari bergeser dan huruf bagian yang sedang terlihat ditandai."
+    ),
+    GuideSection(
+        "Pencarian",
+        "Tombol Cari di kanan atas Home membuka All Apps dengan keyboard. Hasil diurutkan: yang diawali kata kunci lebih dulu. " +
+            "Dengan Smart Search aktif, ada baris \u201cCari di web\u201d di akhir hasil."
+    ),
+    GuideSection(
+        "Menyembunyikan aplikasi",
+        "Tahan aplikasi lalu pilih \u201cSembunyikan dari daftar\u201d. Untuk menampilkannya lagi: Settings > Productivity > Hide Apps, lalu ketuk aplikasinya."
+    ),
+    GuideSection(
+        "Tema dan wallpaper",
+        "Settings > Themes. Ready-Made menerapkan satu tema sekali ketuk. Edit Current Theme mengatur warna aksen, latar, redup, ikon, dan rata kanan; " +
+            "tombol centang menyimpannya ke My Themes. Pilihan wallpaper membuat wallpaper sistem dari gradien. " +
+            "Tema bisa dibagikan sebagai teks dan diimpor dari clipboard."
+    ),
+    GuideSection(
+        "Izin dan akses opsional",
+        "Semua izin bersifat opsional dan hanya diminta saat fitur terkait diaktifkan: " +
+            "akses notifikasi (titik notifikasi, ringkasan, kartu media), izin kalender (Calendar Preview), " +
+            "Usage access (saran dan urutan aplikasi, Usage Breaker), dan admin perangkat khusus kunci layar (Quick Lock)."
+    ),
+    GuideSection(
+        "Backup dan pemulihan",
+        "Settings > Backup & Restore menyimpan pengaturan, favorit, aplikasi tersembunyi, dan tema ke satu berkas JSON. " +
+            "Widget tidak ikut dicadangkan karena hanya berlaku di perangkat asalnya."
+    ),
+    GuideSection(
+        "Pemecahan masalah",
+        "Titik notifikasi tidak muncul: pastikan akses notifikasi aktif untuk MaYlove Launcher. " +
+            "Quick Lock tidak bekerja: aktifkan lagi izin admin perangkat. " +
+            "Tampilan terasa macet: Settings > Advanced > Restart MaYlove Launcher."
+    )
+)
+
+@Composable
+private fun GuidePage(onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Help Page", onBack)
+        GuideSections.forEach { section ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SettingsCardSoft)
+                    .padding(16.dp)
+            ) {
+                Text(section.title, color = SettingsAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(section.body, color = SettingsText, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun HiddenAppsPage(hiddenApps: List<AppInfo>, onUnhide: (String) -> Unit, onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Hide Apps", onBack)
+        if (hiddenApps.isEmpty()) {
+            Text(
+                "Belum ada aplikasi tersembunyi.\n\nTahan sebuah aplikasi di Home atau All Apps, lalu pilih \u201cSembunyikan dari daftar\u201d.",
+                color = SettingsMuted,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
+        } else {
+            hiddenApps.forEach { app ->
+                MenuRow(Icons.Outlined.VisibilityOff, app.label, "Ketuk untuk menampilkan kembali") {
+                    onUnhide(app.packageName)
+                }
+            }
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun BackupPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val ok = try {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(BackupManager.export(context).toByteArray(Charsets.UTF_8))
+                } != null
+            } catch (_: Exception) {
+                false
+            }
+            Toast.makeText(context, if (ok) "Cadangan disimpan" else "Gagal menyimpan cadangan", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = try {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            } catch (_: Exception) {
+                null
+            }
+            if (text != null && BackupManager.import(context, text)) {
+                Toast.makeText(context, "Cadangan dipulihkan", Toast.LENGTH_SHORT).show()
+                // Muat ulang agar semua state membaca data yang baru dipulihkan.
+                context.findActivity()?.recreate()
+            } else {
+                Toast.makeText(context, "Berkas cadangan tidak valid", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Backup & Restore", onBack)
+        Text(
+            "Cadangan berisi pengaturan, favorit, aplikasi tersembunyi, dan tema. Widget tidak ikut karena hanya berlaku di perangkat ini. " +
+                "Memulihkan akan menimpa pengaturan saat ini.",
+            color = SettingsMuted,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+        MenuRow(Icons.Outlined.Save, "Buat cadangan", "Simpan ke berkas JSON di penyimpanan pilihanmu") {
+            exportLauncher.launch("maylove-backup.json")
+        }
+        MenuRow(Icons.Outlined.Download, "Pulihkan dari berkas", "Pilih berkas cadangan MaYlove Launcher") {
+            importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Tutup", color = SettingsAccent) }
+        },
+        title = { Text(title, color = SettingsText) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(text, color = SettingsMuted, fontSize = 14.sp)
+            }
+        },
+        containerColor = SettingsCard
+    )
+}
+
+private const val PrivacyText =
+    "MaYlove Launcher tidak memiliki izin INTERNET: tidak ada data yang dikirim ke mana pun, dan tidak ada analitik atau iklan.\n\n" +
+        "Semua pengaturan, favorit, dan tema disimpan hanya di perangkat ini.\n\n" +
+        "Izin opsional, hanya aktif setelah kamu menyalakan fiturnya:\n" +
+        "\u2022 Akses notifikasi: menghitung notifikasi per aplikasi untuk titik penanda. Isi notifikasi tidak dibaca. " +
+        "Judul/artis lagu dibaca hanya jika Media Player aktif dan hanya ditampilkan di layar.\n" +
+        "\u2022 Kalender: membaca satu acara berikutnya untuk ditampilkan; tidak disimpan.\n" +
+        "\u2022 Usage access: waktu pemakaian aplikasi untuk saran, urutan, dan Usage Breaker; tidak disimpan.\n" +
+        "\u2022 Admin perangkat: hanya kebijakan kunci layar untuk Quick Lock.\n\n" +
+        "Cadangan dibuat sebagai berkas yang kamu simpan sendiri."
+
+private const val TermsText =
+    "MaYlove Launcher disediakan gratis apa adanya, tanpa jaminan apa pun.\n\n" +
+        "Kamu bebas memakainya sebagai launcher pribadi. Pengembang tidak bertanggung jawab atas kehilangan data, " +
+        "gangguan perangkat, atau kerugian lain akibat penggunaan aplikasi ini.\n\n" +
+        "Kamu bertanggung jawab atas cadangan datamu dan atas aplikasi yang kamu sembunyikan, copot, atau buka lewat launcher ini."
+
+private const val LicensesText =
+    "MaYlove Launcher memakai pustaka open source berikut, semuanya berlisensi Apache 2.0:\n\n" +
+        "\u2022 AndroidX (Core, Activity, Lifecycle)\n" +
+        "\u2022 Jetpack Compose (UI, Foundation, Material 3, Material Icons)\n" +
+        "\u2022 Kotlin dan kotlinx.coroutines\n\n" +
+        "Teks lengkap lisensi: https://www.apache.org/licenses/LICENSE-2.0"
 
 private fun openEmail(context: android.content.Context, subject: String, body: String) {
     try {
@@ -1075,9 +1586,11 @@ private fun AdvancedPage(
     settings: LauncherSettings,
     onBack: () -> Unit,
     onOpenHomeSettings: () -> Unit,
-    onOpenAppInfo: () -> Unit
+    onOpenAppInfo: () -> Unit,
+    onOpenBackup: () -> Unit
 ) {
     val context = LocalContext.current
+    var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     Column(
         Modifier
             .fillMaxSize()
@@ -1085,6 +1598,23 @@ private fun AdvancedPage(
             .padding(horizontal = 24.dp)
     ) {
         SubPageHeader("Advanced", onBack)
+
+        SectionHeader("Tampilan")
+        ToggleRow(
+            Icons.Outlined.Apps,
+            "Ikon aplikasi",
+            "Tampilkan ikon di daftar semua aplikasi",
+            checked = settings.showIcons,
+            onChange = { settings.updateShowIcons(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.Home,
+            "Rata kanan di Home",
+            "Jam, tanggal, dan favorit rata ke kanan",
+            checked = settings.alignEnd,
+            onChange = { settings.updateAlignEnd(it) }
+        )
+        TextSizeRow(settings)
 
         MenuRow(
             Icons.Outlined.Info,
@@ -1094,10 +1624,10 @@ private fun AdvancedPage(
 
         MenuRow(
             Icons.Outlined.Save,
-            "Backup & Restore (Beta)",
+            "Backup & Restore",
             null
         ) {
-            Toast.makeText(context, "Backup & Restore coming soon", Toast.LENGTH_SHORT).show()
+            onOpenBackup()
         }
 
         MenuRow(
@@ -1159,12 +1689,8 @@ private fun AdvancedPage(
 
         Spacer(Modifier.height(28.dp))
 
-        TextLink("Privacy Policy") {
-            Toast.makeText(context, "Privacy Policy: no analytics, local data only", Toast.LENGTH_LONG).show()
-        }
-        TextLink("Terms of Service") {
-            Toast.makeText(context, "Terms of Service coming soon", Toast.LENGTH_SHORT).show()
-        }
+        TextLink("Privacy Policy") { dialog = "Privacy Policy" to PrivacyText }
+        TextLink("Terms of Service") { dialog = "Terms of Service" to TermsText }
         TextLink("Privacy Settings") {
             try {
                 context.startActivity(
@@ -1174,13 +1700,9 @@ private fun AdvancedPage(
                 Toast.makeText(context, "Privacy settings unavailable", Toast.LENGTH_SHORT).show()
             }
         }
-        TextLink("Open source licenses") {
-            Toast.makeText(
-                context,
-                "AndroidX Compose, Material Icons, Kotlin — Apache 2.0",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+        TextLink("Open source licenses") { dialog = "Open source licenses" to LicensesText }
+
+        dialog?.let { (title, body) -> InfoDialog(title, body) { dialog = null } }
 
         Spacer(Modifier.height(32.dp))
     }
@@ -1452,5 +1974,34 @@ private fun safeStart(context: android.content.Context, intent: Intent) {
         context.startActivity(intent)
     } catch (_: Exception) {
         Toast.makeText(context, "Cannot open settings", Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+private fun TextSizeRow(settings: LauncherSettings) {
+    val options = listOf("Kecil" to 0.9f, "Normal" to 1f, "Besar" to 1.15f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.TextFields, null, tint = SettingsText, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Text("Ukuran teks", color = SettingsText, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        options.forEach { (name, value) ->
+            val selected = kotlin.math.abs(settings.textScale - value) < 0.01f
+            Text(
+                name,
+                color = if (selected) PinkBtnDark else SettingsText,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .padding(start = 6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (selected) PinkBtn else SettingsPill)
+                    .clickable { settings.updateTextScale(value) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+        }
     }
 }

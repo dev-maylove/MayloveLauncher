@@ -1,0 +1,319 @@
+package com.maylove.launcher.launcher
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.BatteryManager
+import android.provider.CalendarContract
+import android.text.format.DateFormat
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.maylove.launcher.apps.AppInfo
+import com.maylove.launcher.media.NowPlaying
+import com.maylove.launcher.settings.LauncherSettings
+import com.maylove.launcher.usage.UsageRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Date
+
+internal data class AgendaEvent(val title: String, val begin: Long, val allDay: Boolean)
+
+/** Acara kalender berikutnya dalam 24 jam. Butuh izin READ_CALENDAR; tanpa izin mengembalikan null. */
+internal fun loadNextEvent(context: Context, now: Long): AgendaEvent? {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+        return null
+    }
+    return try {
+        val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(builder, now)
+        ContentUris.appendId(builder, now + 24L * 60L * 60L * 1000L)
+        val projection = arrayOf(
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.ALL_DAY
+        )
+        context.contentResolver.query(
+            builder.build(), projection, null, null, "${CalendarContract.Instances.BEGIN} ASC"
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                AgendaEvent(
+                    title = cursor.getString(0)?.takeIf { it.isNotBlank() } ?: "(Tanpa judul)",
+                    begin = cursor.getLong(1),
+                    allDay = cursor.getInt(2) == 1
+                )
+            } else null
+        }
+    } catch (_: SecurityException) {
+        null
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** Persentase baterai saat ini, atau null jika dimatikan/tidak tersedia. [tick] memicu pembacaan ulang. */
+@Composable
+internal fun rememberBatteryPercent(enabled: Boolean, tick: Long): Int? {
+    val context = LocalContext.current
+    return remember(enabled, tick) {
+        if (!enabled) null
+        else {
+            val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            if (level >= 0 && scale > 0) level * 100 / scale else null
+        }
+    }
+}
+
+/** Aplikasi musik yang terpasang (kategori APP_MUSIC), maksimal [limit]. */
+@Suppress("DEPRECATION")
+private fun musicApps(context: Context, apps: List<AppInfo>, limit: Int): List<AppInfo> {
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+    val packages = try {
+        context.packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }.toSet()
+    } catch (_: Exception) {
+        emptySet()
+    }
+    return apps.filter { it.packageName in packages }.take(limit)
+}
+
+private fun formatDuration(ms: Long): String {
+    val minutes = ms / 60_000L
+    val h = minutes / 60
+    val m = minutes % 60
+    return if (h > 0) "${h}j ${m}m" else "${m}m"
+}
+
+/**
+ * Blok informasi opsional di bawah jam. Setiap bagian hanya tampil jika pengaturannya aktif
+ * (dan izin/akses yang dibutuhkan sudah diberikan pengguna).
+ */
+@Composable
+internal fun HomeExtras(
+    settings: LauncherSettings,
+    apps: List<AppInfo>,
+    favoritePackages: Set<String>,
+    counts: Map<String, Int>,
+    usage: Map<String, Long>,
+    now: Long,
+    onLaunch: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val accent = Color(settings.themeAccent)
+    val end = settings.alignEnd
+    val textAlign = if (end) TextAlign.End else TextAlign.Start
+    val rowArrangement = if (end) Arrangement.End else Arrangement.Start
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .animateContentSize(),
+        horizontalAlignment = if (end) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // --- Kalender ---
+        if (settings.calendarPreview) {
+            // Dibaca ulang tiap menit bersama jam; query ringan, dijalankan di IO.
+            var event by remember { mutableStateOf<AgendaEvent?>(null) }
+            LaunchedEffect(now / 60_000L) {
+                event = withContext(Dispatchers.IO) { loadNextEvent(context, now) }
+            }
+            event?.let { e ->
+                val timeText = if (e.allDay) "Seharian" else DateFormat.getTimeFormat(context).format(Date(e.begin))
+                Text(
+                    text = "$timeText  \u00B7  ${e.title}",
+                    color = Color(0xDDFFFFFF),
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = textAlign,
+                    modifier = Modifier
+                        .entrance(true, 0)
+                        .fillMaxWidth()
+                        .clickable {
+                            try {
+                                context.startActivity(
+                                    Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (_: Exception) {
+                            }
+                        }
+                )
+            }
+        }
+
+        // --- Media player ---
+        val playing by NowPlaying.info.collectAsState()
+        if (settings.mediaPlayer) {
+            playing?.let { info ->
+                Row(
+                    Modifier
+                        .entrance(true, 0)
+                        .fillMaxWidth()
+                        .glass(RoundedCornerShape(20.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Batang bergerak hanya saat diputar; saat jeda tidak ada animasi yang berjalan.
+                    if (info.playing) EqualizerBars(accent, Modifier.padding(end = 12.dp))
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clickable { onLaunch(info.packageName) }
+                    ) {
+                        Text(info.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (info.artist.isNotBlank()) {
+                            Text(info.artist, color = Color(0xAAFFFFFF), fontSize = 12.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    MediaButton("\u23EE") { NowPlaying.previous() }
+                    MediaButton(if (info.playing) "\u23F8" else "\u25B6", accent) { NowPlaying.togglePlay() }
+                    MediaButton("\u23ED") { NowPlaying.next() }
+                }
+            }
+        }
+
+        // --- Aplikasi musik (saat tidak ada lagu diputar) ---
+        if (settings.musicApps && !(settings.mediaPlayer && playing != null)) {
+            val music = remember(apps) { musicApps(context, apps, 4) }
+            if (music.isNotEmpty()) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = rowArrangement) {
+                    music.forEach { app ->
+                        Chip(app.label, accent) { onLaunch(app.packageName) }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
+            }
+        }
+
+        // --- Ringkasan notifikasi ---
+        if (settings.notificationSummary) {
+            val total = counts.values.sum()
+            if (total > 0) {
+                val top = counts.maxByOrNull { it.value }?.key
+                Text(
+                    text = "$total notifikasi dari ${counts.size} aplikasi",
+                    color = accent,
+                    fontSize = 13.sp,
+                    textAlign = textAlign,
+                    modifier = Modifier
+                        .entrance(true, 0)
+                        .fillMaxWidth()
+                        .clickable { top?.let(onLaunch) }
+                )
+            }
+        }
+
+        // --- Usage Breaker ---
+        if (settings.usageBreaker) {
+            var today by remember { mutableLongStateOf(0L) }
+            var dismissed by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(now / 600_000L) {
+                today = withContext(Dispatchers.IO) { UsageRepository(context).todayTotalMs() }
+            }
+            if (!dismissed && today >= BREAK_THRESHOLD_MS) {
+                Text(
+                    text = "Hari ini kamu sudah memakai aplikasi ${formatDuration(today)}. Istirahat sejenak? (ketuk untuk tutup)",
+                    color = Color(0xFFFFD180),
+                    fontSize = 13.sp,
+                    textAlign = textAlign,
+                    modifier = Modifier
+                        .entrance(true, 0)
+                        .fillMaxWidth()
+                        .glass(RoundedCornerShape(14.dp))
+                        .clickable { dismissed = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+
+        // --- Saran aplikasi yang sering dipakai ---
+        if (settings.suggestOftenUsed && usage.isNotEmpty()) {
+            val suggested = remember(apps, usage, favoritePackages) {
+                apps.filter { it.packageName !in favoritePackages && (usage[it.packageName] ?: 0L) > 0L }
+                    .sortedByDescending { usage[it.packageName] ?: 0L }
+                    .take(3)
+            }
+            if (suggested.isNotEmpty()) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = rowArrangement) {
+                    suggested.forEach { app ->
+                        Chip(app.label, accent) { onLaunch(app.packageName) }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Batas pemakaian harian sebelum Usage Breaker menyarankan istirahat. */
+private const val BREAK_THRESHOLD_MS = 2L * 60L * 60L * 1000L
+
+@Composable
+private fun Chip(label: String, accent: Color, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = Color.White,
+        fontSize = 12.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .entrance(true, 0)
+            .glass(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    )
+}
+
+@Composable
+private fun MediaButton(symbol: String, tint: Color = Color.White, onClick: () -> Unit) {
+    Text(
+        text = symbol,
+        color = tint,
+        fontSize = 18.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .width(40.dp)
+            .clickable(onClick = onClick)
+            .padding(top = 8.dp)
+    )
+}

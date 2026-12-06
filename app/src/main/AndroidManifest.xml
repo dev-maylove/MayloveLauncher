@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
         Package visibility: cukup mendeklarasikan intent yang memang dipakai,
@@ -16,6 +17,17 @@
 
     <!-- Dipakai untuk membuka dialog "Copot pemasangan" dari menu aplikasi. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- Wallpaper bawaan launcher (Theme > Wallpaper). -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+    <!-- Opsional, diminta hanya saat pengguna mengaktifkan Calendar Preview. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!-- Akses khusus: pengguna memberi lewat Settings. Dipakai untuk urutan/saran aplikasi dan Usage Breaker. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
 
     <application
         android:allowBackup="true"
@@ -58,5 +70,18 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Quick Lock: admin perangkat dengan satu kebijakan saja (kunci layar). -->
+        <receiver
+            android:name=".system.LockAdminReceiver"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

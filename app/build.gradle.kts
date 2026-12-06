@@ -51,4 +51,6 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json di android.jar hanya stub pada unit test lokal; butuh implementasi asli untuk menguji ThemeSpec.
+    testImplementation("org.json:json:20240303")
 }

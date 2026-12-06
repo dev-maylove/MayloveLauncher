@@ -1,58 +1,89 @@
 # Maylove Launcher
 
-Launcher Android home bersih, daftar aplikasi vertikal, favorit, pencarian, dan indeks alfabet. Ini bukan source code asli Niagara.
+Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: home bersih, daftar aplikasi vertikal, favorit, pencarian, dan indeks alfabet. Ini **bukan** source code asli Niagara.
 
-- Nama aplikasi: **Maylove Launcher**
+- Nama aplikasi: **MaYlove Launcher**
 - Package / applicationId: `com.maylove.launcher`
+- minSdk 26 · targetSdk / compileSdk 35 · Kotlin 2.0 · Compose BOM 2024.12
 
-## Fitur
-Pola penggunaan mengikuti Niagara Launcher (kode, ikon, dan aset dibuat sendiri; tidak ada yang disalin dari aplikasi aslinya).
-- **Home**: wallpaper sistem terlihat dengan scrim gelap, jam dan tanggal di atas, serta daftar favorit. Notifikasi tampil sebagai titik di samping nama aplikasi.
-- **Semua aplikasi**: daftar A–Z berupa teks, pencarian di atas, dan indeks alfabet di tepi kanan/kiri sesuai layar dengan penanda huruf aktif.
-- **Menu konteks aplikasi**: tambah/hapus favorit, atur urutan favorit, info aplikasi, dan copot pemasangan.
-- **Navigasi Home yang tersedia saat ini**: ketuk ikon pengaturan untuk Settings, sentuh atau geser indeks alfabet lalu lepas untuk membuka daftar aplikasi pada huruf terkait, dan ketuk dua kali area Home untuk membuka All Apps. Gesture swipe lain masih menjadi rencana pengembangan.
-- **Pengaturan tampilan**: rata kiri/kanan, ikon aplikasi on/off, ukuran teks (kecil/normal/besar).
-- Widget host Android (pilih, konfigurasi, tampilkan, hapus) yang dapat dibuka melalui Settings > Productivity > Manage Widgets. Daftar aplikasi diperbarui otomatis saat instal/hapus. Jam mengikuti format 12/24 jam. Tombol Home mengembalikan ke layar utama; Back tidak menutup launcher.
-- Notification Listener: hanya menghitung jumlah notifikasi per aplikasi untuk titik penanda; isi notifikasi tidak dibaca. Aktif hanya jika diizinkan pengguna.
+## Fitur utama
 
-## Persyaratan
-- Android Studio Ladybug atau lebih baru, JDK 17, Android SDK Platform 35.
-- Gradle wrapper belum disertakan. Buat sekali dengan `gradle wrapper --gradle-version 8.9` (atau biarkan Android Studio membuatnya), lalu commit folder `gradle/` dan file `gradlew`.
+- **Home**: wallpaper sistem terlihat + scrim, jam/tanggal, daftar favorit, titik notifikasi, kartu media (opsional), acara kalender berikutnya (opsional), saran aplikasi sering dipakai, ringkasan notifikasi, banner Usage Breaker.
+- **Semua aplikasi**: daftar A–Z teks, pencarian (prioritas awalan), indeks alfabet premium (gelombang, bubble, haptik), web search dari hasil.
+- **Indeks alfabet**: dipakai di Home dan All Apps; sentuh/geser langsung, tanpa touch-slop; pemetaan jari akurat.
+- **Menu konteks aplikasi**: favorit (+ urutan), sembunyikan, info, copot pemasangan.
+- **Navigasi**:
+  - Ketuk ikon Pengaturan / Cari di Home.
+  - Ketuk/geser indeks alfabet lalu lepas → All Apps pada huruf tersebut.
+  - Ketuk dua kali area kosong Home → All Apps (atau Quick Lock jika diaktifkan dan admin aktif).
+  - Tombol Home sistem kembali ke layar utama; Back tidak menutup launcher.
+- **Tema**: Ready-Made, editor (aksen, gradien, redup), My Themes, bagikan/impor sebagai teks.
+- **Wallpaper**: prosedural per kategori, diterapkan ke wallpaper sistem (izin `SET_WALLPAPER`).
+- **Widget**: host Android penuh (pilih → bind → konfigurasi → tampilkan/hapus) lewat Settings → Productivity → Manage Widgets.
+- **Pengaturan tampilan**: rata kiri/kanan, ikon on/off, skala teks, haptik, rotasi Home, persen baterai.
+- **Productivity / Digital Wellbeing**:
+  - Home Screen Notifications (titik), Calendar Preview, Media Player + Music Apps, Usage Breaker, Notification Summary, Suggest / Sort by Usage, Hide Apps, Smart Search (baris web), MaYlove Button (FAB), Quick Lock (device admin force-lock saja), Backup & Restore (JSON).
+- **Privasi**: tidak memakai `QUERY_ALL_PACKAGES`; Notification Listener hanya menghitung jumlah per paket; tidak ada analytics/iklan/server.
 
-## Build
-1. Ekstrak ZIP dan buka folder `MayloveLauncher` di Android Studio.
-2. Tunggu Gradle Sync, pilih perangkat/emulator Android 8.0 (API 26) atau lebih baru, lalu jalankan konfigurasi `app`.
-3. Tekan Home, lalu pilih **Maylove Launcher** sebagai launcher default.
+## Persyaratan build
 
-APK debug: **Build > Build Bundle(s) / APK(s) > Build APK(s)** → `app/build/outputs/apk/debug/app-debug.apk`.
+- Android Studio Ladybug+ / JDK 17 / Android SDK Platform 35
+- Gradle Wrapper **belum** disertakan di arsip. Buat sekali:
 
-Unit test: `gradle :app:testDebugUnitTest`.
+```bash
+gradle wrapper --gradle-version 8.9
+```
 
-## Build otomatis di GitHub
-`.github/workflows/android.yml` memiliki dua job independen: `test` (unit test) dan `build` (`:app:assembleDebug`, JDK 17, Gradle 8.9). APK diunggah sebagai artifact `maylove-launcher-debug`.
+Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 
-## Izin dan privasi
-- Tidak memakai `QUERY_ALL_PACKAGES`. Daftar aplikasi diperoleh lewat deklarasi `<queries>` untuk intent launcher dan provider widget.
-- Notification Listener hanya aktif setelah pengguna memberi akses khusus di Settings Android; hanya jumlah per paket yang dihitung (di memori), tidak ada isi yang dibaca atau disimpan. `REQUEST_DELETE_PACKAGES` hanya dipakai untuk dialog "Copot pemasangan".
-- Tidak ada analytics, iklan, atau pengiriman data ke server.
+## Build lokal
 
-## Batas implementasi
-Belum tersedia: paket ikon, tema/warna kustom, pencarian web dan kontak, gesture swipe yang dapat dikustomisasi, panel notifikasi, fitur Pro, backup/sinkronisasi, integrasi kalender/cuaca/media, statistik penggunaan, dan fitur produktivitas tambahan. Tampilan aplikasi saat ini gelap.
+1. Ekstrak ZIP, buka folder di Android Studio.
+2. Sync Gradle, pilih perangkat/emulator API 26+, jalankan `app`.
+3. Tekan Home → pilih **MaYlove Launcher** sebagai launcher default.
 
+```bash
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
 
-## Audit keamanan dan perubahan
-- Pemindaian seluruh source dan konfigurasi dalam arsip tidak menemukan penggunaan SHA-1, `MessageDigest("SHA-1")`, atau referensi algoritma SHA-1. Karena tidak ada implementasi SHA-1 yang dapat diganti, tidak dibuat penggantian semu. Tidak ada alur hashing/checksum di versi ini.
-- Receiver perubahan paket didaftarkan sebagai `RECEIVER_NOT_EXPORTED` agar aplikasi lain tidak dapat memicu refresh daftar aplikasi melalui broadcast yang dipalsukan.
-- Pembukaan halaman pengaturan sistem kini juga menangani `SecurityException`, sehingga pembatasan OEM/perangkat tidak membuat launcher crash.
-- Verifikasi build otomatis belum dijalankan di lingkungan audit ini; gunakan Android Studio/JDK 17/Gradle 8.9 atau workflow GitHub Actions untuk memastikan kompilasi dan unit test.
+## CI (GitHub Actions)
 
-## Audit & polish 3 Desember 2026
-Lihat `docs/AUDIT_2026-12-03.md`. Ringkas:
-- Theme night mode diperbaiki agar wallpaper sistem tetap terlihat.
-- Gesture home, empty state, search bar, dan slider alfabet diperhalus.
-- Tidak ada salinan desain/aset dari Niagara Launcher.
+`.github/workflows/android.yml` menjalankan unit test dan `assembleDebug` (JDK 17, Gradle 8.9). APK diunggah sebagai artifact `maylove-launcher-debug`.
 
+## Izin
 
-## Mockup dan audit terbaru
-- Mockup interaktif lengkap: buka `mockup/index.html` di browser. Mockup adalah prototipe visual/interaksi, bukan APK dan bukan bukti semua fitur sudah aktif di source.
-- Audit mendalam: `docs/AUDIT_2026-12-04_DEEP.md`. Fitur Productivity yang belum memiliki implementasi runtime ditandai nonaktif agar tidak memberi kesan fitur sudah berjalan.
+| Izin | Kegunaan |
+|------|----------|
+| (tanpa QUERY_ALL_PACKAGES) | Daftar app lewat `<queries>` + intent launcher |
+| REQUEST_DELETE_PACKAGES | Dialog copot |
+| SET_WALLPAPER | Wallpaper prosedural |
+| READ_CALENDAR | Calendar Preview (diminta saat diaktifkan) |
+| PACKAGE_USAGE_STATS | Suggest / Sort by Usage, Usage Breaker (akses khusus Settings) |
+| Notification Listener | Titik notifikasi + Media Player (hanya setelah pengguna mengizinkan) |
+| Device Admin (force-lock) | Quick Lock (hanya kunci layar) |
+
+## Batasan residual (6 Des 2026)
+
+1. Belum diverifikasi compile/run di perangkat di lingkungan audit ini (tidak ada Android SDK). Wajib jalankan unit test + assemble + uji manual izin.
+2. Gesture swipe kustom (up/down/left) dan long-press Settings belum diimplementasikan.
+3. Weather Forecast hanya membuka prakiraan di peramban (tanpa kartu cuaca di Home — butuh INTERNET + lokasi yang bertentangan dengan klaim privasi saat ini).
+4. Folders belum ada.
+5. Tidak ada Gradle Wrapper di arsip; tidak ada UI/instrumentation test.
+6. Quick Lock (`lockNow`) pada beberapa perangkat dapat meminta PIN/pola (bukan biometrik) saat pertama kali.
+
+## Dokumentasi audit
+
+Lihat folder `docs/`:
+
+- `AUDIT_2026-12-06.md` — audit terkini
+- `AUDIT_2026-12-05.md` — putaran fitur Productivity + AlphabetIndex
+- Audit sebelumnya dan catatan perbaikan
+
+## Keamanan
+
+- Tidak ditemukan penggunaan SHA-1 / MessageDigest("SHA-1").
+- Package change receiver: `RECEIVER_NOT_EXPORTED`.
+- Pembukaan activity sistem menangani `SecurityException` / `ActivityNotFoundException`.
+- Backup JSON memvalidasi penuh sebelum menulis; widget ID dikecualikan dari backup Android.
