@@ -61,12 +61,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Durasi satu siklus denyut (lub-dub + istirahat), ms. */
-private const val HEART_CYCLE_MS = 1250
+/** Durasi satu siklus efek salju lembut, ms. */
+private const val SNOW_CYCLE_MS = 2800
 
 /**
- * Love Shape Interface — ikon aplikasi tersusun mengikuti bentuk hati.
- * Favorit di pusat; cahaya pink/merah; denyut jantung lembut.
+ * Love Shape Interface — ikon aplikasi tersusun mengikuti bentuk hati yang jelas.
+ * Favorit di pusat/lobus; cahaya lembut; efek denyut diganti partikel salju halus.
  */
 @Composable
 internal fun LoveShapeDrawer(
@@ -90,7 +90,7 @@ internal fun LoveShapeDrawer(
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        val side = min(widthPx, heightPx) * 0.92f
+        val side = min(widthPx, heightPx) * 0.94f
         val iconPx = iconSizeForCount(ordered.size, side)
         val iconDp = with(density) { iconPx.toDp() }
 
@@ -101,128 +101,147 @@ internal fun LoveShapeDrawer(
                 width = widthPx,
                 height = heightPx,
                 iconSize = iconPx,
-                margin = iconPx * 0.55f
+                margin = iconPx * 0.48f
             )
         }
 
-        // Denyut jantung lub-dub: kontraksi cepat ganda + istirahat (siklus ~1,25 dtk).
-        val pulse = rememberInfiniteTransition(label = "heart-pulse")
-        val beat by pulse.animateFloat(
+        // Efek salju lembut: partikel jatuh pelan + kilau opacity, bukan denyut jantung kuat.
+        val snow = rememberInfiniteTransition(label = "snow-pulse")
+        val snowPhase by snow.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(SNOW_CYCLE_MS, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "snowPhase"
+        )
+        val softGlow by snow.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 0.55f,
+            animationSpec = infiniteRepeatable(
+                animation = keyframes {
+                    durationMillis = SNOW_CYCLE_MS
+                    0.55f at 0
+                    0.85f at (SNOW_CYCLE_MS * 0.35f).toInt() using FastOutSlowInEasing
+                    0.60f at (SNOW_CYCLE_MS * 0.55f).toInt()
+                    0.90f at (SNOW_CYCLE_MS * 0.78f).toInt() using FastOutSlowInEasing
+                    0.55f at SNOW_CYCLE_MS
+                },
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "softGlow"
+        )
+        // Scale sangat lembut agar tidak "detak jantung" lagi.
+        val gentleScale by snow.animateFloat(
             initialValue = 1f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
                 animation = keyframes {
-                    durationMillis = HEART_CYCLE_MS
-                    // baseline
+                    durationMillis = SNOW_CYCLE_MS
                     1.00f at 0
-                    // LUB — detak kuat
-                    1.055f at 90 using FastOutSlowInEasing
-                    0.985f at 160 using FastOutSlowInEasing
-                    // jeda singkat
-                    1.00f at 200
-                    // DUB — detak kedua, lebih lembut
-                    1.032f at 280 using FastOutSlowInEasing
-                    1.00f at 360 using FastOutSlowInEasing
-                    // diastole / istirahat
-                    1.00f at HEART_CYCLE_MS
+                    1.012f at (SNOW_CYCLE_MS * 0.4f).toInt() using FastOutSlowInEasing
+                    1.00f at (SNOW_CYCLE_MS * 0.7f).toInt()
+                    1.00f at SNOW_CYCLE_MS
                 },
                 repeatMode = RepeatMode.Restart
             ),
-            label = "beat"
-        )
-        val glowPulse by pulse.animateFloat(
-            initialValue = 0.45f,
-            targetValue = 0.45f,
-            animationSpec = infiniteRepeatable(
-                animation = keyframes {
-                    durationMillis = HEART_CYCLE_MS
-                    0.45f at 0
-                    0.95f at 90 using FastOutSlowInEasing
-                    0.50f at 160
-                    0.55f at 200
-                    0.78f at 280 using FastOutSlowInEasing
-                    0.45f at 360
-                    0.45f at HEART_CYCLE_MS
-                },
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "glow"
-        )
-        // Gelombang radial yang mekar setelah tiap detak.
-        val wave by pulse.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(HEART_CYCLE_MS, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "wave"
+            label = "gentleScale"
         )
 
         val pink = Color(0xFFFF8AB4)
-        val deepRed = Color(0xFFE91E63)
+        val softWhite = Color(0xFFF0F7FF)
+        val iceBlue = Color(0xFFB8D4FF)
         val accent = Color(settings.themeAccent)
+
+        // Seed partikel salju (deterministik per ukuran layar)
+        val flakes = remember(widthPx, heightPx) {
+            val n = 22
+            List(n) { i ->
+                val seed = (i * 9973 + 13) % 10000
+                SnowFlake(
+                    baseX = ((seed % 1000) / 1000f),
+                    baseY = ((seed / 1000 % 1000) / 1000f),
+                    size = 1.6f + (seed % 7) * 0.55f,
+                    speed = 0.18f + (seed % 5) * 0.04f,
+                    drift = ((seed % 11) - 5) * 0.012f,
+                    phase = (seed % 100) / 100f
+                )
+            }
+        }
 
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = beat
-                    scaleY = beat
-                    transformOrigin = TransformOrigin(0.5f, 0.48f)
+                    scaleX = gentleScale
+                    scaleY = gentleScale
+                    transformOrigin = TransformOrigin(0.5f, 0.46f)
                 }
                 .drawBehind {
                     val cx = size.width * 0.5f
-                    val cy = size.height * 0.48f
-                    val base = min(size.width, size.height) * 0.42f
-                    // Gelombang 1 (setelah LUB)
-                    val w1 = ((wave - 0.05f).coerceIn(0f, 0.45f) / 0.45f)
-                    if (w1 > 0f && w1 < 1f) {
-                        val rr = base * (0.55f + w1 * 0.85f)
-                        drawCircle(
-                            color = pink.copy(alpha = (1f - w1) * 0.22f * glowPulse),
-                            radius = rr,
-                            center = Offset(cx, cy)
-                        )
-                    }
-                    // Gelombang 2 (setelah DUB)
-                    val w2 = ((wave - 0.22f).coerceIn(0f, 0.45f) / 0.45f)
-                    if (w2 > 0f && w2 < 1f) {
-                        val rr = base * (0.50f + w2 * 0.75f)
-                        drawCircle(
-                            color = deepRed.copy(alpha = (1f - w2) * 0.16f * glowPulse),
-                            radius = rr,
-                            center = Offset(cx, cy)
-                        )
-                    }
-                    // Halo merah muda luar
+                    val cy = size.height * 0.46f
+                    val base = min(size.width, size.height) * 0.48f
+
+                    // Halo lembut putih-biru (nuansa salju) + sedikit pink love
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                pink.copy(alpha = 0.24f * glowPulse),
-                                deepRed.copy(alpha = 0.11f * glowPulse),
+                                softWhite.copy(alpha = 0.22f * softGlow),
+                                iceBlue.copy(alpha = 0.12f * softGlow),
+                                pink.copy(alpha = 0.08f * softGlow),
                                 Color.Transparent
                             ),
                             center = Offset(cx, cy),
-                            radius = base * 1.35f
+                            radius = base * 1.45f
                         ),
-                        radius = base * 1.35f,
+                        radius = base * 1.45f,
                         center = Offset(cx, cy)
                     )
-                    // Inti cahaya merah
+                    // Inti lembut
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                deepRed.copy(alpha = 0.30f * glowPulse),
-                                pink.copy(alpha = 0.14f * glowPulse),
+                                softWhite.copy(alpha = 0.18f * softGlow),
+                                pink.copy(alpha = 0.10f * softGlow),
                                 Color.Transparent
                             ),
-                            center = Offset(cx, cy - base * 0.05f),
-                            radius = base * 0.72f
+                            center = Offset(cx, cy - base * 0.06f),
+                            radius = base * 0.68f
                         ),
-                        radius = base * 0.72f,
-                        center = Offset(cx, cy - base * 0.05f)
+                        radius = base * 0.68f,
+                        center = Offset(cx, cy - base * 0.06f)
                     )
+
+                    // Partikel salju jatuh pelan di sekitar bentuk hati
+                    flakes.forEach { flake ->
+                        val localPhase = (snowPhase + flake.phase) % 1f
+                        val fy = (flake.baseY + localPhase * flake.speed * 1.6f) % 1.15f
+                        val fx = flake.baseX + sin((localPhase * 2f * PI + flake.phase).toDouble()).toFloat() * flake.drift * 3.5f
+                        // Hanya gambar di sekitar area hati (mengurangi noise di tepi layar)
+                        val px = cx + (fx - 0.5f) * base * 2.1f
+                        val py = cy - base * 0.75f + fy * base * 1.9f
+                        val alpha = when {
+                            fy < 0.08f -> fy / 0.08f
+                            fy > 0.92f -> (1.15f - fy) / 0.23f
+                            else -> 0.55f + 0.35f * softGlow
+                        }.coerceIn(0f, 0.85f)
+                        if (alpha > 0.02f) {
+                            val r = flake.size * (0.85f + 0.25f * softGlow)
+                            // titik salju utama
+                            drawCircle(
+                                color = softWhite.copy(alpha = alpha * 0.9f),
+                                radius = r,
+                                center = Offset(px, py)
+                            )
+                            // kilau kecil
+                            drawCircle(
+                                color = iceBlue.copy(alpha = alpha * 0.45f),
+                                radius = r * 0.45f,
+                                center = Offset(px - r * 0.2f, py - r * 0.15f)
+                            )
+                        }
+                    }
                 }
         ) {
             ordered.forEachIndexed { index, app ->
@@ -248,6 +267,15 @@ internal fun LoveShapeDrawer(
         }
     }
 }
+
+private data class SnowFlake(
+    val baseX: Float,
+    val baseY: Float,
+    val size: Float,
+    val speed: Float,
+    val drift: Float,
+    val phase: Float
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -369,15 +397,16 @@ private fun openAppInfo(context: Context, packageName: String) {
 
 private fun iconSizeForCount(count: Int, sidePx: Float): Float {
     if (count <= 0) return sidePx * 0.12f
-    // Perkiraan: hati mengisi ~0.55 area persegi; bagi slot secara kasar.
-    val area = sidePx * sidePx * 0.52f
-    val raw = sqrt(area / count.coerceAtLeast(1)) * 0.82f
-    return raw.coerceIn(sidePx * 0.045f, sidePx * 0.14f)
+    // Hati mengisi ~0.48–0.55 area; ikon sedikit lebih besar agar siluet hati terbaca.
+    val area = sidePx * sidePx * 0.48f
+    val raw = sqrt(area / count.coerceAtLeast(1)) * 0.88f
+    return raw.coerceIn(sidePx * 0.052f, sidePx * 0.145f)
 }
 
 /**
- * Titik slot di dalam bentuk hati.
- * Favorit mendapat slot terdekat ke pusat hati; sisanya mengisi cincin luar.
+ * Titik slot mengikuti siluet hati yang jelas.
+ * - Jumlah kecil (≤14): ikon diletakkan di outline hati agar bentuk "love" langsung terlihat.
+ * - Jumlah sedang/besar: outline + isi interior, favorit di dekat pusat/lobus atas.
  */
 internal fun generateHeartSlots(
     count: Int,
@@ -390,54 +419,112 @@ internal fun generateHeartSlots(
     if (count <= 0) return emptyList()
 
     val cx = width * 0.5f
-    val cy = height * 0.48f
-    val scaleX = (width - margin * 2f) * 0.42f
-    val scaleY = (height - margin * 2f) * 0.40f
+    val cy = height * 0.46f
+    // Skala lebih besar agar hati memenuhi area tengah dengan jelas.
+    val scaleX = (width - margin * 2f) * 0.48f
+    val scaleY = (height - margin * 2f) * 0.46f
 
-    // Kandidat: cincin parametrik hati dari dalam → luar.
-    val candidates = ArrayList<Offset>(count * 3)
-    val rings = (6 + count / 8).coerceIn(6, 18)
-    for (ring in 0 until rings) {
-        val radius = (ring + 0.35f) / rings // 0..1
-        val pointsOnRing = (6 + ring * 3).coerceAtLeast(6)
-        for (i in 0 until pointsOnRing) {
-            val t = (i.toFloat() / pointsOnRing) * (2f * PI.toFloat())
-            val hp = heartNorm(t)
-            // Sedikit rotasi per ring agar tidak sejajar kaku.
-            val rot = ring * 0.11f
-            val xr = hp.x * cos(rot) - hp.y * sin(rot)
-            val yr = hp.x * sin(rot) + hp.y * cos(rot)
-            candidates += Offset(cx + xr * scaleX * radius, cy + yr * scaleY * radius)
+    val minDist = iconSize * 0.92f
+    val result = ArrayList<Offset>(count)
+
+    fun canPlace(p: Offset): Boolean {
+        for (existing in result) {
+            if (hypot(p.x - existing.x, p.y - existing.y) < minDist) return false
+        }
+        return true
+    }
+
+    // 1) Outline utama — prioritas tinggi agar bentuk hati selalu terbaca.
+    val outlineCount = when {
+        count <= 6 -> count
+        count <= 14 -> (count * 0.85f).roundToInt().coerceAtLeast(count - 2)
+        else -> (count * 0.55f).roundToInt().coerceIn(10, 22)
+    }
+    val outlinePoints = ArrayList<Offset>(outlineCount + 4)
+    for (i in 0 until outlineCount) {
+        // Sampling non-uniform sedikit lebih padat di lobus atas & ujung bawah.
+        val t = (i.toFloat() / outlineCount) * (2f * PI.toFloat())
+        val hp = heartNorm(t)
+        // Radius outline ~0.88–1.0
+        val r = 0.90f + 0.08f * sin(t * 2f)
+        outlinePoints += Offset(cx + hp.x * scaleX * r, cy + hp.y * scaleY * r)
+    }
+    // Tambah sedikit titik di ujung lobus & titik bawah agar siluet tajam.
+    listOf(0.15f, 0.85f, 1.55f, 4.70f).forEach { t ->
+        val hp = heartNorm(t)
+        outlinePoints += Offset(cx + hp.x * scaleX * 0.96f, cy + hp.y * scaleY * 0.96f)
+    }
+
+    // Urutkan outline dari atas ke bawah lalu kiri-kanan agar distribusi merata.
+    outlinePoints.sortWith(compareBy({ it.y }, { it.x }))
+    for (p in outlinePoints) {
+        if (result.size >= count) break
+        if (canPlace(p)) result += p
+    }
+
+    // 2) Interior rings (dari luar ke dalam) untuk sisa slot.
+    if (result.size < count) {
+        val rings = 5
+        for (ring in rings downTo 1) {
+            val radius = ring / (rings + 0.6f) // 0.15 .. ~0.85
+            val pointsOnRing = (8 + (rings - ring) * 3).coerceAtLeast(8)
+            val ringPts = ArrayList<Offset>(pointsOnRing)
+            for (i in 0 until pointsOnRing) {
+                val t = (i.toFloat() / pointsOnRing) * (2f * PI.toFloat()) + ring * 0.17f
+                val hp = heartNorm(t)
+                ringPts += Offset(cx + hp.x * scaleX * radius, cy + hp.y * scaleY * radius)
+            }
+            // Acak ringan urutan agar tidak selalu mengisi sisi yang sama dulu.
+            ringPts.shuffle()
+            for (p in ringPts) {
+                if (result.size >= count) break
+                if (canPlace(p)) result += p
+            }
+            if (result.size >= count) break
         }
     }
-    // Titik pusat untuk favorit.
-    candidates += Offset(cx, cy)
-    candidates += Offset(cx, cy - iconSize * 0.35f)
-    candidates += Offset(cx - iconSize * 0.4f, cy + iconSize * 0.15f)
-    candidates += Offset(cx + iconSize * 0.4f, cy + iconSize * 0.15f)
 
-    // Urutkan dari pusat ke luar.
-    val sorted = candidates.distinctBy {
-        // grid kasar agar tidak tumpang tindih ekstrem
-        val gx = (it.x / (iconSize * 0.72f)).roundToInt()
-        val gy = (it.y / (iconSize * 0.72f)).roundToInt()
-        gx to gy
-    }.sortedBy { hypot(it.x - cx, it.y - cy) }
-
-    if (sorted.isEmpty()) return List(count) { Offset(cx, cy) }
-
-    // Favorit: slot terdalam; non-favorit: sisanya berurutan keluar.
-    val centerSlots = sorted.take(centerFavoriteCount.coerceAtLeast(0))
-    val outerSlots = sorted.drop(centerFavoriteCount.coerceAtLeast(0))
-    val result = ArrayList<Offset>(count)
-    result.addAll(centerSlots)
-    result.addAll(outerSlots)
-    while (result.size < count) {
-        // Cadangan: sebarkan di cincin luar.
-        val t = (result.size.toFloat() / count) * (2f * PI.toFloat())
-        val hp = heartNorm(t)
-        result += Offset(cx + hp.x * scaleX * 0.92f, cy + hp.y * scaleY * 0.92f)
+    // 3) Titik pusat / favorit (jika masih kosong atau untuk memastikan ada di tengah).
+    val centerCandidates = listOf(
+        Offset(cx, cy),
+        Offset(cx, cy - iconSize * 0.38f),
+        Offset(cx - iconSize * 0.42f, cy + iconSize * 0.12f),
+        Offset(cx + iconSize * 0.42f, cy + iconSize * 0.12f),
+        Offset(cx, cy + iconSize * 0.28f)
+    )
+    for (p in centerCandidates) {
+        if (result.size >= count) break
+        if (canPlace(p)) result += p
     }
+
+    // 4) Cadangan jika masih kurang (seharusnya jarang).
+    var guard = 0
+    while (result.size < count && guard < count * 3) {
+        val t = (result.size + guard).toFloat() * 0.618033988f * (2f * PI.toFloat())
+        val hp = heartNorm(t)
+        val r = 0.55f + (guard % 5) * 0.08f
+        val p = Offset(cx + hp.x * scaleX * r, cy + hp.y * scaleY * r)
+        if (canPlace(p)) result += p
+        guard++
+    }
+
+    // Favorit diletakkan di slot terdekat pusat (swap).
+    if (centerFavoriteCount > 0 && result.isNotEmpty()) {
+        val sortedByCenter = result.withIndex().sortedBy { hypot(it.value.x - cx, it.value.y - cy) }
+        val reordered = ArrayList<Offset>(result.size)
+        // Ambil slot terdekat untuk favorit
+        val used = BooleanArray(result.size)
+        for (i in 0 until centerFavoriteCount.coerceAtMost(result.size)) {
+            val idx = sortedByCenter[i].index
+            reordered += result[idx]
+            used[idx] = true
+        }
+        for (i in result.indices) {
+            if (!used[i]) reordered += result[i]
+        }
+        return reordered.take(count)
+    }
+
     return result.take(count)
 }
 
