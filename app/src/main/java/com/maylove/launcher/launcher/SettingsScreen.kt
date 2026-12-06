@@ -143,7 +143,8 @@ private val SwitchThumb = Color(0xFFFFE6F2)         // soft pink-white thumb
 
 private enum class SettingsPage {
     Main, Productivity, Themes, ThemesMy, ThemesReady, ThemesCommunity,
-    ThemesEdit, ThemesWallpaper, Help, Advanced, HiddenApps, Backup, Guide
+    ThemesEdit, ThemesWallpaper, Help, Advanced, HiddenApps, Backup, Guide,
+    FlowerPetal
 }
 
 @Composable
@@ -165,6 +166,7 @@ fun SettingsScreen(
             SettingsPage.ThemesMy, SettingsPage.ThemesReady, SettingsPage.ThemesCommunity,
             SettingsPage.ThemesEdit -> SettingsPage.Themes
             SettingsPage.HiddenApps -> SettingsPage.Productivity
+            SettingsPage.FlowerPetal -> SettingsPage.Advanced
             SettingsPage.Guide -> guideFrom
             else -> SettingsPage.Main
         }
@@ -271,7 +273,12 @@ fun SettingsScreen(
                             }
                         )
                     },
-                    onOpenBackup = { page = SettingsPage.Backup }
+                    onOpenBackup = { page = SettingsPage.Backup },
+                    onOpenFlowerPetal = { page = SettingsPage.FlowerPetal }
+                )
+                SettingsPage.FlowerPetal -> FlowerPetalSettingsPage(
+                    settings = settings,
+                    onBack = { page = SettingsPage.Advanced }
                 )
             }
         }
@@ -1587,7 +1594,8 @@ private fun AdvancedPage(
     onBack: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
-    onOpenBackup: () -> Unit
+    onOpenBackup: () -> Unit,
+    onOpenFlowerPetal: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -1615,6 +1623,12 @@ private fun AdvancedPage(
             onChange = { settings.updateAlignEnd(it) }
         )
         TextSizeRow(settings)
+
+        MenuRow(
+            Icons.Outlined.Brush,
+            "Animasi kelopak bunga",
+            "Gaya mekar, kecepatan, stagger, ripple"
+        ) { onOpenFlowerPetal() }
 
         MenuRow(
             Icons.Outlined.Info,
@@ -2003,5 +2017,164 @@ private fun TextSizeRow(settings: LauncherSettings) {
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun FlowerPetalSettingsPage(
+    settings: LauncherSettings,
+    onBack: () -> Unit
+) {
+    val styles = listOf(
+        0 to "Gentle",
+        1 to "Bouncy",
+        2 to "Snappy",
+        3 to "Dramatic"
+    )
+    val speeds = listOf(
+        "Lambat" to 0.7f,
+        "Normal" to 1f,
+        "Cepat" to 1.35f
+    )
+    val staggers = listOf(
+        "Off" to 0f,
+        "Sedang" to 0.45f,
+        "Penuh" to 1f
+    )
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Animasi kelopak", onBack)
+
+        Text(
+            "Atur cara bunga mekar di App Drawer. Perubahan langsung terasa saat kamu buka daftar aplikasi.",
+            color = SettingsMuted,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+
+        SectionHeader("Gaya mekar")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            styles.forEach { (id, name) ->
+                val selected = settings.petalStyle == id
+                Text(
+                    name,
+                    color = if (selected) PinkBtnDark else SettingsText,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) PinkBtn else SettingsPill)
+                        .clickable { settings.updatePetalStyle(id) }
+                        .padding(vertical = 10.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        Text(
+            when (settings.petalStyle) {
+                0 -> "Halus, tanpa overshoot — nyaman di mata."
+                2 -> "Cepat dan tajam — responsif."
+                3 -> "Unfurl lebar + overshoot kuat — teatrikal."
+                else -> "Pegas lembut dengan sedikit pantulan."
+            },
+            color = SettingsMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        SectionHeader("Kecepatan")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            speeds.forEach { (name, value) ->
+                val selected = kotlin.math.abs(settings.petalSpeed - value) < 0.05f
+                Text(
+                    name,
+                    color = if (selected) PinkBtnDark else SettingsText,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) PinkBtn else SettingsPill)
+                        .clickable { settings.updatePetalSpeed(value) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+
+        SectionHeader("Stagger (berjenjang)")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            staggers.forEach { (name, value) ->
+                val selected = kotlin.math.abs(settings.petalStagger - value) < 0.05f
+                Text(
+                    name,
+                    color = if (selected) PinkBtnDark else SettingsText,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) PinkBtn else SettingsPill)
+                        .clickable { settings.updatePetalStagger(value) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+        Text(
+            "Ring dalam mekar dulu, ring luar menyusul.",
+            color = SettingsMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        SectionHeader("Efek")
+        ToggleRow(
+            Icons.Outlined.Refresh,
+            "Auto-bloom saat buka",
+            "Kelopak mekar otomatis saat App Drawer dibuka",
+            checked = settings.petalAutoBloom,
+            onChange = { settings.updatePetalAutoBloom(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.ScreenRotation,
+            "Unfurl (putar kelopak)",
+            "Kelopak berputar dari posisi terlipat saat mekar",
+            checked = settings.petalFold,
+            onChange = { settings.updatePetalFold(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.PlayArrow,
+            "Idle sway",
+            "Goyang pelan setelah mekar penuh (perangkat kencang)",
+            checked = settings.petalSway,
+            onChange = { settings.updatePetalSway(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.Lightbulb,
+            "Ripple energi",
+            "Gelombang holografik saat bunga mekar",
+            checked = settings.petalRipple,
+            onChange = { settings.updatePetalRipple(it) }
+        )
+
+        Spacer(Modifier.height(28.dp))
     }
 }

@@ -68,11 +68,33 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Easing organik mekar (overshoot lembut). */
+/** Easing default mekar (overshoot lembut). */
 private val BloomOpenEasing = CubicBezierEasing(0.22f, 1.15f, 0.36f, 1f)
 
-/** Easing menutup kelopak. */
+/** Easing default menutup kelopak. */
 private val BloomCloseEasing = CubicBezierEasing(0.55f, 0.05f, 0.75f, 0.25f)
+
+/** 0=Gentle, 1=Bouncy, 2=Snappy, 3=Dramatic */
+private fun petalOpenEasing(style: Int) = when (style) {
+    0 -> FastOutSlowInEasing
+    2 -> CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    3 -> CubicBezierEasing(0.15f, 1.35f, 0.25f, 1f)
+    else -> BloomOpenEasing // Bouncy
+}
+
+private fun petalCloseEasing(style: Int) = when (style) {
+    0 -> FastOutSlowInEasing
+    2 -> CubicBezierEasing(0.4f, 0f, 1f, 1f)
+    3 -> CubicBezierEasing(0.6f, 0.05f, 0.8f, 0.2f)
+    else -> BloomCloseEasing
+}
+
+private fun petalFoldDegrees(style: Int) = when (style) {
+    0 -> 14f
+    2 -> 20f
+    3 -> 42f
+    else -> 28f
+}
 
 // Holographic palette — constant, no alloc per frame
 private val HoloCyan = Color(0xFF5CE1FF)
@@ -115,7 +137,15 @@ internal fun LoveShapeDrawer(
     val motion = LocalAdaptiveMotion.current
     val isEfficient = motion.tier == "efficient"
     val isPerformance = motion.tier == "performance"
-    val durationScale = motion.durationScale.coerceIn(0.5f, 1.2f)
+    // Gabungan profil perangkat + preferensi pengguna (petalSpeed >1 = lebih cepat)
+    val userSpeed = settings.petalSpeed.coerceIn(0.5f, 1.6f)
+    val durationScale = (motion.durationScale.coerceIn(0.5f, 1.2f) / userSpeed).coerceIn(0.35f, 1.8f)
+    val openEasing = remember(settings.petalStyle) { petalOpenEasing(settings.petalStyle) }
+    val closeEasing = remember(settings.petalStyle) { petalCloseEasing(settings.petalStyle) }
+    val foldDegrees = if (settings.petalFold) petalFoldDegrees(settings.petalStyle) else 0f
+    val staggerAmount = settings.petalStagger.coerceIn(0f, 1f)
+    val enableRipple = settings.petalRipple && !isEfficient
+    val enableSwayUser = settings.petalSway
 
     // ── Bloom state (Animatable → dibaca di layer/draw, minim recomposition) ──
     var bloomed by remember { mutableStateOf(false) }
@@ -124,16 +154,23 @@ internal fun LoveShapeDrawer(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(durationScale) {
+    LaunchedEffect(durationScale, settings.petalStyle, settings.petalAutoBloom) {
+        if (!settings.petalAutoBloom) {
+            bloomProgress.snapTo(1f)
+            bloomRipple.snapTo(0f)
+            bloomed = true
+            return@LaunchedEffect
+        }
         bloomProgress.snapTo(0f)
         bloomRipple.snapTo(0f)
-        val openMs = (780 * durationScale).toInt().coerceAtLeast(280)
-        val rippleMs = (640 * durationScale).toInt().coerceAtLeast(220)
-        // Ripple & bloom paralel agar terasa cepat di GPU lemah
-        launch {
-            bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
+        val openMs = (780 * durationScale).toInt().coerceAtLeast(220)
+        val rippleMs = (640 * durationScale).toInt().coerceAtLeast(180)
+        if (enableRipple) {
+            launch {
+                bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
+            }
         }
-        bloomProgress.animateTo(1f, tween(openMs, easing = BloomOpenEasing))
+        bloomProgress.animateTo(1f, tween(openMs, easing = openEasing))
         bloomed = true
     }
 
@@ -141,13 +178,15 @@ internal fun LoveShapeDrawer(
         scope.launch {
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             bloomed = true
-            val openMs = (760 * durationScale).toInt().coerceAtLeast(280)
-            val rippleMs = (600 * durationScale).toInt().coerceAtLeast(200)
-            launch {
-                bloomRipple.snapTo(0f)
-                bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
+            val openMs = (760 * durationScale).toInt().coerceAtLeast(220)
+            val rippleMs = (600 * durationScale).toInt().coerceAtLeast(160)
+            if (enableRipple) {
+                launch {
+                    bloomRipple.snapTo(0f)
+                    bloomRipple.animateTo(1f, tween(rippleMs, easing = FastOutSlowInEasing))
+                }
             }
-            bloomProgress.animateTo(1f, tween(openMs, easing = BloomOpenEasing))
+            bloomProgress.animateTo(1f, tween(openMs, easing = openEasing))
         }
     }
 
@@ -155,8 +194,8 @@ internal fun LoveShapeDrawer(
         scope.launch {
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             bloomed = false
-            val closeMs = (360 * durationScale).toInt().coerceAtLeast(180)
-            bloomProgress.animateTo(0f, tween(closeMs, easing = BloomCloseEasing))
+            val closeMs = (360 * durationScale).toInt().coerceAtLeast(150)
+            bloomProgress.animateTo(0f, tween(closeMs, easing = closeEasing))
             bloomRipple.snapTo(0f)
         }
     }
@@ -190,11 +229,12 @@ internal fun LoveShapeDrawer(
         }
 
         // Precompute stagger constants per slot (no per-frame alloc)
-        val petalParams = remember(slots) {
+        val petalParams = remember(slots, staggerAmount) {
             slots.map { slot ->
                 val ringNorm = (slot.ring.toFloat() / slot.maxRing.coerceAtLeast(1)).coerceIn(0f, 1f)
                 val angleNorm = ((slot.angle / (2f * PI.toFloat())) % 1f + 1f) % 1f
-                val staggerStart = ringNorm * 0.34f + angleNorm * 0.06f
+                // staggerAmount 0 = serempak, 1 = penuh
+                val staggerStart = (ringNorm * 0.34f + angleNorm * 0.06f) * staggerAmount
                 val denom = (1f - staggerStart).coerceAtLeast(0.2f)
                 PetalAnimParam(
                     slot = slot,
@@ -261,7 +301,8 @@ internal fun LoveShapeDrawer(
         }
         val allowIconShadow = !isEfficient
         val allowCenterShadow = true
-        val enableSway = isPerformance
+        val enableSway = enableSwayUser && isPerformance
+        val foldAmt = foldDegrees
 
         // Background: drawBehind reads State → draw invalidation only
         Box(
@@ -390,7 +431,7 @@ internal fun LoveShapeDrawer(
                         scaleY = s
                         alpha = (eased * 1.12f).coerceIn(0f, 1f)
 
-                        val fold = param.foldSign * 28f * (1f - eased)
+                        val fold = param.foldSign * foldAmt * (1f - eased)
                         val sway = if (enableSway && progress > 0.92f) {
                             val idle = swayState.value
                             sin((idle * 2f * PI + slot.angle).toDouble()).toFloat() * 2f

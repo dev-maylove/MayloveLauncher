@@ -74,6 +74,25 @@ class LauncherSettings(context: Context) {
     var allowHaptic by mutableStateOf(prefs.getBoolean(KEY_HAPTIC, true))
         private set
 
+    // Flower Petal animation customization
+    /** 0=Gentle, 1=Bouncy, 2=Snappy, 3=Dramatic */
+    var petalStyle by mutableIntStateOf(prefs.getInt(KEY_PETAL_STYLE, 1))
+        private set
+    /** 0.5 = lambat, 1.0 = normal, 1.6 = cepat */
+    var petalSpeed by mutableFloatStateOf(prefs.getFloat(KEY_PETAL_SPEED, 1f))
+        private set
+    /** 0 = serempak, 1 = stagger penuh antar ring */
+    var petalStagger by mutableFloatStateOf(prefs.getFloat(KEY_PETAL_STAGGER, 0.7f))
+        private set
+    var petalFold by mutableStateOf(prefs.getBoolean(KEY_PETAL_FOLD, true))
+        private set
+    var petalSway by mutableStateOf(prefs.getBoolean(KEY_PETAL_SWAY, true))
+        private set
+    var petalRipple by mutableStateOf(prefs.getBoolean(KEY_PETAL_RIPPLE, true))
+        private set
+    var petalAutoBloom by mutableStateOf(prefs.getBoolean(KEY_PETAL_AUTO, true))
+        private set
+
     fun updateSmartSearch(v: Boolean) { smartSearch = v; prefs.edit().putBoolean(KEY_SMART_SEARCH, v).apply() }
 
     fun updateThemeAccent(v: Int) { themeAccent = v; persistTheme() }
@@ -148,6 +167,23 @@ class LauncherSettings(context: Context) {
     fun updateAllowHomeRotation(v: Boolean) { allowHomeRotation = v; prefs.edit().putBoolean(KEY_HOME_ROTATION, v).apply() }
     fun updateAllowHaptic(v: Boolean) { allowHaptic = v; prefs.edit().putBoolean(KEY_HAPTIC, v).apply() }
 
+    fun updatePetalStyle(v: Int) {
+        petalStyle = v.coerceIn(0, 3)
+        prefs.edit().putInt(KEY_PETAL_STYLE, petalStyle).apply()
+    }
+    fun updatePetalSpeed(v: Float) {
+        petalSpeed = v.coerceIn(0.5f, 1.6f)
+        prefs.edit().putFloat(KEY_PETAL_SPEED, petalSpeed).apply()
+    }
+    fun updatePetalStagger(v: Float) {
+        petalStagger = v.coerceIn(0f, 1f)
+        prefs.edit().putFloat(KEY_PETAL_STAGGER, petalStagger).apply()
+    }
+    fun updatePetalFold(v: Boolean) { petalFold = v; prefs.edit().putBoolean(KEY_PETAL_FOLD, v).apply() }
+    fun updatePetalSway(v: Boolean) { petalSway = v; prefs.edit().putBoolean(KEY_PETAL_SWAY, v).apply() }
+    fun updatePetalRipple(v: Boolean) { petalRipple = v; prefs.edit().putBoolean(KEY_PETAL_RIPPLE, v).apply() }
+    fun updatePetalAutoBloom(v: Boolean) { petalAutoBloom = v; prefs.edit().putBoolean(KEY_PETAL_AUTO, v).apply() }
+
     init {
         // Metadata media hanya dibaca saat pengguna mengaktifkan Media Player.
         NowPlaying.setEnabled(mediaPlayer)
@@ -178,5 +214,12 @@ class LauncherSettings(context: Context) {
         const val KEY_BATTERY_PCT = "battery_pct"
         const val KEY_HOME_ROTATION = "home_rotation"
         const val KEY_HAPTIC = "haptic"
+        const val KEY_PETAL_STYLE = "petal_style"
+        const val KEY_PETAL_SPEED = "petal_speed"
+        const val KEY_PETAL_STAGGER = "petal_stagger"
+        const val KEY_PETAL_FOLD = "petal_fold"
+        const val KEY_PETAL_SWAY = "petal_sway"
+        const val KEY_PETAL_RIPPLE = "petal_ripple"
+        const val KEY_PETAL_AUTO = "petal_auto"
     }
 }
