@@ -83,17 +83,20 @@ internal fun AppEntry(
     onMove: (Int) -> Unit = {},
     onHide: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    forceShowIcon: Boolean = false
+    forceShowIcon: Boolean = false,
+    /** false = hanya ikon (tanpa nama), dipakai All Apps. */
+    showLabel: Boolean = true
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
-    val showIcon = forceShowIcon || settings.showIcons || large
+    // Tanpa label, ikon wajib tampil agar baris tetap bisa dikenali.
+    val showIcon = forceShowIcon || !showLabel || settings.showIcons || large
     val scale = settings.textScale
     val nameSize = if (large) (20f * scale).sp else (15.5f * scale).sp
-    val iconSize: Dp = if (large) 42.dp else 38.dp
-    val rowPadV = if (large) 9.dp else 7.dp
-    val rightAlign = settings.alignEnd && large
+    val iconSize: Dp = if (large) 42.dp else if (!showLabel) 44.dp else 38.dp
+    val rowPadV = if (large) 9.dp else if (!showLabel) 10.dp else 7.dp
+    val rightAlign = settings.alignEnd && large && showLabel
 
     // Umpan balik sentuh: baris menyusut sedikit dengan pegas dan sorotan kaca memudar masuk.
     val interaction = remember { MutableInteractionSource() }
@@ -153,21 +156,26 @@ internal fun AppEntry(
         ) {
             if (showIcon && !rightAlign) {
                 AppIcon(icon, iconSize)
-                Spacer(Modifier.width(14.dp))
+                if (showLabel) Spacer(Modifier.width(14.dp))
             }
             if (notificationCount > 0 && rightAlign) NotificationDot(Color(settings.themeAccent), Modifier.padding(end = 8.dp))
 
-            Text(
-                text = app.label,
-                color = Color.White,
-                fontSize = nameSize,
-                fontWeight = if (large) FontWeight.Medium else FontWeight.Normal,
-                style = LabelStyle,
-                textAlign = if (rightAlign) TextAlign.End else TextAlign.Start,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            if (showLabel) {
+                Text(
+                    text = app.label,
+                    color = Color.White,
+                    fontSize = nameSize,
+                    fontWeight = if (large) FontWeight.Medium else FontWeight.Normal,
+                    style = LabelStyle,
+                    textAlign = if (rightAlign) TextAlign.End else TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                // Ikon saja: sisakan ruang agar long-press/menu tetap nyaman; titik notifikasi di kanan ikon.
+                Spacer(Modifier.weight(1f))
+            }
 
             if (notificationCount > 0 && !rightAlign) NotificationDot(Color(settings.themeAccent), Modifier.padding(start = 8.dp))
             if (showIcon && rightAlign) {

@@ -2,7 +2,6 @@ package com.maylove.launcher.launcher
 
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.heightIn
 import android.widget.Toast
@@ -138,14 +137,21 @@ internal fun AllAppsScreen(
     val indexes = remember(listRows) { headerIndexes(listRows) }
     val context = LocalContext.current
     val accent = Color(settings.themeAccent)
-    // Latar All Apps: gradien tema digelapkan agar daftar tetap terbaca di atas wallpaper apa pun.
+    // Latar All Apps: sama transparan dengan Home — wallpaper sistem terlihat.
     val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
-        val a = maxOf(0.8f, settings.themeDim)
         Brush.verticalGradient(
             listOf(
-                lerp(Color(settings.themeTop), Color(0xFF0A0E0C), 0.7f).copy(alpha = a),
-                lerp(Color(settings.themeBottom), Color(0xFF0A0E0C), 0.7f).copy(alpha = a)
+                Color(settings.themeTop).copy(alpha = settings.themeDim),
+                Color(settings.themeBottom).copy(alpha = settings.themeDim)
             )
+        )
+    }
+    val scrim = remember {
+        Brush.verticalGradient(
+            0f to Color(0x59000000),
+            0.30f to Color.Transparent,
+            0.70f to Color.Transparent,
+            1f to Color(0x66000000)
         )
     }
 
@@ -189,6 +195,7 @@ internal fun AllAppsScreen(
         Modifier
             .fillMaxSize()
             .background(bgBrush)
+            .background(scrim)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -323,7 +330,8 @@ internal fun AllAppsScreen(
                                         onLaunch = { onLaunch(pkg) },
                                         onToggleFavorite = { onToggleFavorite(pkg) },
                                         onMove = { delta -> onMoveFavorite(pkg, delta) },
-                                        onHide = { onHide(pkg) }
+                                        onHide = { onHide(pkg) },
+                                        showLabel = false
                                     )
                                 }
                             }
