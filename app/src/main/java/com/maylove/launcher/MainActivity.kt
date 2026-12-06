@@ -31,6 +31,7 @@ import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.AppRepository
 import com.maylove.launcher.launcher.IconCache
 import com.maylove.launcher.launcher.LauncherHome
+import com.maylove.launcher.launcher.ProvideAdaptiveMotion
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
 import com.maylove.launcher.widgets.LauncherWidgetHost
@@ -101,7 +102,8 @@ class MainActivity : ComponentActivity() {
             val hiddenApps = remember(allApps, hidden) { allApps.filter { it.packageName in hidden } }
             LauncherTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = ComposeColor.Transparent) {
-                    LauncherHome(
+                    ProvideAdaptiveMotion {
+                        LauncherHome(
                         apps = visibleApps,
                         hiddenApps = hiddenApps,
                         onHideApp = { packageName ->
@@ -127,7 +129,8 @@ class MainActivity : ComponentActivity() {
                             repository.moveFavorite(packageName, delta)
                             favorites = repository.loadFavorites()
                         }
-                    )
+                        )
+                    }
                 }
             }
         }

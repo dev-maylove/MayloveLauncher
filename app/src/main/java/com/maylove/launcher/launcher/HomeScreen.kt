@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -153,7 +154,11 @@ internal fun HomeScreen(
             }
 
             Column(
-                Modifier.entrance(entering, 0),
+                Modifier
+                    .fillMaxWidth()
+                    .entrance(entering, 0)
+                    .liquidGlass(RoundedCornerShape(26.dp))
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
                 horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
             ) {
                 Text(
@@ -161,16 +166,16 @@ internal fun HomeScreen(
                     color = accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 2.sp
+                    letterSpacing = 2.2.sp
                 )
-                AnimatedClock(text = timeText, modifier = Modifier.padding(top = 2.dp))
+                AnimatedClock(text = timeText, modifier = Modifier.padding(top = 3.dp))
                 Text(
                     text = dateText,
-                    color = Color(0xCCFFFFFF),
+                    color = Color(0xE0FFFFFF),
                     fontSize = 14.sp,
                     letterSpacing = 0.3.sp,
                     style = dateStyle,
-                    modifier = Modifier.padding(top = 2.dp)
+                    modifier = Modifier.padding(top = 3.dp)
                 )
             }
 

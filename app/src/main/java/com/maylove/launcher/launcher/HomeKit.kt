@@ -81,6 +81,37 @@ internal fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp)): Modifier 
     .background(Brush.verticalGradient(listOf(Color(0x30FFFFFF), Color(0x14FFFFFF))))
     .border(0.8.dp, Brush.verticalGradient(listOf(Color(0x44FFFFFF), Color(0x10FFFFFF))), shape)
 
+/** Panel Liquid Glass untuk area identitas Home; lapisan cahaya halus tanpa blur mahal. */
+internal fun Modifier.liquidGlass(shape: Shape = RoundedCornerShape(26.dp)): Modifier = this
+    .shadow(18.dp, shape, clip = false, ambientColor = Color(0x5539D9FF), spotColor = Color(0x4439D9FF))
+    .clip(shape)
+    .background(
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0x35FFFFFF),
+                Color(0x16A9DFFF),
+                Color(0x120B1630),
+                Color(0x25FFFFFF)
+            )
+        )
+    )
+    .drawWithContent {
+        drawContent()
+        // Refleksi diagonal seperti permukaan kaca cair.
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color(0x16FFFFFF), Color.Transparent),
+                start = Offset(0f, 0f),
+                end = Offset(size.width, size.height)
+            )
+        )
+    }
+    .border(
+        1.dp,
+        Brush.linearGradient(listOf(Color(0x77FFFFFF), Color(0x2248DFFF), Color(0x33FFFFFF))),
+        shape
+    )
+
 /** Tepi atas/bawah konten memudar halus, sehingga item tidak terpotong kasar di bawah jam atau di tepi layar. */
 internal fun Modifier.fadingEdges(top: Dp = 20.dp, bottom: Dp = 40.dp): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
