@@ -161,6 +161,14 @@ internal fun AppEntry(
             if (notificationCount > 0 && rightAlign) NotificationDot(Color(settings.themeAccent), Modifier.padding(end = 8.dp))
 
             if (showLabel) {
+                if (isFavorite && !rightAlign) {
+                    Text(
+                        text = "★",
+                        color = Color(0xFFFFD56A),
+                        fontSize = (nameSize.value * 0.85f).sp,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
+                }
                 Text(
                     text = app.label,
                     color = Color.White,
@@ -172,6 +180,14 @@ internal fun AppEntry(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (isFavorite && rightAlign) {
+                    Text(
+                        text = "★",
+                        color = Color(0xFFFFD56A),
+                        fontSize = (nameSize.value * 0.85f).sp,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
             } else {
                 // Ikon saja: sisakan ruang agar long-press/menu tetap nyaman; titik notifikasi di kanan ikon.
                 Spacer(Modifier.weight(1f))

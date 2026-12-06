@@ -230,18 +230,22 @@ internal fun HomeScreen(
             }
         }
 
-        // Indeks alfabet di TEPI KIRI. Geser untuk memilih huruf; lepas jari untuk membuka All Apps.
+        // Indeks alfabet di TEPI KIRI. π di paling bawah → pengaturan.
         if (alphabet.isNotEmpty()) {
+            val indexLetters = remember(alphabet) { alphabet + SETTINGS_INDEX_CHAR }
             AlphabetIndex(
-                letters = alphabet,
+                letters = indexLetters,
                 accent = accent,
                 hapticEnabled = settings.allowHaptic,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .fillMaxHeight(0.5f)
+                    .fillMaxHeight(0.55f)
                     .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
                     .width(30.dp),
-                onCommit = { letter -> onOpenLetter(letter) }
+                onCommit = { letter ->
+                    if (letter == SETTINGS_INDEX_CHAR) onOpenSettings()
+                    else onOpenLetter(letter)
+                }
             )
         }
 

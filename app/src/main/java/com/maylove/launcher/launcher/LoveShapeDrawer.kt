@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
@@ -405,7 +406,10 @@ internal fun LoveShapeDrawer(
                 )
             }
 
-            // ── Center button ────────────────────────────────────────────────
+            // ── Tombol bunga di BAWAH TENGAH ─────────────────────────────────
+            // Kelopak tetap mekar dari pusat area; tombol kontrol dipindah ke bawah.
+            val btnMargin = centerBtnPx * 0.35f
+            val btnY = heightPx - centerBtnPx - btnMargin
             CenterPetalButton(
                 size = centerBtnDp,
                 bloomed = bloomed,
@@ -414,7 +418,7 @@ internal fun LoveShapeDrawer(
                 onClick = { toggleBloom() },
                 modifier = Modifier.graphicsLayer {
                     translationX = cx - centerBtnPx * 0.5f
-                    translationY = cy - centerBtnPx * 0.5f
+                    translationY = btnY
                     val p = bloomProgress.value
                     val pulse = 0.94f + 0.06f * p
                     scaleX = pulse
@@ -606,6 +610,17 @@ private fun FlowerAppIcon(
                     modifier = Modifier.size(size * 0.90f)
                 )
             }
+        }
+        // Bintang favorit di pojok kiri atas
+        if (isFavorite) {
+            Text(
+                text = "★",
+                color = HoloGold,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .graphicsLayer { shadowElevation = 6f }
+            )
         }
         if (notificationCount > 0) {
             Box(

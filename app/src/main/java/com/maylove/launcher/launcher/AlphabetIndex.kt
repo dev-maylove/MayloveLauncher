@@ -63,6 +63,12 @@ import kotlin.math.roundToInt
 
 private val DefaultAccent = Color(0xFFFF8AB4)
 
+/**
+ * Karakter khusus di paling bawah indeks alfabet.
+ * Ketuk/geser ke sini membuka menu pengaturan launcher.
+ */
+internal const val SETTINGS_INDEX_CHAR = 'π'
+
 /** Lebar sebaran efek gelombang, dalam satuan slot huruf. */
 private const val WAVE_SIGMA = 1.15f
 

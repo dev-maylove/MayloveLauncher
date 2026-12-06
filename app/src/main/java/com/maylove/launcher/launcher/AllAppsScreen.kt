@@ -98,7 +98,8 @@ internal fun AllAppsScreen(
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
     onHide: (String) -> Unit = {},
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -350,20 +351,25 @@ internal fun AllAppsScreen(
                         )
                     }
 
-                    // Indeks alfabet KIRI
+                    // Indeks alfabet KIRI — π di paling bawah membuka pengaturan
                     if (!searching && alphabet.isNotEmpty()) {
+                        val indexLetters = remember(alphabet) { alphabet + SETTINGS_INDEX_CHAR }
                         AlphabetIndex(
-                            letters = alphabet,
+                            letters = indexLetters,
                             highlight = currentLetter,
                             accent = Color(settings.themeAccent),
                             hapticEnabled = settings.allowHaptic,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .fillMaxHeight(0.5f)
+                                .fillMaxHeight(0.55f)
                                 .padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
                                 .width(30.dp),
                             onSelect = { letter, _ ->
-                                letterFilter = if (letterFilter == letter) null else letter
+                                if (letter == SETTINGS_INDEX_CHAR) {
+                                    onOpenSettings()
+                                } else {
+                                    letterFilter = if (letterFilter == letter) null else letter
+                                }
                             }
                         )
                     }

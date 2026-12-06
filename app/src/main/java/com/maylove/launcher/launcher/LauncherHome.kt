@@ -242,7 +242,8 @@ fun LauncherHome(
                 onToggleFavorite = onToggleFavorite,
                 onMoveFavorite = onMoveFavorite,
                 onHide = onHideApp,
-                onBack = { goHome() }
+                onBack = { goHome() },
+                onOpenSettings = { screen = Screen.Settings }
             )
 
             Screen.Widgets -> {
