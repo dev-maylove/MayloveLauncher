@@ -175,4 +175,21 @@ class AppListModelTest {
         assertEquals(initial, movePackageInOrder(initial, "missing", 1))
     }
 
+    @Test
+    fun drag_reorder_preserves_hidden_app_slots() {
+        assertEquals(
+            listOf("c", "hidden-1", "a", "hidden-2", "b"),
+            replaceVisibleOrder(
+                currentOrder = listOf("a", "hidden-1", "b", "hidden-2", "c"),
+                movedVisibleOrder = listOf("c", "a", "b")
+            )
+        )
+    }
+
+    @Test
+    fun replace_visible_order_does_not_change_order_when_no_visible_apps() {
+        val current = listOf("hidden-1", "hidden-2")
+        assertEquals(current, replaceVisibleOrder(current, emptyList()))
+    }
+
 }

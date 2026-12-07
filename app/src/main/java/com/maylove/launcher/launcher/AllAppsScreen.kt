@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -46,8 +47,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -60,9 +59,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -310,16 +315,84 @@ internal fun AllAppsScreen(
                     } else {
                         val petalApps = drawerApps
                         if (editMode) {
+                            val gridState = rememberLazyGridState()
+                            var draggedPackage by remember { mutableStateOf<String?>(null) }
+                            var dragPointer by remember { mutableStateOf(Offset.Zero) }
+                            val latestApps by rememberUpdatedState(petalApps)
+                            val latestMoveApp by rememberUpdatedState(onMoveApp)
                             LazyVerticalGrid(
+                                state = gridState,
                                 columns = GridCells.Adaptive(minSize = 104.dp),
                                 contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 90.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
+                                item(key = "drag_hint", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                                    Text(
+                                        "Tekan lama ikon, lalu seret untuk mengatur posisi",
+                                        color = Color(0x99FFFFFF), fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                    )
+                                }
                                 gridItems(petalApps, key = { it.packageName }) { app ->
-                                    val index = petalApps.indexOfFirst { it.packageName == app.packageName }
+                                    val isDragging = draggedPackage == app.packageName
                                     Column(
-                                        Modifier.padding(5.dp).clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0x22FFFFFF)).padding(8.dp),
+                                        Modifier
+                                            .padding(5.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(if (isDragging) accent.copy(alpha = 0.30f) else Color(0x22FFFFFF))
+                                            .zIndex(if (isDragging) 1f else 0f)
+                                            .graphicsLayer {
+                                                if (isDragging) {
+                                                    val item = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == app.packageName }
+                                                    if (item != null) {
+                                                        translationX = dragPointer.x - (item.offset.x + item.size.width / 2f)
+                                                        translationY = dragPointer.y - (item.offset.y + item.size.height / 2f)
+                                                    }
+                                                    scaleX = 1.06f
+                                                    scaleY = 1.06f
+                                                    shadowElevation = 18.dp.toPx()
+                                                } else {
+                                                    translationX = 0f
+                                                    translationY = 0f
+                                                    scaleX = 1f
+                                                    scaleY = 1f
+                                                    shadowElevation = 0f
+                                                }
+                                            }
+                                            .pointerInput(app.packageName) {
+                                                detectDragGesturesAfterLongPress(
+                                                    onDragStart = { _ ->
+                                                        draggedPackage = app.packageName
+                                                        val item = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == app.packageName }
+                                                        dragPointer = if (item != null) Offset(
+                                                            item.offset.x + item.size.width / 2f,
+                                                            item.offset.y + item.size.height / 2f
+                                                        ) else Offset.Zero
+                                                    },
+                                                    onDrag = { change, amount ->
+                                                        change.consume()
+                                                        dragPointer += amount
+                                                        val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                                                            dragPointer.x >= info.offset.x && dragPointer.x <= info.offset.x + info.size.width &&
+                                                                dragPointer.y >= info.offset.y && dragPointer.y <= info.offset.y + info.size.height
+                                                        }
+                                                        val from = latestApps.indexOfFirst { it.packageName == app.packageName }
+                                                        val to = target?.let { info -> latestApps.indexOfFirst { it.packageName == info.key } } ?: -1
+                                                        if (from >= 0 && to >= 0 && from != to) {
+                                                            latestMoveApp(app.packageName, to - from)
+                                                        }
+                                                    },
+                                                    onDragEnd = {
+                                                        draggedPackage = null
+                                                        dragPointer = Offset.Zero
+                                                    },
+                                                    onDragCancel = {
+                                                        draggedPackage = null
+                                                        dragPointer = Offset.Zero
+                                                    }
+                                                )
+                                            }
+                                            .padding(8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         AppEntry(
@@ -333,18 +406,9 @@ internal fun AllAppsScreen(
                                             onMove = { delta -> onMoveFavorite(app.packageName, delta) },
                                             onHide = { onHide(app.packageName) },
                                             showLabel = true,
-                                            forceShowIcon = true
+                                            forceShowIcon = true,
+                                            enableContextMenu = !editMode
                                         )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            androidx.compose.material3.IconButton(
-                                                onClick = { onMoveApp(app.packageName, -1) },
-                                                enabled = index > 0
-                                            ) { Icon(Icons.Default.ArrowUpward, contentDescription = "Pindah ke atas", tint = if (index > 0) accent else Color(0x55FFFFFF)) }
-                                            androidx.compose.material3.IconButton(
-                                                onClick = { onMoveApp(app.packageName, 1) },
-                                                enabled = index < petalApps.lastIndex
-                                            ) { Icon(Icons.Default.ArrowDownward, contentDescription = "Pindah ke bawah", tint = if (index < petalApps.lastIndex) accent else Color(0x55FFFFFF)) }
-                                        }
                                     }
                                 }
                             }

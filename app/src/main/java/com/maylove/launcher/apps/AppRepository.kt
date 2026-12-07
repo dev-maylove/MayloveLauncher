@@ -44,8 +44,9 @@ class AppRepository(private val context: Context) {
         if (packageName !in visible) return
         val moved = movePackageInOrder(visible, packageName, delta)
         if (moved == visible) return
-        val remaining = current.filterNot { it in moved }
-        prefs.edit().putString(KEY_APP_ORDER, (moved + remaining).distinct().joinToString("\n")).apply()
+        // Ganti hanya slot aplikasi yang terlihat; slot aplikasi tersembunyi tetap.
+        val reordered = replaceVisibleOrder(current, moved)
+        prefs.edit().putString(KEY_APP_ORDER, reordered.distinct().joinToString("\n")).apply()
     }
 
     private fun loadAppOrder(): List<String> = prefs.getString(KEY_APP_ORDER, null)

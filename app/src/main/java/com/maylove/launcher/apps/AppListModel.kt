@@ -132,3 +132,14 @@ fun movePackageInOrder(order: List<String>, packageName: String, delta: Int): Li
     }
 }
 
+/** Mengganti urutan pada slot yang terlihat tanpa menggeser slot aplikasi tersembunyi. */
+fun replaceVisibleOrder(currentOrder: List<String>, movedVisibleOrder: List<String>): List<String> {
+    val visible = movedVisibleOrder.toHashSet()
+    if (visible.isEmpty()) return currentOrder
+    var index = 0
+    return currentOrder.map { packageName ->
+        if (packageName in visible && index < movedVisibleOrder.size) movedVisibleOrder[index++]
+        else packageName
+    }
+}
+

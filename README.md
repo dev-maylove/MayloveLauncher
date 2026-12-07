@@ -9,7 +9,7 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 ## Fitur utama
 
 - **Home**: wallpaper sistem terlihat + scrim, jam/tanggal, daftar favorit, titik notifikasi, kartu media (opsional), acara kalender berikutnya (opsional), saran aplikasi sering dipakai, ringkasan notifikasi, banner Usage Breaker.
-- **Semua aplikasi**: daftar A–Z teks, pencarian (prioritas awalan), indeks alfabet premium (gelombang, bubble, haptik), web search dari hasil.
+- **App Drawer**: tampilan kelopak bunga; mode Edit menyediakan grid drag-and-drop — tekan lama ikon, seret ke slot tujuan, lalu lepaskan. Urutan tersimpan lokal dan bertahan setelah aplikasi dibuka ulang; pencarian tetap memakai daftar vertikal.
 - **Indeks alfabet**: dipakai di Home dan All Apps; sentuh/geser langsung, tanpa touch-slop; pemetaan jari akurat.
 - **Menu konteks aplikasi**: favorit (+ urutan), sembunyikan, info, copot pemasangan.
 - **Navigasi**:
@@ -74,6 +74,8 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 6. Quick Lock (`lockNow`) pada beberapa perangkat dapat meminta PIN/pola (bukan biometrik) saat pertama kali.
 
 ## Dokumentasi audit
+
+- `docs/APP_DRAWER_DRAG_DROP_AUDIT.md` — audit dan implementasi drag-and-drop App Drawer.
 
 Lihat folder `docs/`:
 

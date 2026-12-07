@@ -84,6 +84,8 @@ internal fun AppEntry(
     onHide: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     forceShowIcon: Boolean = false,
+    /** Nonaktifkan menu tahan saat App Drawer sedang dalam mode drag-and-drop. */
+    enableContextMenu: Boolean = true,
     /** false = hanya ikon (tanpa nama), dipakai All Apps. */
     showLabel: Boolean = true
 ) {
@@ -146,10 +148,12 @@ internal fun AppEntry(
                         if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onLaunch()
                     },
-                    onLongClick = {
-                        if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menuOpen = true
-                    }
+                    onLongClick = if (enableContextMenu) {
+                        {
+                            if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            menuOpen = true
+                        }
+                    } else null
                 )
                 .padding(vertical = rowPadV, horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically

@@ -200,7 +200,6 @@ fun LauncherHome(
                 onLaunch = { launchApp(context, it) },
                 onToggleFavorite = onToggleFavorite,
                 onMoveFavorite = onMoveFavorite,
-                onMoveApp = onMoveApp,
                 onHide = onHideApp,
                 onOpenAllApps = {
                     focusSearch = false
