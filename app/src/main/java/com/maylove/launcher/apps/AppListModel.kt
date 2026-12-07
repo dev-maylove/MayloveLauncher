@@ -100,3 +100,35 @@ fun orderedFavorites(apps: List<AppInfo>, order: List<String>): List<AppInfo> {
     val byPackage = apps.associateBy { it.packageName }
     return order.mapNotNull { byPackage[it] }
 }
+
+/**
+ * Menerapkan urutan manual ke daftar aplikasi yang baru ditemukan.
+ * Entri usang dan duplikat dibuang; aplikasi baru ditambahkan di bagian akhir.
+ */
+fun applyAppOrder(discovered: List<AppInfo>, savedOrder: List<String>): List<AppInfo> {
+    if (savedOrder.isEmpty()) return discovered
+    val byPackage = discovered.associateBy { it.packageName }
+    val seen = HashSet<String>()
+    return buildList {
+        savedOrder.forEach { packageName ->
+            val app = byPackage[packageName]
+            if (app != null && seen.add(packageName)) add(app)
+        }
+        discovered.forEach { app ->
+            if (seen.add(app.packageName)) add(app)
+        }
+    }
+}
+
+/** Memindahkan paket sebanyak [delta] posisi; urutan asli dikembalikan bila tidak valid. */
+fun movePackageInOrder(order: List<String>, packageName: String, delta: Int): List<String> {
+    val from = order.indexOf(packageName)
+    if (from < 0 || delta == 0) return order
+    val to = (from + delta).coerceIn(0, order.lastIndex)
+    if (to == from) return order
+    return order.toMutableList().also {
+        val item = it.removeAt(from)
+        it.add(to, item)
+    }
+}
+

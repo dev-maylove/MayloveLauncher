@@ -60,6 +60,7 @@ fun LauncherHome(
     onRemoveWidget: (Int) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
+    onMoveApp: (String, Int) -> Unit,
     hiddenApps: List<AppInfo>,
     onHideApp: (String) -> Unit,
     onUnhideApp: (String) -> Unit
@@ -199,6 +200,7 @@ fun LauncherHome(
                 onLaunch = { launchApp(context, it) },
                 onToggleFavorite = onToggleFavorite,
                 onMoveFavorite = onMoveFavorite,
+                onMoveApp = onMoveApp,
                 onHide = onHideApp,
                 onOpenAllApps = {
                     focusSearch = false
@@ -213,6 +215,9 @@ fun LauncherHome(
 
             Screen.AllApps -> AllAppsScreen(
                 rows = rows,
+                // Drawer mengikuti urutan manual dari repository; sortir pemakaian
+                // hanya memengaruhi susunan Home/rekomendasi.
+                drawerApps = apps,
                 hasApps = apps.isNotEmpty(),
                 query = query,
                 onQueryChange = { query = it },
@@ -224,6 +229,7 @@ fun LauncherHome(
                 onLaunch = { launchApp(context, it) },
                 onToggleFavorite = onToggleFavorite,
                 onMoveFavorite = onMoveFavorite,
+                onMoveApp = onMoveApp,
                 onHide = onHideApp,
                 onBack = { goHome() },
                 onOpenSettings = { screen = Screen.Settings }

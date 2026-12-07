@@ -126,6 +126,10 @@ class MainActivity : ComponentActivity() {
                         onMoveFavorite = { packageName, delta ->
                             repository.moveFavorite(packageName, delta)
                             favorites = repository.loadFavorites()
+                        },
+                        onMoveApp = { packageName, delta ->
+                            repository.moveApp(packageName, delta, visibleApps.map { it.packageName })
+                            allApps = repository.loadApps()
                         }
                     )
                 }

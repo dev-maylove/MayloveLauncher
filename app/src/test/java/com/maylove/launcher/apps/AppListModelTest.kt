@@ -144,4 +144,35 @@ class AppListModelTest {
         // Search results have Section(Results) + Items, no Headers.
         assertTrue(groupRowsByLetter(rows).isEmpty())
     }
+
+
+    @Test
+    fun manual_app_order_preserves_saved_order_and_appends_new_apps() {
+        val chrome = app("Chrome")
+        val kamera = app("Kamera")
+        val maps = app("Maps")
+        assertEquals(
+            listOf(maps, chrome, kamera),
+            applyAppOrder(listOf(chrome, kamera, maps), listOf("pkg.Maps", "pkg.Chrome"))
+        )
+    }
+
+    @Test
+    fun manual_app_order_drops_missing_and_duplicate_packages() {
+        val chrome = app("Chrome")
+        val kamera = app("Kamera")
+        assertEquals(
+            listOf(chrome, kamera),
+            applyAppOrder(listOf(chrome, kamera), listOf("pkg.Chrome", "pkg.Chrome", "pkg.Removed"))
+        )
+    }
+
+    @Test
+    fun moving_app_supports_multiple_positions_and_clamps_to_bounds() {
+        val initial = listOf("a", "b", "c", "d")
+        assertEquals(listOf("b", "c", "a", "d"), movePackageInOrder(initial, "a", 2))
+        assertEquals(listOf("a", "b", "d", "c"), movePackageInOrder(initial, "c", 99))
+        assertEquals(initial, movePackageInOrder(initial, "missing", 1))
+    }
+
 }

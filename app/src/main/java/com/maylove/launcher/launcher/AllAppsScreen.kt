@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +44,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -81,6 +88,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun AllAppsScreen(
     rows: List<ListRow>,
+    drawerApps: List<com.maylove.launcher.apps.AppInfo>,
     hasApps: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -93,6 +101,7 @@ internal fun AllAppsScreen(
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
+    onMoveApp: (String, Int) -> Unit,
     onHide: (String) -> Unit = {},
     onBack: () -> Unit = {},
     onOpenSettings: () -> Unit = {}
@@ -102,6 +111,7 @@ internal fun AllAppsScreen(
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(false) }
+    var editMode by remember { mutableStateOf(false) }
 
     // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
     // Mode pencarian tetap memakai daftar vertikal.
@@ -154,6 +164,25 @@ internal fun AllAppsScreen(
             .imePadding()
     ) {
         Column(Modifier.fillMaxSize()) {
+            if (!searching) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (editMode) "Atur posisi aplikasi" else "Semua aplikasi",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.TextButton(onClick = { editMode = !editMode }) {
+                        Icon(if (editMode) Icons.Default.Check else Icons.Default.Edit, contentDescription = null, tint = accent)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (editMode) "Selesai" else "Edit", color = accent)
+                    }
+                }
+            }
             AnimatedVisibility(
                 visible = searchOpen || searching,
                 enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.96f, animationSpec = tween(180)),
@@ -279,22 +308,58 @@ internal fun AllAppsScreen(
                             }
                         }
                     } else {
-                        // Flower Petal: semua aplikasi sebagai kelopak (tanpa filter huruf).
-                        val petalApps = remember(listRows) {
-                            listRows.filterIsInstance<ListRow.Item>().map { it.app }
+                        val petalApps = drawerApps
+                        if (editMode) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 104.dp),
+                                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 90.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                gridItems(petalApps, key = { it.packageName }) { app ->
+                                    val index = petalApps.indexOfFirst { it.packageName == app.packageName }
+                                    Column(
+                                        Modifier.padding(5.dp).clip(RoundedCornerShape(16.dp))
+                                            .background(Color(0x22FFFFFF)).padding(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        AppEntry(
+                                            app = app,
+                                            isFavorite = app.packageName in favorites,
+                                            settings = settings,
+                                            notificationCount = counts[app.packageName] ?: 0,
+                                            large = false,
+                                            onLaunch = { if (!editMode) onLaunch(app.packageName) },
+                                            onToggleFavorite = { onToggleFavorite(app.packageName) },
+                                            onMove = { delta -> onMoveFavorite(app.packageName, delta) },
+                                            onHide = { onHide(app.packageName) },
+                                            showLabel = true,
+                                            forceShowIcon = true
+                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            androidx.compose.material3.IconButton(
+                                                onClick = { onMoveApp(app.packageName, -1) },
+                                                enabled = index > 0
+                                            ) { Icon(Icons.Default.ArrowUpward, contentDescription = "Pindah ke atas", tint = if (index > 0) accent else Color(0x55FFFFFF)) }
+                                            androidx.compose.material3.IconButton(
+                                                onClick = { onMoveApp(app.packageName, 1) },
+                                                enabled = index < petalApps.lastIndex
+                                            ) { Icon(Icons.Default.ArrowDownward, contentDescription = "Pindah ke bawah", tint = if (index < petalApps.lastIndex) accent else Color(0x55FFFFFF)) }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            LoveShapeDrawer(
+                                apps = petalApps,
+                                favoritePackages = favorites,
+                                settings = settings,
+                                counts = counts,
+                                onLaunch = onLaunch,
+                                onToggleFavorite = onToggleFavorite,
+                                onHide = onHide,
+                                modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
+                            )
                         }
-                        LoveShapeDrawer(
-                            apps = petalApps,
-                            favoritePackages = favorites,
-                            settings = settings,
-                            counts = counts,
-                            onLaunch = onLaunch,
-                            onToggleFavorite = onToggleFavorite,
-                            onHide = onHide,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
-                        )
                     }
                 }
             }

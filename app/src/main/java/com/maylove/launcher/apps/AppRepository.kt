@@ -20,7 +20,7 @@ class AppRepository(private val context: Context) {
             pm.queryIntentActivities(intent, 0)
         }
 
-        return resolved
+        val discovered = resolved
             .mapNotNull { resolve ->
                 val info = resolve.activityInfo.applicationInfo
                 val label = resolve.loadLabel(pm).toString().trim()
@@ -33,7 +33,23 @@ class AppRepository(private val context: Context) {
             }
             .distinctBy { it.packageName }
             .sortedWith { a, b -> a.label.compareTo(b.label, ignoreCase = true) }
+        return applyAppOrder(discovered, loadAppOrder())
     }
+
+    /** Simpan urutan global aplikasi yang dipilih pengguna di App Drawer. */
+    fun moveApp(packageName: String, delta: Int, visibleOrder: List<String> = loadApps().map { it.packageName }) {
+        val current = loadApps().map { it.packageName }
+        // Gunakan urutan yang terlihat di drawer, tanpa menghilangkan paket tersembunyi.
+        val visible = visibleOrder.distinct().filter { it in current }
+        if (packageName !in visible) return
+        val moved = movePackageInOrder(visible, packageName, delta)
+        if (moved == visible) return
+        val remaining = current.filterNot { it in moved }
+        prefs.edit().putString(KEY_APP_ORDER, (moved + remaining).distinct().joinToString("\n")).apply()
+    }
+
+    private fun loadAppOrder(): List<String> = prefs.getString(KEY_APP_ORDER, null)
+        ?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
 
     /**
      * Membaca urutan favorit baru. Jika belum ada, impor format lama berupa StringSet.
@@ -84,5 +100,6 @@ class AppRepository(private val context: Context) {
         const val KEY_ORDERED = "favorites_ordered"
         const val KEY_LEGACY = "favorites"
         const val KEY_HIDDEN = "hidden_apps"
+        const val KEY_APP_ORDER = "app_drawer_order"
     }
 }
