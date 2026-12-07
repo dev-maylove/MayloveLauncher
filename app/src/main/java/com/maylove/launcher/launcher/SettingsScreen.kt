@@ -1107,31 +1107,58 @@ private fun ProductivityPage(
         else Toast.makeText(context, "Izin admin tidak diberikan, Quick Lock tidak aktif", Toast.LENGTH_SHORT).show()
     }
 
-    // Notification Listener is special access, not a runtime permission. Android 13+ can
-    // additionally require the user to allow Restricted Settings from this app's App Info page.
+    // Notification Listener is special access, not a runtime permission. Android may
+    // block it as a restricted setting for sideloaded apps. Guide the user through
+    // App Info first, then the system Notification Access screen; never bypass either gate.
     fun hasNotificationAccess(): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
     var notificationAccessGranted by remember { mutableStateOf(hasNotificationAccess()) }
-    var showNotificationAccessHelp by remember { mutableStateOf(false) }
+    var notificationHelpStep by remember { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Notification Access
+    var pendingNotificationFeature by remember { mutableStateOf<String?>(null) }
+
+    fun applyPendingNotificationFeature() {
+        when (pendingNotificationFeature) {
+            "home" -> settings.updateHomeScreenNotifications(true)
+            "media" -> settings.updateMediaPlayer(true)
+            "summary" -> settings.updateNotificationSummary(true)
+        }
+        pendingNotificationFeature = null
+    }
 
     val appInfoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         notificationAccessGranted = hasNotificationAccess()
-        if (!notificationAccessGranted) showNotificationAccessHelp = true
+        if (notificationAccessGranted) {
+            applyPendingNotificationFeature()
+            notificationHelpStep = 0
+        } else {
+            // Returning from App Info means the user can now continue to the
+            // Notification Access screen (and enable Restricted Settings if shown).
+            notificationHelpStep = 2
+        }
     }
     val notificationSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         notificationAccessGranted = hasNotificationAccess()
-        if (!notificationAccessGranted) showNotificationAccessHelp = true
+        if (notificationAccessGranted) {
+            applyPendingNotificationFeature()
+            Toast.makeText(context, "Notification Access aktif", Toast.LENGTH_SHORT).show()
+        } else {
+            pendingNotificationFeature = null
+            Toast.makeText(context, "Notification Access belum diaktifkan", Toast.LENGTH_LONG).show()
+        }
+        notificationHelpStep = 0
     }
 
-    fun needListenerAccess(): Boolean {
+    fun requestNotificationAccess(feature: String? = null): Boolean {
         notificationAccessGranted = hasNotificationAccess()
-        if (!notificationAccessGranted) showNotificationAccessHelp = true
-        return !notificationAccessGranted
+        if (notificationAccessGranted) return false
+        pendingNotificationFeature = feature
+        notificationHelpStep = 1
+        return true
     }
 
     fun openAppInfoForRestrictedSettings() {
@@ -1192,15 +1219,15 @@ private fun ProductivityPage(
             if (notificationAccessGranted) "Aktif · akses notifikasi sudah diberikan" else "Belum aktif · ketuk untuk melihat panduan izin"
         ) {
             notificationAccessGranted = hasNotificationAccess()
-            if (notificationAccessGranted) openNotificationListenerSettings()
-            else showNotificationAccessHelp = true
+            if (requestNotificationAccess()) Unit
+            else openNotificationListenerSettings()
         }
         ToggleRow(
             Icons.Outlined.Notifications, "Home Screen Notifications",
             "Titik penanda di aplikasi yang punya notifikasi (butuh akses notifikasi)",
             checked = settings.homeScreenNotifications
         ) { enabled ->
-            if (enabled && needListenerAccess()) settings.updateHomeScreenNotifications(false)
+            if (enabled && requestNotificationAccess("home")) settings.updateHomeScreenNotifications(false)
             else settings.updateHomeScreenNotifications(enabled)
         }
         ToggleRow(
@@ -1222,7 +1249,7 @@ private fun ProductivityPage(
             "Kartu lagu yang sedang diputar dengan tombol putar/jeda (butuh akses notifikasi)",
             checked = settings.mediaPlayer
         ) { enabled ->
-            if (enabled && needListenerAccess()) settings.updateMediaPlayer(false)
+            if (enabled && requestNotificationAccess("media")) settings.updateMediaPlayer(false)
             else settings.updateMediaPlayer(enabled)
         }
         ToggleRow(
@@ -1245,7 +1272,7 @@ private fun ProductivityPage(
             "Ringkasan jumlah notifikasi di Home; ketuk untuk membuka aplikasi teratas",
             checked = settings.notificationSummary
         ) { enabled ->
-            if (enabled && needListenerAccess()) settings.updateNotificationSummary(false)
+            if (enabled && requestNotificationAccess("summary")) settings.updateNotificationSummary(false)
             else settings.updateNotificationSummary(enabled)
         }
 
@@ -1323,34 +1350,69 @@ private fun ProductivityPage(
         Spacer(Modifier.height(32.dp))
     }
 
-    if (showNotificationAccessHelp) {
+    if (notificationHelpStep == 1) {
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showNotificationAccessHelp = false },
+            onDismissRequest = {
+                notificationHelpStep = 0
+                pendingNotificationFeature = null
+            },
             containerColor = SettingsCard,
-            title = { Text("Izinkan akses notifikasi", color = SettingsText) },
+            title = { Text("Langkah 1 dari 2 · Info Aplikasi", color = SettingsText) },
             text = {
                 Text(
-                    "Android dapat memblokir Notification Access sebagai Restricted Settings, terutama jika aplikasi dipasang dari luar toko aplikasi. " +
-                        "Ini perlindungan Android. Buka Info Aplikasi MaYlove Launcher, tekan menu ⋮, lalu pilih Allow restricted settings. " +
-                        "Kembali ke sini, lalu buka Notification Access untuk mengaktifkannya. Launcher tidak dapat mengaktifkan izin ini sendiri.",
+                    "Android dapat membatasi Notification Access untuk aplikasi yang dipasang dari luar toko aplikasi. " +
+                        "Buka Info Aplikasi MaYlove Launcher. Jika menu ⋮ menampilkan Allow restricted settings, pilih menu tersebut. " +
+                        "Setelah kembali ke launcher, lanjutkan ke langkah kedua. Perlindungan Android ini tidak dapat dilewati oleh aplikasi.",
                     color = SettingsMuted,
                     fontSize = 14.sp
                 )
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
-                    showNotificationAccessHelp = false
+                    notificationHelpStep = 0
                     openAppInfoForRestrictedSettings()
                 }) { Text("Buka Info Aplikasi", color = SettingsAccent) }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = {
-                    showNotificationAccessHelp = false
-                    openNotificationListenerSettings()
-                }) { Text("Buka Akses Notifikasi", color = SettingsAccent) }
+                    notificationHelpStep = 0
+                    pendingNotificationFeature = null
+                }) { Text("Nanti", color = SettingsMuted) }
             }
         )
     }
+
+    if (notificationHelpStep == 2) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                notificationHelpStep = 0
+                pendingNotificationFeature = null
+            },
+            containerColor = SettingsCard,
+            title = { Text("Langkah 2 dari 2 · Akses Notifikasi", color = SettingsText) },
+            text = {
+                Text(
+                    "Sekarang buka Notification Access, lalu aktifkan MaYlove Launcher dan setujui konfirmasi Android. " +
+                        "Fitur yang tadi dipilih akan diaktifkan otomatis setelah akses terdeteksi. Jika belum aktif, periksa kembali pengaturan ini.",
+                    color = SettingsMuted,
+                    fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    notificationHelpStep = 0
+                    openNotificationListenerSettings()
+                }) { Text("Buka Akses Notifikasi", color = SettingsAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    notificationHelpStep = 0
+                    pendingNotificationFeature = null
+                }) { Text("Nanti", color = SettingsMuted) }
+            }
+        )
+    }
+
 }
 
 @Composable
