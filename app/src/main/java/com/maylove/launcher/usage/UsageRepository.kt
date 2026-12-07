@@ -24,6 +24,26 @@ class UsageRepository(private val context: Context) {
     /** Total waktu di latar depan (ms) per paket selama 7 hari terakhir. */
     fun weekly(): Map<String, Long> = aggregate(System.currentTimeMillis() - 7L * DAY_MS)
 
+    /** Paket aplikasi yang terakhir digunakan, paling baru lebih dahulu. */
+    fun recentlyUsed(limit: Int = 12): List<String> {
+        if (!hasAccess()) return emptyList()
+        val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return emptyList()
+        return try {
+            manager.queryAndAggregateUsageStats(
+                System.currentTimeMillis() - 30L * DAY_MS,
+                System.currentTimeMillis()
+            ).asSequence()
+                .filter { (packageName, stats) -> packageName != context.packageName && stats.lastTimeUsed > 0L }
+                .sortedByDescending { it.value.lastTimeUsed }
+                .take(limit.coerceAtLeast(0))
+                .map { it.key }
+                .toList()
+        } catch (_: SecurityException) {
+            emptyList()
+        }
+    }
+
     /** Total waktu layar-aplikasi hari ini (ms), tanpa launcher ini sendiri. */
     fun todayTotalMs(): Long {
         val cal = Calendar.getInstance().apply {

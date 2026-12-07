@@ -86,8 +86,12 @@ internal fun AppEntry(
     forceShowIcon: Boolean = false,
     /** Nonaktifkan menu tahan saat App Drawer sedang dalam mode drag-and-drop. */
     enableContextMenu: Boolean = true,
+    /** Callback khusus saat ikon ditekan lama, misalnya untuk masuk mode pengaturan. */
+    onLongPress: (() -> Unit)? = null,
     /** false = hanya ikon (tanpa nama), dipakai All Apps. */
-    showLabel: Boolean = true
+    showLabel: Boolean = true,
+    /** Ukuran ikon khusus untuk App Drawer tanpa mengubah ukuran di layar lain. */
+    iconSizeOverride: Dp? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -96,7 +100,7 @@ internal fun AppEntry(
     val showIcon = forceShowIcon || !showLabel || settings.showIcons || large
     val scale = settings.textScale
     val nameSize = if (large) (20f * scale).sp else (15.5f * scale).sp
-    val iconSize: Dp = if (large) 42.dp else if (!showLabel) 44.dp else 38.dp
+    val iconSize: Dp = iconSizeOverride ?: if (large) 42.dp else if (!showLabel) 44.dp else 38.dp
     val rowPadV = if (large) 9.dp else if (!showLabel) 10.dp else 7.dp
     val rightAlign = settings.alignEnd && large && showLabel
 
@@ -148,10 +152,10 @@ internal fun AppEntry(
                         if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onLaunch()
                     },
-                    onLongClick = if (enableContextMenu) {
+                    onLongClick = if (onLongPress != null || enableContextMenu) {
                         {
                             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menuOpen = true
+                            if (onLongPress != null) onLongPress() else menuOpen = true
                         }
                     } else null
                 )

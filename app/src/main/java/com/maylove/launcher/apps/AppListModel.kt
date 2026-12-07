@@ -143,29 +143,3 @@ fun replaceVisibleOrder(currentOrder: List<String>, movedVisibleOrder: List<Stri
     }
 }
 
-
-/** Jumlah aplikasi terakhir dibuka yang dinaikkan ke depan drawer. */
-const val RECENT_APP_LIMIT = 8
-
-/**
- * Urutan drawer: aplikasi yang baru dibuka lebih dulu (terbaru di depan), sisanya A–Z.
- * Paket yang sudah tidak terpasang/disembunyikan dilewati; nama non-huruf ('#') di akhir.
- */
-fun recentThenAlphabetical(apps: List<AppInfo>, recent: List<String>, limit: Int = RECENT_APP_LIMIT): List<AppInfo> {
-    val byPackage = apps.associateBy { it.packageName }
-    val head = recent.distinct().mapNotNull { byPackage[it] }.take(limit)
-    val headPackages = head.mapTo(HashSet()) { it.packageName }
-    val tail = apps
-        .filter { it.packageName !in headPackages }
-        .sortedWith(
-            compareBy<AppInfo>(
-                { if (sectionLetter(it.label) == '#') 1 else 0 },
-                { it.label.lowercase() }
-            )
-        )
-    return head + tail
-}
-
-/** Menaruh [packageName] di depan daftar terbaru, tanpa duplikat, dibatasi [max] entri. */
-fun pushRecent(current: List<String>, packageName: String, max: Int = 20): List<String> =
-    (listOf(packageName) + current.filter { it != packageName }).take(max)

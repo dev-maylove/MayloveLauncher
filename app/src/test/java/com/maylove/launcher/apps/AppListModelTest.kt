@@ -192,31 +192,4 @@ class AppListModelTest {
         assertEquals(current, replaceVisibleOrder(current, emptyList()))
     }
 
-
-    @Test
-    fun drawer_order_puts_recent_first_then_alphabetical() {
-        val apps = listOf(app("Zoom"), app("Amazon"), app("Chrome"), app("Kamera"))
-        val result = recentThenAlphabetical(apps, listOf("pkg.Zoom", "pkg.Kamera"))
-        assertEquals(listOf("Zoom", "Kamera", "Amazon", "Chrome"), result.map { it.label })
-    }
-
-    @Test
-    fun drawer_order_skips_missing_recent_and_sorts_hash_last() {
-        val apps = listOf(app("1Password"), app("bank"), app("Amazon"))
-        val result = recentThenAlphabetical(apps, listOf("pkg.Hilang"))
-        assertEquals(listOf("Amazon", "bank", "1Password"), result.map { it.label })
-    }
-
-    @Test
-    fun drawer_order_limits_recent_and_keeps_rest_alphabetical() {
-        val apps = listOf(app("A"), app("B"), app("C"), app("D"))
-        val result = recentThenAlphabetical(apps, listOf("pkg.D", "pkg.C", "pkg.B"), limit = 2)
-        assertEquals(listOf("D", "C", "A", "B"), result.map { it.label })
-    }
-
-    @Test
-    fun push_recent_moves_to_front_without_duplicates() {
-        assertEquals(listOf("c", "a", "b"), pushRecent(listOf("a", "b", "c"), "c"))
-        assertEquals(listOf("a", "b"), pushRecent(listOf("b", "c"), "a", max = 2))
-    }
 }
