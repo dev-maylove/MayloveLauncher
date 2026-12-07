@@ -818,84 +818,83 @@ internal fun generateFlowerSlots(
 ): List<PetalSlot> {
     if (count <= 0) return emptyList()
 
-    val topMargin = height * 0.04f
-    val sideMargin = iconSize * 0.55f
-    val maxR = (originY - topMargin).coerceAtLeast(iconSize * 3f)
-    val minR = buttonRadius + iconSize * 0.85f
-    // Lebar kipas ~ ±95° dari vertikal (hampir setengah lingkaran ke atas)
-    val maxAngle = (PI * 0.52).toFloat()
-    val minDist = iconSize * 0.88f
+    // Reserve a full icon-sized gap. The previous 0.88x spacing allowed
+    // adjacent icon bounds to intersect, especially on dense app drawers.
+    val spacing = (iconSize * 1.24f).coerceAtLeast(1f)
+    val topMargin = maxOf(height * 0.055f, iconSize * 0.9f)
+    val sideMargin = iconSize * 0.72f
+    val minRadius = buttonRadius + iconSize * 1.05f
+    val maxRadius = (originY - topMargin).coerceAtLeast(minRadius)
+    val maxFanAngle = (PI * 0.445).toFloat() // about ±80°, always stays above the flower base
 
     val result = ArrayList<PetalSlot>(count)
 
     fun canPlace(x: Float, y: Float): Boolean {
         if (x < sideMargin || x > width - sideMargin) return false
-        if (y < topMargin || y > originY - iconSize * 0.35f) return false
-        for (existing in result) {
-            if (hypot(x - existing.x, y - existing.y) < minDist) return false
+        if (y < topMargin || y > originY - buttonRadius * 0.65f) return false
+        return result.none { existing ->
+            hypot(x - existing.x, y - existing.y) < spacing
         }
-        return true
     }
 
-    val rings = when {
-        count <= 10 -> 1
-        count <= 24 -> 2
-        count <= 48 -> 3
-        count <= 72 -> 4
-        else -> 5
-    }
-    var placed = 0
+    // Concentric fan arcs. The arc capacity grows with radius, allowing many
+    // apps to spread over the wallpaper instead of clustering in the center.
+    var ring = 0
+    var radius = minRadius
+    while (result.size < count && radius <= maxRadius + 0.5f && ring < 80) {
+        val horizontalLimit = ((width * 0.5f - sideMargin).coerceAtLeast(1f) / radius)
+            .coerceIn(0f, 1f)
+        val angleLimit = minOf(maxFanAngle, kotlin.math.asin(horizontalLimit))
+        if (angleLimit > 0.015f) {
+            val arcLength = 2f * angleLimit * radius
+            val capacity = (arcLength / spacing).toInt() + 1
+            val visualSpreadPerRing = maxOf(3, kotlin.math.ceil(sqrt(count.toFloat()) * 0.55f).toInt())
+            val slotsThisRing = minOf(
+                capacity.coerceAtLeast(1),
+                visualSpreadPerRing,
+                count - result.size
+            )
+            val step = if (slotsThisRing <= 1) 0f
+                else (2f * angleLimit) / (slotsThisRing - 1)
+            val offset = if (ring % 2 == 0) 0f else step * 0.5f
 
-    for (ring in 0 until rings) {
-        if (placed >= count) break
-        val t = (ring + 1f) / (rings + 0.25f)
-        val radius = minR + (maxR - minR) * t
-        // Ring luar lebih lebar (lebih banyak slot)
-        val remaining = count - placed
-        val ideal = when (ring) {
-            0 -> (8 + centerFavoriteCount / 2).coerceIn(6, 12)
-            1 -> 14
-            2 -> 18
-            3 -> 22
-            else -> 28
-        }.coerceAtMost(remaining)
-        val onArc = ideal.coerceAtLeast(1)
-        // Sedikit putar tiap ring agar tidak sejajar kaku
-        val angleShift = if (ring % 2 == 0) 0f else (maxAngle / onArc) * 0.5f
-
-        for (i in 0 until onArc) {
-            if (placed >= count) break
-            val frac = if (onArc == 1) 0.5f else i.toFloat() / (onArc - 1)
-            val ang = -maxAngle + frac * (2f * maxAngle) + angleShift
-            // ang: 0 = atas; x = sin, y = -cos dari origin
-            val rJitter = 1f + 0.03f * sin(i * 1.9f + ring)
-            val r = radius * rJitter
-            val x = originX + sin(ang.toDouble()).toFloat() * r
-            val y = originY - cos(ang.toDouble()).toFloat() * r
-            if (canPlace(x, y)) {
-                result += PetalSlot(x, y, ang, ring, rings - 1)
-                placed++
+            for (i in 0 until slotsThisRing) {
+                if (result.size >= count) break
+                val angle = -angleLimit + i * step + offset
+                val x = originX + sin(angle.toDouble()).toFloat() * radius
+                val y = originY - cos(angle.toDouble()).toFloat() * radius
+                if (canPlace(x, y)) {
+                    result += PetalSlot(
+                        x = x,
+                        y = y,
+                        angle = angle,
+                        ring = ring,
+                        maxRing = 79
+                    )
+                }
             }
         }
+        radius += spacing * 1.08f
+        ring++
     }
 
-    // Cadangan: isi sisa dengan spiral kipas
-    var guard = 0
-    while (result.size < count && guard < count * 5) {
-        val i = result.size + guard
-        val ringApprox = (i * rings / count.coerceAtLeast(1)).coerceIn(0, rings - 1)
-        val t = (ringApprox + 1f) / (rings + 0.25f)
-        val r = minR + (maxR - minR) * t * (0.85f + (guard % 5) * 0.03f)
-        val ang = -maxAngle + ((i * 0.618033988f) % 1f) * (2f * maxAngle)
-        val x = originX + sin(ang.toDouble()).toFloat() * r
-        val y = originY - cos(ang.toDouble()).toFloat() * r
+    // If the fan is exceptionally dense, fill remaining positions using a
+    // deterministic golden-angle spiral while still enforcing collision checks.
+    var attempt = 0
+    while (result.size < count && attempt < count * 160) {
+        val r = minRadius + spacing * (1f + attempt / 18f)
+        if (r > maxRadius) break
+        val angle = (((attempt * 2.3999632f + PI.toFloat()) % (2f * maxFanAngle))
+            - maxFanAngle).coerceIn(-maxFanAngle, maxFanAngle)
+        val x = originX + sin(angle.toDouble()).toFloat() * r
+        val y = originY - cos(angle.toDouble()).toFloat() * r
         if (canPlace(x, y)) {
-            result += PetalSlot(x, y, ang, ringApprox, rings - 1)
+            result += PetalSlot(x, y, angle, ring + attempt / 18, 79)
         }
-        guard++
+        attempt++
     }
 
-    // Favorit ke ring dalam (terdekat pangkal)
+    // Keep favorites nearest the flower button; remaining apps retain a stable order.
     if (centerFavoriteCount > 0 && result.isNotEmpty()) {
         val sortedByOrigin = result.withIndex()
             .sortedBy { hypot(it.value.x - originX, it.value.y - originY) }

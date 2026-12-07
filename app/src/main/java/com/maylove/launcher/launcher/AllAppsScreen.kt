@@ -31,10 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -45,9 +41,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,15 +52,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -115,8 +102,8 @@ internal fun AllAppsScreen(
     val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank()
-    var searchOpen by remember { mutableStateOf(false) }
-    var editMode by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(true) }
+    val editMode = false // App Drawer tidak lagi memakai tombol Edit.
 
     // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
     // Mode pencarian tetap memakai daftar vertikal.
@@ -175,21 +162,15 @@ internal fun AllAppsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        if (editMode) "Atur posisi aplikasi" else "Semua aplikasi",
+                        "Semua aplikasi",
                         color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
-                    androidx.compose.material3.TextButton(onClick = { editMode = !editMode }) {
-                        Icon(if (editMode) Icons.Default.Check else Icons.Default.Edit, contentDescription = null, tint = accent)
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (editMode) "Selesai" else "Edit", color = accent)
-                    }
                 }
             }
             AnimatedVisibility(
-                visible = searchOpen || searching,
+                visible = true,
                 enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.96f, animationSpec = tween(180)),
                 exit = fadeOut(tween(120))
             ) {
@@ -197,7 +178,6 @@ internal fun AllAppsScreen(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .padding(start = 28.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .background(Color(0x33FFFFFF))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -429,18 +409,6 @@ internal fun AllAppsScreen(
             }
         }
 
-        FloatingActionButton(
-            onClick = { scope.launch { focusSearchField() } },
-            containerColor = Color(0xFFE91E63),
-            contentColor = Color.White,
-            shape = CircleShape,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 24.dp)
-                .size(56.dp)
-        ) {
-            Icon(Icons.Default.Search, contentDescription = "Cari")
-        }
     }
 }
 
