@@ -30,10 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -48,6 +45,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -95,7 +94,6 @@ import kotlinx.coroutines.launch
 internal fun AllAppsScreen(
     rows: List<ListRow>,
     drawerApps: List<com.maylove.launcher.apps.AppInfo>,
-    recentApps: List<com.maylove.launcher.apps.AppInfo> = emptyList(),
     hasApps: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -120,13 +118,12 @@ internal fun AllAppsScreen(
     var searchOpen by remember { mutableStateOf(false) }
     var editMode by remember { mutableStateOf(false) }
 
-    // Pencarian mempertahankan hasil vertikal; tampilan utama memakai Recent + A-Z.
+    // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
+    // Mode pencarian tetap memakai daftar vertikal.
     val baseRows = remember(rows, searching) {
         if (searching) rows else rows.filterNot { it is ListRow.Section }
     }
     val listRows = baseRows
-    // UsageRepository mengembalikan paling baru lebih dahulu; tampilkan paling baru di bawah.
-    val recentAppsOldestFirst = remember(recentApps) { recentApps.asReversed() }
     val context = LocalContext.current
     val accent = Color(settings.themeAccent)
     val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
@@ -178,14 +175,17 @@ internal fun AllAppsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        if (editMode) "Atur posisi aplikasi · Selesai" else "Semua aplikasi",
-                        color = if (editMode) accent else Color.White,
+                        if (editMode) "Atur posisi aplikasi" else "Semua aplikasi",
+                        color = Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .weight(1f)
-                            .then(if (editMode) Modifier.clickable { editMode = false } else Modifier)
+                        modifier = Modifier.weight(1f)
                     )
+                    androidx.compose.material3.TextButton(onClick = { editMode = !editMode }) {
+                        Icon(if (editMode) Icons.Default.Check else Icons.Default.Edit, contentDescription = null, tint = accent)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (editMode) "Selesai" else "Edit", color = accent)
+                    }
                 }
             }
             AnimatedVisibility(
@@ -407,101 +407,22 @@ internal fun AllAppsScreen(
                                             onHide = { onHide(app.packageName) },
                                             showLabel = true,
                                             forceShowIcon = true,
-                                            enableContextMenu = !editMode,
-                                            iconSizeOverride = 42.dp
+                                            enableContextMenu = !editMode
                                         )
                                     }
                                 }
                             }
                         } else {
-                            val alphabeticalRows = remember(rows) {
-                                rows.filter { it is ListRow.Header || it is ListRow.Item }
-                                    .sortedWith(compareBy<ListRow> {
-                                        when (it) {
-                                            is ListRow.Header -> it.letter.toString().lowercase()
-                                            is ListRow.Item -> it.app.label.trim().lowercase()
-                                            else -> ""
-                                        }
-                                    })
-                            }
-                            LazyColumn(
-                                state = listState,
-                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                if (recentApps.isNotEmpty()) {
-                                    item(key = "recent_header") {
-                                        Text(
-                                            "RECENT",
-                                            color = accent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.4.sp,
-                                            modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
-                                        )
-                                    }
-                                    item(key = "recent_apps") {
-                                        LazyRow(
-                                            contentPadding = PaddingValues(end = 8.dp),
-                                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            items(recentAppsOldestFirst, key = { "recent_${it.packageName}" }) { app ->
-                                                Box(Modifier.width(72.dp).height(72.dp), contentAlignment = Alignment.Center) {
-                                                    FloatingAppIcon(
-                                                        app = app, settings = settings,
-                                                        onLaunch = { onLaunch(app.packageName) },
-                                                        onLongPress = { editMode = true },
-                                                        iconSize = 42.dp
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    item(key = "recent_divider") {
-                                        androidx.compose.material3.HorizontalDivider(
-                                            color = Color.White.copy(alpha = 0.16f),
-                                            modifier = Modifier.padding(top = 14.dp, bottom = 12.dp)
-                                        )
-                                    }
-                                }
-                                item(key = "alphabetical_header") {
-                                    Text(
-                                        "ALPHABETICAL  ·  A–Z",
-                                        color = accent,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.4.sp,
-                                        modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 8.dp)
-                                    )
-                                }
-                                items(alphabeticalRows, key = { "az_${it.key}" }) { row ->
-                                    when (row) {
-                                        is ListRow.Header -> Text(
-                                            row.letter.toString(),
-                                            color = accent,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(top = 14.dp, bottom = 4.dp, start = 2.dp)
-                                        )
-                                        is ListRow.Item -> {
-                                            val appIndex = alphabeticalRows.indexOf(row).coerceAtLeast(0)
-                                            val col = appIndex % 4
-                                            val horizontalStep = 82.dp
-                                            val x = 12.dp + horizontalStep * col
-                                            Box(Modifier.fillMaxWidth().height(76.dp)) {
-                                                FloatingAppIcon(
-                                                    app = row.app, settings = settings,
-                                                    onLaunch = { onLaunch(row.app.packageName) },
-                                                    onLongPress = { editMode = true },
-                                                    iconSize = 42.dp,
-                                                    modifier = Modifier.offset(x = x, y = 4.dp)
-                                                )
-                                            }
-                                        }
-                                        else -> Unit
-                                    }
-                                }
-                            }
+                            LoveShapeDrawer(
+                                apps = petalApps,
+                                favoritePackages = favorites,
+                                settings = settings,
+                                counts = counts,
+                                onLaunch = onLaunch,
+                                onToggleFavorite = onToggleFavorite,
+                                onHide = onHide,
+                                modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
+                            )
                         }
                     }
                 }

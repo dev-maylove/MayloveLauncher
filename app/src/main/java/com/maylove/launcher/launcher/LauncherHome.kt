@@ -80,11 +80,6 @@ fun LauncherHome(
 
     // Statistik pemakaian 7 hari, dipakai untuk urutan, saran, dan hanya jika aksesnya diberikan.
     val needsUsage = settings.sortByUsage || settings.suggestOftenUsed
-    val recentPackages by produceState(emptyList<String>(), screen, homeSignal) {
-        value = if (screen == Screen.AllApps) {
-            withContext(Dispatchers.IO) { UsageRepository(context).recentlyUsed(12) }
-        } else emptyList()
-    }
     val usage by produceState(emptyMap<String, Long>(), needsUsage, screen, homeSignal) {
         value = if (needsUsage) {
             withContext(Dispatchers.IO) { UsageRepository(context).weekly() }
@@ -222,7 +217,6 @@ fun LauncherHome(
                 // Drawer mengikuti urutan manual dari repository; sortir pemakaian
                 // hanya memengaruhi susunan Home/rekomendasi.
                 drawerApps = apps,
-                recentApps = recentPackages.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg } },
                 hasApps = apps.isNotEmpty(),
                 query = query,
                 onQueryChange = { query = it },

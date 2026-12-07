@@ -86,12 +86,8 @@ internal fun AppEntry(
     forceShowIcon: Boolean = false,
     /** Nonaktifkan menu tahan saat App Drawer sedang dalam mode drag-and-drop. */
     enableContextMenu: Boolean = true,
-    /** Callback khusus saat ikon ditekan lama, misalnya untuk masuk mode pengaturan. */
-    onLongPress: (() -> Unit)? = null,
     /** false = hanya ikon (tanpa nama), dipakai All Apps. */
-    showLabel: Boolean = true,
-    /** Ukuran ikon khusus untuk App Drawer tanpa mengubah ukuran di layar lain. */
-    iconSizeOverride: Dp? = null
+    showLabel: Boolean = true
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -100,7 +96,7 @@ internal fun AppEntry(
     val showIcon = forceShowIcon || !showLabel || settings.showIcons || large
     val scale = settings.textScale
     val nameSize = if (large) (20f * scale).sp else (15.5f * scale).sp
-    val iconSize: Dp = iconSizeOverride ?: if (large) 42.dp else if (!showLabel) 44.dp else 38.dp
+    val iconSize: Dp = if (large) 42.dp else if (!showLabel) 44.dp else 38.dp
     val rowPadV = if (large) 9.dp else if (!showLabel) 10.dp else 7.dp
     val rightAlign = settings.alignEnd && large && showLabel
 
@@ -152,10 +148,10 @@ internal fun AppEntry(
                         if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onLaunch()
                     },
-                    onLongClick = if (onLongPress != null || enableContextMenu) {
+                    onLongClick = if (enableContextMenu) {
                         {
                             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (onLongPress != null) onLongPress() else menuOpen = true
+                            menuOpen = true
                         }
                     } else null
                 )
@@ -275,35 +271,6 @@ private fun AppIcon(icon: ImageBitmap?, size: Dp) {
         if (icon != null) {
             Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(size))
         }
-    }
-}
-
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun FloatingAppIcon(
-    app: AppInfo,
-    settings: LauncherSettings,
-    onLaunch: () -> Unit,
-    onLongPress: () -> Unit,
-    modifier: Modifier = Modifier,
-    iconSize: Dp = 46.dp
-) {
-    val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
-        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName) }
-    }
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .size(64.dp)
-            .combinedClickable(
-                interactionSource = interaction, indication = null,
-                onClick = onLaunch, onLongClick = onLongPress
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        AppIcon(icon, iconSize)
     }
 }
 
