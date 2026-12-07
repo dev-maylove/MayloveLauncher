@@ -6,6 +6,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -207,22 +210,32 @@ internal fun HomeScreen(
                         )
                     }
                 } else {
-                    itemsIndexed(favoriteApps, key = { _, app -> app.packageName }) { index, app ->
-                        AppEntry(
-                            app = app,
-                            isFavorite = true,
-                            settings = settings,
-                            notificationCount = counts[app.packageName] ?: 0,
-                            large = true,
-                            forceShowIcon = true,
-                            onLaunch = { onLaunch(app.packageName) },
-                            onToggleFavorite = { onToggleFavorite(app.packageName) },
-                            onMove = { delta -> onMoveFavorite(app.packageName, delta) },
-                            onHide = { onHide(app.packageName) },
-                            modifier = Modifier
-                                .animateItem()
-                                .entrance(entering, index + 2)
-                        )
+                    // Favorit ditampilkan sebagai grid yang terpusat. Setiap sel memiliki
+                    // lebar sama, sehingga ikon dan label tidak terdorong atau terpotong di tepi.
+                    favoriteApps.chunked(4).forEachIndexed { rowIndex, rowApps ->
+                        item(key = "favorite-row-$rowIndex") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 7.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                rowApps.forEachIndexed { columnIndex, app ->
+                                    HomeAppTile(
+                                        app = app,
+                                        notificationCount = counts[app.packageName] ?: 0,
+                                        onLaunch = { onLaunch(app.packageName) },
+                                        onRemoveFavorite = { onToggleFavorite(app.packageName) },
+                                        onMove = { delta -> onMoveFavorite(app.packageName, delta) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .entrance(entering, rowIndex * 4 + columnIndex + 2)
+                                    )
+                                }
+                                repeat(4 - rowApps.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
                 }
             }

@@ -1,4 +1,9 @@
 package com.maylove.launcher.launcher
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.graphicsLayer
@@ -330,5 +335,93 @@ private fun uninstallApp(context: Context, packageName: String) {
         )
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "Tidak dapat mencopot aplikasi", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** Tile aplikasi Home: ikon dan label benar-benar di tengah, dengan ukuran adaptif dan aman dari clipping. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun HomeAppTile(
+    app: AppInfo,
+    notificationCount: Int,
+    onLaunch: () -> Unit,
+    onRemoveFavorite: () -> Unit,
+    onMove: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var menuOpen by remember { mutableStateOf(false) }
+    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
+        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName) }
+    }
+
+    Box(modifier.padding(horizontal = 1.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onLaunch,
+                    onLongClick = { menuOpen = true }
+                )
+                .padding(horizontal = 2.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(15.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (icon != null) {
+                    Image(
+                        bitmap = icon!!,
+                        contentDescription = app.label,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                    )
+                }
+                if (notificationCount > 0) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFF4D8D))
+                    )
+                }
+            }
+            Text(
+                text = app.label,
+                color = Color.White,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 27.dp)
+                    .padding(top = 5.dp)
+            )
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text("Hapus dari favorit") },
+                onClick = { menuOpen = false; onRemoveFavorite() }
+            )
+            DropdownMenuItem(
+                text = { Text("Pindah ke atas") },
+                onClick = { menuOpen = false; onMove(-1) }
+            )
+            DropdownMenuItem(
+                text = { Text("Pindah ke bawah") },
+                onClick = { menuOpen = false; onMove(1) }
+            )
+            DropdownMenuItem(
+                text = { Text("Info aplikasi") },
+                onClick = { menuOpen = false; openAppInfo(context, app.packageName) }
+            )
+        }
     }
 }
