@@ -1107,17 +1107,50 @@ private fun ProductivityPage(
         else Toast.makeText(context, "Izin admin tidak diberikan, Quick Lock tidak aktif", Toast.LENGTH_SHORT).show()
     }
 
+    // Notification Listener is special access, not a runtime permission. Android 13+ can
+    // additionally require the user to allow Restricted Settings from this app's App Info page.
+    fun hasNotificationAccess(): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+    var notificationAccessGranted by remember { mutableStateOf(hasNotificationAccess()) }
+    var showNotificationAccessHelp by remember { mutableStateOf(false) }
+
+    val appInfoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        notificationAccessGranted = hasNotificationAccess()
+        if (!notificationAccessGranted) showNotificationAccessHelp = true
+    }
+    val notificationSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        notificationAccessGranted = hasNotificationAccess()
+        if (!notificationAccessGranted) showNotificationAccessHelp = true
+    }
+
     fun needListenerAccess(): Boolean {
-        val granted = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-        if (!granted) {
-            Toast.makeText(
-                context,
-                "Aktifkan akses notifikasi untuk MaYlove Launcher, lalu kembali ke sini",
-                Toast.LENGTH_LONG
-            ).show()
-            safeStart(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        notificationAccessGranted = hasNotificationAccess()
+        if (!notificationAccessGranted) showNotificationAccessHelp = true
+        return !notificationAccessGranted
+    }
+
+    fun openAppInfoForRestrictedSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
         }
-        return !granted
+        try {
+            appInfoLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "Tidak dapat membuka Info Aplikasi", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun openNotificationListenerSettings() {
+        try {
+            notificationSettingsLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (_: Exception) {
+            Toast.makeText(context, "Pengaturan akses notifikasi tidak tersedia di perangkat ini", Toast.LENGTH_LONG).show()
+        }
     }
 
     fun needUsageAccess(): Boolean {
@@ -1153,13 +1186,22 @@ private fun ProductivityPage(
         SubPageHeader("Productivity", onBack)
 
         SectionHeader("Instant Access")
+        NavRow(
+            Icons.Outlined.Notifications,
+            "Notification Access",
+            if (notificationAccessGranted) "Aktif · akses notifikasi sudah diberikan" else "Belum aktif · ketuk untuk melihat panduan izin"
+        ) {
+            notificationAccessGranted = hasNotificationAccess()
+            if (notificationAccessGranted) openNotificationListenerSettings()
+            else showNotificationAccessHelp = true
+        }
         ToggleRow(
             Icons.Outlined.Notifications, "Home Screen Notifications",
             "Titik penanda di aplikasi yang punya notifikasi (butuh akses notifikasi)",
             checked = settings.homeScreenNotifications
-        ) {
-            settings.updateHomeScreenNotifications(it)
-            if (it) needListenerAccess()
+        ) { enabled ->
+            if (enabled && needListenerAccess()) settings.updateHomeScreenNotifications(false)
+            else settings.updateHomeScreenNotifications(enabled)
         }
         ToggleRow(
             Icons.Outlined.CalendarToday, "Calendar Preview",
@@ -1179,9 +1221,9 @@ private fun ProductivityPage(
             Icons.Outlined.PlayArrow, "Media Player",
             "Kartu lagu yang sedang diputar dengan tombol putar/jeda (butuh akses notifikasi)",
             checked = settings.mediaPlayer
-        ) {
-            settings.updateMediaPlayer(it)
-            if (it) needListenerAccess()
+        ) { enabled ->
+            if (enabled && needListenerAccess()) settings.updateMediaPlayer(false)
+            else settings.updateMediaPlayer(enabled)
         }
         ToggleRow(
             Icons.Outlined.MusicNote, "Music Apps",
@@ -1202,9 +1244,9 @@ private fun ProductivityPage(
             Icons.Outlined.Notifications, "Notification Summary",
             "Ringkasan jumlah notifikasi di Home; ketuk untuk membuka aplikasi teratas",
             checked = settings.notificationSummary
-        ) {
-            settings.updateNotificationSummary(it)
-            if (it) needListenerAccess()
+        ) { enabled ->
+            if (enabled && needListenerAccess()) settings.updateNotificationSummary(false)
+            else settings.updateNotificationSummary(enabled)
         }
 
         SectionHeader("App Organization")
@@ -1279,6 +1321,35 @@ private fun ProductivityPage(
             checked = settings.allowHaptic
         ) { settings.updateAllowHaptic(it) }
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (showNotificationAccessHelp) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showNotificationAccessHelp = false },
+            containerColor = SettingsCard,
+            title = { Text("Izinkan akses notifikasi", color = SettingsText) },
+            text = {
+                Text(
+                    "Android dapat memblokir Notification Access sebagai Restricted Settings, terutama jika aplikasi dipasang dari luar toko aplikasi. " +
+                        "Ini perlindungan Android. Buka Info Aplikasi MaYlove Launcher, tekan menu ⋮, lalu pilih Allow restricted settings. " +
+                        "Kembali ke sini, lalu buka Notification Access untuk mengaktifkannya. Launcher tidak dapat mengaktifkan izin ini sendiri.",
+                    color = SettingsMuted,
+                    fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showNotificationAccessHelp = false
+                    openAppInfoForRestrictedSettings()
+                }) { Text("Buka Info Aplikasi", color = SettingsAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showNotificationAccessHelp = false
+                    openNotificationListenerSettings()
+                }) { Text("Buka Akses Notifikasi", color = SettingsAccent) }
+            }
+        )
     }
 }
 
@@ -1415,7 +1486,7 @@ private val GuideSections = listOf(
     ),
     GuideSection(
         "Pemecahan masalah",
-        "Titik notifikasi tidak muncul: pastikan akses notifikasi aktif untuk MaYlove Launcher. " +
+        "Titik notifikasi tidak muncul: pastikan Notification Access aktif. Jika Android menampilkan App was denied access, buka Info Aplikasi > menu ⋮ > Allow restricted settings, lalu aktifkan Notification Access. " +
             "Quick Lock tidak bekerja: aktifkan lagi izin admin perangkat. " +
             "Tampilan terasa macet: Settings > Advanced > Restart MaYlove Launcher."
     )
