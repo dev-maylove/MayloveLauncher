@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -406,7 +408,7 @@ internal fun AllAppsScreen(
                                             showLabel = true,
                                             forceShowIcon = true,
                                             enableContextMenu = !editMode,
-                                            iconSizeOverride = 44.dp
+                                            iconSizeOverride = 42.dp
                                         )
                                     }
                                 }
@@ -444,24 +446,12 @@ internal fun AllAppsScreen(
                                             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
                                         ) {
                                             items(recentAppsOldestFirst, key = { "recent_${it.packageName}" }) { app ->
-                                                Column(
-                                                    Modifier.width(142.dp)
-                                                        .clip(RoundedCornerShape(16.dp))
-                                                        .background(Color(0x22FFFFFF))
-                                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                                ) {
-                                                    AppEntry(
-                                                        app = app,
-                                                        isFavorite = app.packageName in favorites,
-                                                        settings = settings,
-                                                        notificationCount = counts[app.packageName] ?: 0,
-                                                        large = false,
+                                                Box(Modifier.width(72.dp).height(72.dp), contentAlignment = Alignment.Center) {
+                                                    FloatingAppIcon(
+                                                        app = app, settings = settings,
                                                         onLaunch = { onLaunch(app.packageName) },
-                                                        onToggleFavorite = { onToggleFavorite(app.packageName) },
-                                                        onHide = { onHide(app.packageName) },
                                                         onLongPress = { editMode = true },
-                                                        showLabel = true,
-                                                        iconSizeOverride = 44.dp
+                                                        iconSize = 42.dp
                                                     )
                                                 }
                                             }
@@ -493,19 +483,21 @@ internal fun AllAppsScreen(
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(top = 14.dp, bottom = 4.dp, start = 2.dp)
                                         )
-                                        is ListRow.Item -> AppEntry(
-                                            app = row.app,
-                                            isFavorite = row.app.packageName in favorites,
-                                            settings = settings,
-                                            notificationCount = counts[row.app.packageName] ?: 0,
-                                            large = false,
-                                            onLaunch = { onLaunch(row.app.packageName) },
-                                            onToggleFavorite = { onToggleFavorite(row.app.packageName) },
-                                            onHide = { onHide(row.app.packageName) },
-                                            onLongPress = { editMode = true },
-                                            showLabel = true,
-                                            iconSizeOverride = 44.dp
-                                        )
+                                        is ListRow.Item -> {
+                                            val appIndex = alphabeticalRows.indexOf(row).coerceAtLeast(0)
+                                            val col = appIndex % 4
+                                            val horizontalStep = 82.dp
+                                            val x = 12.dp + horizontalStep * col
+                                            Box(Modifier.fillMaxWidth().height(76.dp)) {
+                                                FloatingAppIcon(
+                                                    app = row.app, settings = settings,
+                                                    onLaunch = { onLaunch(row.app.packageName) },
+                                                    onLongPress = { editMode = true },
+                                                    iconSize = 42.dp,
+                                                    modifier = Modifier.offset(x = x, y = 4.dp)
+                                                )
+                                            }
+                                        }
                                         else -> Unit
                                     }
                                 }

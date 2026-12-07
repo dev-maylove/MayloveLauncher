@@ -278,6 +278,35 @@ private fun AppIcon(icon: ImageBitmap?, size: Dp) {
     }
 }
 
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun FloatingAppIcon(
+    app: AppInfo,
+    settings: LauncherSettings,
+    onLaunch: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 46.dp
+) {
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
+        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName) }
+    }
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(64.dp)
+            .combinedClickable(
+                interactionSource = interaction, indication = null,
+                onClick = onLaunch, onLongClick = onLongPress
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        AppIcon(icon, iconSize)
+    }
+}
+
 /** Bayangan teks halus agar nama aplikasi tetap terbaca di atas wallpaper terang. */
 private val LabelStyle = TextStyle(shadow = Shadow(Color(0x59000000), Offset(0f, 2f), 8f))
 
