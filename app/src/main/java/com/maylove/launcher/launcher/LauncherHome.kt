@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.buildRows
+import com.maylove.launcher.apps.RecentAppsStore
+import com.maylove.launcher.apps.recentThenAlphabetical
 import com.maylove.launcher.apps.orderedFavorites
 
 import com.maylove.launcher.notifications.NotificationCounts
@@ -89,6 +91,11 @@ fun LauncherHome(
         // sortedByDescending stabil: di dalam tiap huruf, yang paling sering dipakai tampil lebih dulu.
         if (settings.sortByUsage && usage.isNotEmpty()) apps.sortedByDescending { usage[it.packageName] ?: 0L } else apps
     }
+
+    // Urutan drawer: aplikasi terbaru dibuka dulu, lalu A-Z. Dimuat ulang saat berpindah layar
+    // agar susunan tidak melompat selagi pengguna membuka aplikasi.
+    val recents = remember(screen, homeSignal) { RecentAppsStore(context).load() }
+    val drawerOrder = remember(apps, recents) { recentThenAlphabetical(apps, recents) }
 
     val favoriteSet = remember(favorites) { favorites.toSet() }
     val favoriteApps = remember(apps, favorites) { orderedFavorites(apps, favorites) }
@@ -217,6 +224,7 @@ fun LauncherHome(
                 // Drawer mengikuti urutan manual dari repository; sortir pemakaian
                 // hanya memengaruhi susunan Home/rekomendasi.
                 drawerApps = apps,
+                displayApps = drawerOrder,
                 hasApps = apps.isNotEmpty(),
                 query = query,
                 onQueryChange = { query = it },
@@ -276,6 +284,7 @@ internal fun launchApp(context: Context, packageName: String) {
         }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launch)
+        RecentAppsStore(context).record(packageName)
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "Aplikasi sudah tidak tersedia", Toast.LENGTH_SHORT).show()
     } catch (_: SecurityException) {

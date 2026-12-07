@@ -94,6 +94,7 @@ import kotlinx.coroutines.launch
 internal fun AllAppsScreen(
     rows: List<ListRow>,
     drawerApps: List<com.maylove.launcher.apps.AppInfo>,
+    displayApps: List<com.maylove.launcher.apps.AppInfo> = drawerApps,
     hasApps: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -414,7 +415,7 @@ internal fun AllAppsScreen(
                             }
                         } else {
                             LoveShapeDrawer(
-                                apps = petalApps,
+                                apps = displayApps,
                                 favoritePackages = favorites,
                                 settings = settings,
                                 counts = counts,
