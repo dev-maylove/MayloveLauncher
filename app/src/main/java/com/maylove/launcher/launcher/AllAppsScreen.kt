@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -313,7 +314,7 @@ internal fun AllAppsScreen(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                     )
                                 }
-                                gridItems(petalApps, key = { it.packageName }) { app ->
+                                gridItems(petalApps, key = { app -> app.packageName }) { app ->
                                     val isDragging = draggedPackage == app.packageName
                                     Column(
                                         Modifier
