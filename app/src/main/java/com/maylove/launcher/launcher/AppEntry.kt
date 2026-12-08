@@ -22,8 +22,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.mutableIntStateOf
+import android.os.Build
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.Uri
 import android.provider.Settings
 import android.util.LruCache
@@ -119,13 +125,13 @@ internal fun AppEntry(
         label = "entry-glow"
     )
 
-    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, showIcon) {
+    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, showIcon, IconCache.styleVersion) {
         if (!showIcon) {
             value = null
             return@produceState
         }
         value = withContext(Dispatchers.IO) {
-            IconCache.get(context, app.packageName)
+            IconCache.get(context, app.packageName, app.activityName)
         }
     }
 
@@ -293,22 +299,55 @@ private fun NotificationDot(color: Color, modifier: Modifier = Modifier) {
     )
 }
 
+/** Warna ikon tema: [background] mengisi layer latar, [foreground] mewarnai layer monochrome. */
+internal data class ThemedIconStyle(val background: Int, val foreground: Int)
+
 /** Cache ikon di memori. Harus dibersihkan saat paket berubah, supaya ikon hasil update tidak basi. */
 internal object IconCache {
     private val cache = LruCache<String, ImageBitmap>(96)
+    private var themed: ThemedIconStyle? = null
+
+    /** Dibaca sebagai key di Compose agar ikon dimuat ulang saat gaya ikon tema berubah. */
+    var styleVersion by mutableIntStateOf(0)
+        private set
 
     fun clear() = cache.evictAll()
 
-    fun get(context: Context, packageName: String): ImageBitmap? {
+    /** Aktifkan/nonaktifkan ikon tema. Null = ikon asli aplikasi. */
+    fun setThemedStyle(style: ThemedIconStyle?) {
+        if (style == themed) return
+        themed = style
+        cache.evictAll()
+        styleVersion++
+    }
+
+    fun get(context: Context, packageName: String, activityName: String? = null): ImageBitmap? {
         cache.get(packageName)?.let { return it }
+        val style = themed
         return try {
-            val drawable = context.packageManager.getApplicationIcon(packageName)
+            val pm = context.packageManager
+            // Ikon milik activity launcher lebih tepat; jatuh ke ikon aplikasi bila tidak ada.
+            val original = activityName
+                ?.let { runCatching { pm.getActivityIcon(ComponentName(packageName, it)) }.getOrNull() }
+                ?: pm.getApplicationIcon(packageName)
+            val drawable = themedDrawable(original, style) ?: original
             val bmp = drawable.toBitmap(192, 192).asImageBitmap()
-            cache.put(packageName, bmp)
+            // Jangan simpan hasil yang dibuat dengan gaya lama.
+            if (style == themed) cache.put(packageName, bmp)
             bmp
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** Layer monochrome ikon aplikasi diwarnai, di atas latar polos; mask ikon tetap dari sistem. */
+    private fun themedDrawable(drawable: Drawable, style: ThemedIconStyle?): Drawable? {
+        if (style == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val mono = (drawable as? AdaptiveIconDrawable)?.monochrome ?: return null
+        // Salin agar state drawable milik aplikasi lain tidak ikut berubah warna.
+        val tinted = (mono.constantState?.newDrawable() ?: mono).mutate()
+        tinted.setTint(style.foreground)
+        return AdaptiveIconDrawable(ColorDrawable(style.background), tinted)
     }
 }
 
@@ -352,8 +391,8 @@ internal fun HomeAppTile(
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
-    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
-        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName) }
+    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, IconCache.styleVersion) {
+        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName, app.activityName) }
     }
 
     Box(modifier.padding(horizontal = 1.dp)) {
@@ -370,8 +409,7 @@ internal fun HomeAppTile(
         ) {
             Box(
                 modifier = Modifier
-                    .size(58.dp)
-                    .clip(RoundedCornerShape(15.dp)),
+                    .size(58.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (icon != null) {

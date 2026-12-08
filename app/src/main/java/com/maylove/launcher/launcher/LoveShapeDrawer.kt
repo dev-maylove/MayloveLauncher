@@ -600,8 +600,8 @@ private fun FlowerAppIcon(
     val haptic = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
-    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
-        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName) }
+    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, IconCache.styleVersion) {
+        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName, app.activityName) }
     }
     val shape = remember { RoundedCornerShape(16.dp) }
 

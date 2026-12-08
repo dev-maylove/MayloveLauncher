@@ -28,7 +28,8 @@ class AppRepository(private val context: Context) {
                 else AppInfo(
                     label = label,
                     packageName = info.packageName,
-                    isSystemApp = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    isSystemApp = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    activityName = resolve.activityInfo.name
                 )
             }
             .distinctBy { it.packageName }

@@ -20,7 +20,7 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 - **Tema**: Ready-Made, editor (aksen, gradien, redup), My Themes, bagikan/impor sebagai teks.
 - **Wallpaper**: prosedural per kategori, diterapkan ke wallpaper sistem (izin `SET_WALLPAPER`).
 - **Widget**: host Android penuh (pilih → bind → konfigurasi → tampilkan/hapus) lewat Settings → Productivity → Manage Widgets.
-- **Pengaturan tampilan**: rata kiri/kanan, ikon on/off, skala teks, haptik, rotasi Home, persen baterai.
+- **Pengaturan tampilan**: rata kiri/kanan, ikon tema (monochrome, Android 13+), ikon on/off, skala teks, haptik, rotasi Home, persen baterai.
 - **Productivity / Digital Wellbeing**:
   - Home Screen Notifications (titik), Calendar Preview, Media Player + Music Apps, Usage Breaker, Notification Summary, Suggest / Sort by Usage, Hide Apps, Smart Search (baris web), MaYlove Button (FAB), Quick Lock (device admin force-lock saja), Backup & Restore (JSON).
 - **Privasi**: tidak memakai `QUERY_ALL_PACKAGES`; Notification Listener hanya menghitung jumlah per paket; tidak ada analytics/iklan/server.
@@ -59,12 +59,13 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 | (tanpa QUERY_ALL_PACKAGES) | Daftar app lewat `<queries>` + intent launcher |
 | REQUEST_DELETE_PACKAGES | Dialog copot |
 | SET_WALLPAPER | Wallpaper prosedural |
+| WRITE_SETTINGS | Akses khusus; pengguna mengaktifkannya sendiri di Settings |
 | READ_CALENDAR | Calendar Preview (diminta saat diaktifkan) |
 | PACKAGE_USAGE_STATS | Suggest / Sort by Usage, Usage Breaker (akses khusus Settings) |
 | Notification Listener | Titik notifikasi + Media Player (hanya setelah pengguna mengizinkan) |
 | Device Admin (force-lock) | Quick Lock (hanya kunci layar) |
 
-## Batasan residual (6 Des 2026)
+## Batasan residual (diperbarui 8 Des 2026)
 
 1. Belum diverifikasi compile/run di perangkat di lingkungan audit ini (tidak ada Android SDK). Wajib jalankan unit test + assemble + uji manual izin.
 2. Gesture swipe kustom (up/down/left) dan long-press Settings belum diimplementasikan.
@@ -73,15 +74,11 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 5. Tidak ada Gradle Wrapper di arsip; tidak ada UI/instrumentation test.
 6. Quick Lock (`lockNow`) pada beberapa perangkat dapat meminta PIN/pola (bukan biometrik) saat pertama kali.
 
-## Dokumentasi audit
+## Dokumentasi
 
-- `docs/APP_DRAWER_DRAG_DROP_AUDIT.md` — audit dan implementasi drag-and-drop App Drawer.
-
-Lihat folder `docs/`:
-
-- `AUDIT_2026-12-06.md` — audit terkini
-- `AUDIT_2026-12-05.md` — putaran fitur Productivity + AlphabetIndex
-- Audit sebelumnya dan catatan perbaikan
+- [`CHANGELOG.md`](CHANGELOG.md) — riwayat perubahan per versi.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — struktur proyek dan alur utama.
+- [`docs/README.md`](docs/README.md) — indeks referensi fitur dan arsip audit.
 
 ## Keamanan
 

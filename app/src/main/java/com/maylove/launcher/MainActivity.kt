@@ -26,10 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.lifecycleScope
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.AppRepository
 import com.maylove.launcher.launcher.IconCache
+import com.maylove.launcher.launcher.ThemedIconStyle
 import com.maylove.launcher.launcher.LauncherHome
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
@@ -96,6 +98,16 @@ class MainActivity : ComponentActivity() {
                 } else {
                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
+            }
+            // Ikon tema: layer monochrome diwarnai aksen tema (Android 13+).
+            LaunchedEffect(settings.themedIcons, settings.themeAccent) {
+                val accent = settings.themeAccent or 0xFF000000.toInt()
+                IconCache.setThemedStyle(
+                    if (settings.themedIcons) ThemedIconStyle(
+                        background = ColorUtils.blendARGB(0xFF0B0B12.toInt(), accent, 0.18f),
+                        foreground = ColorUtils.blendARGB(accent, Color.WHITE, 0.25f)
+                    ) else null
+                )
             }
             val visibleApps = remember(allApps, hidden) { allApps.filter { it.packageName !in hidden } }
             val hiddenApps = remember(allApps, hidden) { allApps.filter { it.packageName in hidden } }

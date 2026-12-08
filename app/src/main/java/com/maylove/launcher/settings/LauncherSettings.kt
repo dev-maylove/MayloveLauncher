@@ -35,6 +35,9 @@ class LauncherSettings(context: Context) {
         private set
     var iconOpacity by mutableFloatStateOf(prefs.getFloat(KEY_ICON_OPACITY, 1f))
         private set
+    // Ikon tema: warnai layer monochrome ikon aplikasi (Android 13+).
+    var themedIcons by mutableStateOf(prefs.getBoolean(KEY_THEMED_ICONS, false))
+        private set
 
     // Tema aktif
     var themeAccent by mutableIntStateOf(prefs.getInt(KEY_THEME_ACCENT, DEFAULT_ACCENT))
@@ -120,6 +123,7 @@ class LauncherSettings(context: Context) {
     fun updateWallpaperBrightness(v: Float) { wallpaperBrightness = v.coerceIn(0.35f, 1.5f); prefs.edit().putFloat(KEY_WALLPAPER_BRIGHTNESS, wallpaperBrightness).apply() }
     fun updateWallpaperParallax(v: Boolean) { wallpaperParallax = v; prefs.edit().putBoolean(KEY_WALLPAPER_PARALLAX, v).apply() }
     fun updateWallpaperMotion(v: Boolean) { wallpaperMotion = v; prefs.edit().putBoolean(KEY_WALLPAPER_MOTION, v).apply() }
+    fun updateThemedIcons(v: Boolean) { themedIcons = v; prefs.edit().putBoolean(KEY_THEMED_ICONS, v).apply() }
     fun updateIconOpacity(v: Float) { iconOpacity = v.coerceIn(0.25f, 1f); prefs.edit().putFloat(KEY_ICON_OPACITY, iconOpacity).apply() }
 
     fun updateThemeAccent(v: Int) { themeAccent = v; persistTheme() }
@@ -224,6 +228,7 @@ class LauncherSettings(context: Context) {
         const val KEY_WALLPAPER_PARALLAX = "wallpaper_parallax"
         const val KEY_WALLPAPER_MOTION = "wallpaper_motion"
         const val KEY_ICON_OPACITY = "icon_opacity"
+        const val KEY_THEMED_ICONS = "themed_icons"
         const val KEY_THEME_ACCENT = "theme_accent"
         const val KEY_THEME_TOP = "theme_top"
         const val KEY_THEME_BOTTOM = "theme_bottom"

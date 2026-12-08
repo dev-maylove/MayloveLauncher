@@ -18,9 +18,6 @@
     <!-- Dipakai untuk membuka dialog "Copot pemasangan" dari menu aplikasi. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
-    <!-- Akses jaringan untuk fitur online seperti wallpaper dan konten berbasis internet. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-
     <!--
         Izin khusus untuk mengubah pengaturan sistem yang diizinkan Android.
         Pengguna tetap harus mengaktifkannya secara manual melalui Settings.
@@ -46,6 +43,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:theme="@style/AppTheme"
+        android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true">
 
         <activity

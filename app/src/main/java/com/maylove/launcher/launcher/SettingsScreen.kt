@@ -1078,6 +1078,9 @@ private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) 
         Slider(value = settings.wallpaperBrightness, onValueChange = settings::updateWallpaperBrightness, valueRange = .35f..1.5f)
         Text("Transparansi ikon  ${(settings.iconOpacity * 100).toInt()}%", color = SettingsMuted, fontSize = 12.sp)
         Slider(value = settings.iconOpacity, onValueChange = settings::updateIconOpacity, valueRange = .25f..1f)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            SettingsSwitchRow("Ikon tema", "Warnai ikon aplikasi yang mendukung monochrome dengan warna tema", settings.themedIcons, settings::updateThemedIcons)
+        }
         SettingsSwitchRow("Animasi wallpaper", "Gerakan cahaya lembut di latar launcher", settings.wallpaperMotion, settings::updateWallpaperMotion)
         SettingsSwitchRow("Parallax sensor", "Latar mengikuti kemiringan perangkat", settings.wallpaperParallax, settings::updateWallpaperParallax)
         if (settings.customWallpaperUri != null || settings.wallpaperPreset >= 0) {
