@@ -240,7 +240,8 @@ internal fun HomeScreen(
                                         onMove = { delta -> onMoveFavorite(app.packageName, delta) },
                                         modifier = Modifier
                                             .weight(1f)
-                                            .entrance(entering, rowIndex * 4 + columnIndex + 2)
+                                            .entrance(entering, rowIndex * 4 + columnIndex + 2),
+                                        iconOpacity = settings.iconOpacity
                                     )
                                 }
                                 repeat(4 - rowApps.size) { Spacer(Modifier.weight(1f)) }

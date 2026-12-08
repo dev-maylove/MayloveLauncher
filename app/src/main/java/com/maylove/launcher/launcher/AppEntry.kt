@@ -347,7 +347,8 @@ internal fun HomeAppTile(
     onLaunch: () -> Unit,
     onRemoveFavorite: () -> Unit,
     onMove: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconOpacity: Float = 1f
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -377,7 +378,7 @@ internal fun HomeAppTile(
                     Image(
                         bitmap = icon!!,
                         contentDescription = app.label,
-                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = settings.iconOpacity },
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = iconOpacity.coerceIn(0.25f, 1f) },
                         contentScale = androidx.compose.ui.layout.ContentScale.Fit
                     )
                 }

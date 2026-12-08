@@ -24,6 +24,8 @@ import android.content.ActivityNotFoundException
 import android.app.SearchManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -83,6 +85,7 @@ import com.maylove.launcher.apps.ListRow
 import com.maylove.launcher.apps.SectionKind
 import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /**
  * App drawer — Flower Petal Interface.
@@ -117,6 +120,7 @@ internal fun AllAppsScreen(
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(true) }
+    var drawerReveal by remember { mutableStateOf(false) }
     val editMode = false // App Drawer tidak lagi memakai tombol Edit.
 
     // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
@@ -158,6 +162,16 @@ internal fun AllAppsScreen(
 
     LaunchedEffect(focusSearch) {
         if (focusSearch) focusSearchField()
+    }
+
+    // Premium drawer entrance: the glass flower field rises and blooms as one layer,
+    // then LoveShapeDrawer performs its own per-petal staggered reveal.
+    LaunchedEffect(searching, drawerApps.size) {
+        drawerReveal = false
+        if (!searching && drawerApps.isNotEmpty()) {
+            delay(72)
+            drawerReveal = true
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -413,16 +427,30 @@ internal fun AllAppsScreen(
                                 }
                             }
                         } else {
-                            LoveShapeDrawer(
-                                apps = petalApps,
-                                favoritePackages = favorites,
-                                settings = settings,
-                                counts = counts,
-                                onLaunch = onLaunch,
-                                onToggleFavorite = onToggleFavorite,
-                                onHide = onHide,
-                                modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
-                            )
+                            AnimatedVisibility(
+                                visible = drawerReveal,
+                                enter = fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.90f,
+                                        animationSpec = tween(560, easing = FastOutSlowInEasing)
+                                    ) +
+                                    slideInVertically(
+                                        initialOffsetY = { height -> height / 11 },
+                                        animationSpec = tween(520, easing = FastOutSlowInEasing)
+                                    ),
+                                exit = fadeOut(animationSpec = tween(150))
+                            ) {
+                                LoveShapeDrawer(
+                                    apps = petalApps,
+                                    favoritePackages = favorites,
+                                    settings = settings,
+                                    counts = counts,
+                                    onLaunch = onLaunch,
+                                    onToggleFavorite = onToggleFavorite,
+                                    onHide = onHide,
+                                    modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
