@@ -162,12 +162,7 @@ internal fun AllAppsScreen(
 
     Box(Modifier.fillMaxSize()) {
         // Wallpaper default yang sama dengan Home untuk transisi launcher yang konsisten.
-        Image(
-            painter = painterResource(R.drawable.maylove_default_wallpaper),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        LauncherWallpaperBackground(settings, Modifier.fillMaxSize())
         Box(
             Modifier
                 .fillMaxSize()

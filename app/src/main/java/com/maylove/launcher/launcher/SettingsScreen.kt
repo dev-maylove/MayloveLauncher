@@ -243,6 +243,7 @@ fun SettingsScreen(
                     }
                 )
                 SettingsPage.ThemesWallpaper -> WallpaperPickerPage(
+                    settings = settings,
                     onBack = { page = SettingsPage.ThemesEdit }
                 )
                 SettingsPage.Help -> HelpFeedbackPage(
@@ -973,8 +974,20 @@ private fun ToolbarIcon(icon: ImageVector, onClick: () -> Unit) {
 private data class WallpaperCategory(val name: String, val colors: List<Color>)
 
 @Composable
-private fun WallpaperPickerPage(onBack: () -> Unit) {
+private fun WallpaperPickerPage(settings: com.maylove.launcher.settings.LauncherSettings, onBack: () -> Unit) {
     val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                settings.updateWallpaperUri(uri.toString())
+            }.onSuccess {
+                Toast.makeText(context, "Wallpaper foto berhasil disimpan", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "Tidak dapat menyimpan akses foto", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val categories = listOf(
@@ -1010,18 +1023,7 @@ private fun WallpaperPickerPage(onBack: () -> Unit) {
                 .clip(RoundedCornerShape(22.dp))
                 .background(SettingsCard)
                 .clickable {
-                    try {
-                        // Buka picker / pengaturan wallpaper sistem
-                        context.startActivity(Intent(Intent.ACTION_SET_WALLPAPER))
-                    } catch (_: Exception) {
-                        try {
-                            context.startActivity(
-                                Intent(Intent.ACTION_PICK).apply { type = "image/*" }
-                            )
-                        } catch (_: Exception) {
-                            Toast.makeText(context, "Cannot open photo picker", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    photoPicker.launch(arrayOf("image/*"))
                 }
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1036,11 +1038,32 @@ private fun WallpaperPickerPage(onBack: () -> Unit) {
                 Icon(Icons.Outlined.Image, null, tint = PinkBtnDark)
             }
             Spacer(Modifier.width(14.dp))
-            Text("Choose From Your Photos", color = SettingsText, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text("Pilih Foto dari Galeri", color = SettingsText, fontSize = 16.sp, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SettingsMuted)
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (settings.customWallpaperUri == null) "Menggunakan wallpaper bawaan MaYLove"
+            else "Wallpaper foto pribadi sedang aktif",
+            color = SettingsMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        if (settings.customWallpaperUri != null) {
+            Text(
+                "Kembalikan wallpaper bawaan",
+                color = SettingsAccent,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .clickable {
+                        settings.updateWallpaperUri(null)
+                        Toast.makeText(context, "Wallpaper bawaan dipulihkan", Toast.LENGTH_SHORT).show()
+                    }
+                    .padding(horizontal = 4.dp, vertical = 10.dp)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),

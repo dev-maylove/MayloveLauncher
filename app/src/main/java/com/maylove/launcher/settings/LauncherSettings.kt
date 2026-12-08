@@ -20,6 +20,10 @@ class LauncherSettings(context: Context) {
     var textScale by mutableFloatStateOf(prefs.getFloat(KEY_TEXT_SCALE, 1f))
         private set
 
+    // Wallpaper pilihan pengguna; null berarti memakai artwork bawaan MaYLove.
+    var customWallpaperUri by mutableStateOf(prefs.getString(KEY_WALLPAPER_URI, null))
+        private set
+
     // Tema aktif
     var themeAccent by mutableIntStateOf(prefs.getInt(KEY_THEME_ACCENT, DEFAULT_ACCENT))
         private set
@@ -94,6 +98,11 @@ class LauncherSettings(context: Context) {
         private set
 
     fun updateSmartSearch(v: Boolean) { smartSearch = v; prefs.edit().putBoolean(KEY_SMART_SEARCH, v).apply() }
+
+    fun updateWallpaperUri(uri: String?) {
+        customWallpaperUri = uri
+        prefs.edit().putString(KEY_WALLPAPER_URI, uri).apply()
+    }
 
     fun updateThemeAccent(v: Int) { themeAccent = v; persistTheme() }
     fun updateThemeDim(v: Float) { themeDim = v.coerceIn(0f, 0.9f); persistTheme() }
@@ -190,6 +199,7 @@ class LauncherSettings(context: Context) {
     }
 
     private companion object {
+        const val KEY_WALLPAPER_URI = "custom_wallpaper_uri"
         const val KEY_THEME_ACCENT = "theme_accent"
         const val KEY_THEME_TOP = "theme_top"
         const val KEY_THEME_BOTTOM = "theme_bottom"

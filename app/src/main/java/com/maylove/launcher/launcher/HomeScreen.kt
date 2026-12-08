@@ -135,12 +135,7 @@ internal fun HomeScreen(
             }
     ) {
         // Wallpaper bawaan MaYLove: ditanam di APK, sehingga langsung tampil pada instalasi baru.
-        Image(
-            painter = painterResource(R.drawable.maylove_default_wallpaper),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        LauncherWallpaperBackground(settings, Modifier.fillMaxSize())
         // Scrim tema menjaga keterbacaan teks tanpa menutupi artwork wallpaper.
         Box(
             Modifier
