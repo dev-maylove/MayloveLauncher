@@ -1,6 +1,6 @@
 # Gradle update - 7 December 2026
 
-- Updated both Android CI jobs from Gradle 8.9 to Gradle 8.14.4.
+- Updated both Android CI jobs from Gradle 8.9 to Gradle 9.9.3.
 - Kept Android Gradle Plugin 8.7.3 and Kotlin 2.0.21 unchanged to avoid an unrelated toolchain migration.
 - JDK 17 remains the CI runtime.
 

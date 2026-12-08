@@ -427,29 +427,34 @@ internal fun AllAppsScreen(
                                 }
                             }
                         } else {
-                            AnimatedVisibility(
-                                visible = drawerReveal,
-                                enter = fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing)) +
-                                    scaleIn(
-                                        initialScale = 0.90f,
-                                        animationSpec = tween(560, easing = FastOutSlowInEasing)
-                                    ) +
-                                    slideInVertically(
-                                        initialOffsetY = { height -> height / 11 },
-                                        animationSpec = tween(520, easing = FastOutSlowInEasing)
-                                    ),
-                                exit = fadeOut(animationSpec = tween(150))
-                            ) {
-                                LoveShapeDrawer(
-                                    apps = petalApps,
-                                    favoritePackages = favorites,
-                                    settings = settings,
-                                    counts = counts,
-                                    onLaunch = onLaunch,
-                                    onToggleFavorite = onToggleFavorite,
-                                    onHide = onHide,
-                                    modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
-                                )
+                            // AnimatedVisibility is hosted inside ColumnScope to satisfy
+                            // the scope-specific Compose overload while retaining the drawer animation.
+                            Column(Modifier.fillMaxSize()) {
+                                AnimatedVisibility(
+                                    visible = drawerReveal,
+                                    modifier = Modifier.fillMaxSize(),
+                                    enter = fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing)) +
+                                        scaleIn(
+                                            initialScale = 0.90f,
+                                            animationSpec = tween(560, easing = FastOutSlowInEasing)
+                                        ) +
+                                        slideInVertically(
+                                            initialOffsetY = { height -> height / 11 },
+                                            animationSpec = tween(520, easing = FastOutSlowInEasing)
+                                        ),
+                                    exit = fadeOut(animationSpec = tween(150))
+                                ) {
+                                    LoveShapeDrawer(
+                                        apps = petalApps,
+                                        favoritePackages = favorites,
+                                        settings = settings,
+                                        counts = counts,
+                                        onLaunch = onLaunch,
+                                        onToggleFavorite = onToggleFavorite,
+                                        onHide = onHide,
+                                        modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }
