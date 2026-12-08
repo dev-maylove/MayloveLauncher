@@ -303,7 +303,7 @@ internal object IconCache {
         cache.get(packageName)?.let { return it }
         return try {
             val drawable = context.packageManager.getApplicationIcon(packageName)
-            val bmp = drawable.toBitmap(128, 128).asImageBitmap()
+            val bmp = drawable.toBitmap(192, 192).asImageBitmap()
             cache.put(packageName, bmp)
             bmp
         } catch (_: Exception) {

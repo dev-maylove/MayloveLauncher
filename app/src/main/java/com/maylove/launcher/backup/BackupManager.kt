@@ -46,6 +46,8 @@ object BackupManager {
     @Suppress("UNCHECKED_CAST")
     fun import(context: Context, text: String): Boolean {
         val ops = mutableListOf<Op>()
+        // Hanya berkas yang benar-benar ada di cadangan yang boleh ditimpa; sisanya dibiarkan utuh.
+        val presentFiles = mutableSetOf<String>()
         try {
             val root = JSONObject(text)
             if (root.optString("app") != APP_ID) return false
@@ -53,6 +55,7 @@ object BackupManager {
             val data = root.getJSONObject("data")
             for (name in FILES) {
                 val file = data.optJSONObject(name) ?: continue
+                presentFiles.add(name)
                 for (key in file.keys()) {
                     val entry = file.getJSONObject(key)
                     val value: Any = when (val type = entry.getString("t")) {
@@ -74,7 +77,7 @@ object BackupManager {
             return false
         }
 
-        for (name in FILES) {
+        for (name in FILES.filter { it in presentFiles }) {
             val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
             for (op in ops.filter { it.file == name }) {
                 when (op.type) {
