@@ -71,6 +71,19 @@
         </activity>
 
         <service
+            android:name=".launcher.MayLoveLiveWallpaperService"
+            android:label="MaYLove Aurora Live Wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/maylove_live_wallpaper" />
+        </service>
+
+        <service
             android:name=".notifications.LauncherNotificationListener"
             android:label="@string/notification_listener_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"

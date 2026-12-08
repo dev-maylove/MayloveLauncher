@@ -25,6 +25,8 @@ import android.content.pm.PackageManager
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.content.ComponentName
+import android.app.WallpaperManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -105,6 +107,12 @@ import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material3.Icon
+import android.graphics.BitmapFactory
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -971,141 +979,175 @@ private fun ToolbarIcon(icon: ImageVector, onClick: () -> Unit) {
 
 // ---- Choose Wallpaper ----
 
-private data class WallpaperCategory(val name: String, val colors: List<Color>)
+private data class WallpaperCategory(val name: String, val colors: List<Color>, val style: String)
 
 @Composable
-private fun WallpaperPickerPage(settings: com.maylove.launcher.settings.LauncherSettings, onBack: () -> Unit) {
+private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) {
     val context = LocalContext.current
+    var pendingUri by remember { mutableStateOf<String?>(null) }
+    var previewIndex by remember { mutableStateOf<Int?>(null) }
+    var previewPhoto by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                settings.updateWallpaperUri(uri.toString())
-            }.onSuccess {
-                Toast.makeText(context, "Wallpaper foto berhasil disimpan", Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Toast.makeText(context, "Tidak dapat menyimpan akses foto", Toast.LENGTH_SHORT).show()
-            }
-        }
+        if (uri != null) { pendingUri = uri.toString(); previewPhoto = true }
     }
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    val categories = listOf(
-        WallpaperCategory("Abstract", listOf(Color(0xFF1A1A1A), Color(0xFF444444))),
-        WallpaperCategory("Animals", listOf(Color(0xFF3E2723), Color(0xFFFF8A65))),
-        WallpaperCategory("Anime", listOf(Color(0xFF1B5E20), Color(0xFFAED581))),
-        WallpaperCategory("Cyberpunk", listOf(Color(0xFF4A148C), Color(0xFFE040FB))),
-        WallpaperCategory("Design", listOf(Color(0xFF3E2723), Color(0xFF8D6E63))),
-        WallpaperCategory("Dreamscapes", listOf(Color(0xFF01579B), Color(0xFF81D4FA))),
-        WallpaperCategory("Fantasy", listOf(Color(0xFF311B92), Color(0xFF7C4DFF))),
-        WallpaperCategory("Fluid", listOf(Color(0xFF0D47A1), Color(0xFF42A5F5)))
-    )
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp)
-    ) {
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "Choose Wallpaper",
-            color = SettingsAccent,
-            fontSize = 26.sp,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 28.dp)
+    val categories = remember {
+        listOf(
+            WallpaperCategory("Aurora", listOf(Color(0xFF120C2C), Color(0xFF542C91)), "Aurora · Premium"),
+            WallpaperCategory("Ocean", listOf(Color(0xFF071B32), Color(0xFF00A6A6)), "Ocean · Premium"),
+            WallpaperCategory("Rose", listOf(Color(0xFF2B0A1E), Color(0xFFE45B91)), "Rose · Premium"),
+            WallpaperCategory("Graphite", listOf(Color(0xFF101820), Color(0xFF536878)), "Graphite · Minimal"),
+            WallpaperCategory("Amber", listOf(Color(0xFF25120B), Color(0xFFC17A3A)), "Amber · Warm"),
+            WallpaperCategory("Blue Hour", listOf(Color(0xFF07152C), Color(0xFF4169E1)), "Blue Hour · Night"),
+            WallpaperCategory("Forest", listOf(Color(0xFF0A251C), Color(0xFF62A878)), "Forest · Nature"),
+            WallpaperCategory("Lavender", listOf(Color(0xFF1B1238), Color(0xFFB18CFF)), "Lavender · Dream"),
+            WallpaperCategory("Desert", listOf(Color(0xFF29130B), Color(0xFFEA9B54)), "Desert · Warm"),
+            WallpaperCategory("Midnight", listOf(Color(0xFF080D20), Color(0xFF263D7A)), "Midnight · Dark"),
+            WallpaperCategory("Candy", listOf(Color(0xFF320D35), Color(0xFFFF77B7)), "Candy · Pastel"),
+            WallpaperCategory("Glacier", listOf(Color(0xFF061C29), Color(0xFF4DD0E1)), "Glacier · Cool"),
+            WallpaperCategory("Monochrome", listOf(Color(0xFF171717), Color(0xFF777777)), "Monochrome · Minimal"),
+            WallpaperCategory("Gold", listOf(Color(0xFF281C0A), Color(0xFFD5B76A)), "Gold · Luxury"),
+            WallpaperCategory("Indigo", listOf(Color(0xFF0D1830), Color(0xFF6574CD)), "Indigo · Modern"),
+            WallpaperCategory("Velvet", listOf(Color(0xFF1A0C26), Color(0xFF734B6D)), "Velvet · Premium")
         )
-
-        // Choose from photos
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(SettingsCard)
-                .clickable {
-                    photoPicker.launch(arrayOf("image/*"))
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
+        Spacer(Modifier.height(24.dp))
+        Text("Wallpaper Studio", color = SettingsAccent, fontSize = 26.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        Text("Pilih gaya, lihat preview, lalu terapkan. Semua pilihan tersimpan di perangkat.",
+            color = SettingsMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(SettingsCard)
+            .clickable {
+                val liveIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                    putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                        ComponentName(context, MayLoveLiveWallpaperService::class.java))
                 }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(PinkBtn),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Outlined.Image, null, tint = PinkBtnDark)
+                runCatching { context.startActivity(liveIntent) }.onFailure {
+                    Toast.makeText(context, "Preview live wallpaper tidak tersedia di perangkat ini", Toast.LENGTH_SHORT).show()
+                }
+            }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.PlayArrow, null, tint = SettingsAccent, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Live wallpaper Android", color = SettingsText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Aurora bergerak · buka preview sistem Android", color = SettingsMuted, fontSize = 11.sp)
             }
-            Spacer(Modifier.width(14.dp))
-            Text("Pilih Foto dari Galeri", color = SettingsText, fontSize = 16.sp, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SettingsMuted)
         }
-
         Spacer(Modifier.height(10.dp))
-        Text(
-            if (settings.customWallpaperUri == null) "Menggunakan wallpaper bawaan MaYLove"
-            else "Wallpaper foto pribadi sedang aktif",
-            color = SettingsMuted,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-        if (settings.customWallpaperUri != null) {
-            Text(
-                "Kembalikan wallpaper bawaan",
-                color = SettingsAccent,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clickable {
-                        settings.updateWallpaperUri(null)
-                        Toast.makeText(context, "Wallpaper bawaan dipulihkan", Toast.LENGTH_SHORT).show()
-                    }
-                    .padding(horizontal = 4.dp, vertical = 10.dp)
-            )
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(SettingsCard)
+            .clickable { photoPicker.launch(arrayOf("image/*")) }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Image, null, tint = SettingsAccent, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Pilih foto dari galeri", color = SettingsText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Gunakan gambar pribadi", color = SettingsMuted, fontSize = 11.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SettingsMuted)
         }
-        Spacer(Modifier.height(16.dp))
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 32.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(categories) { cat ->
-                Box(
-                    Modifier
-                        .aspectRatio(1.35f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Brush.verticalGradient(cat.colors))
-                        .clickable(enabled = !busy) {
-                            busy = true
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) {
-                                    applyGeneratedWallpaper(context, cat.colors.map { it.toArgb() }, cat.name.hashCode())
-                                }
-                                busy = false
-                                Toast.makeText(
-                                    context,
-                                    if (ok) "Wallpaper ${cat.name} diterapkan" else "Gagal menerapkan wallpaper",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                ) {
-                    Row(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.Folder, null, tint = Color.White.copy(0.9f), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(cat.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(18.dp))
+        Text("Koleksi MaYLove Premium", color = SettingsText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("16 gaya visual · gradient artistik · animasi opsional", color = SettingsMuted, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = false,
+            modifier = Modifier.height(1180.dp)) {
+            items(categories.size) { index ->
+                val cat = categories[index]
+                Column(Modifier.clip(RoundedCornerShape(18.dp)).background(SettingsCard)
+                    .clickable { previewIndex = index; previewPhoto = false }) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1.28f).background(Brush.verticalGradient(cat.colors))) {
+                        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.20f), Color.Transparent))))
+                        Text("PREVIEW", color = Color.White.copy(alpha=.75f), fontSize = 9.sp,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(9.dp))
                     }
+                    Text(cat.name, color = SettingsText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start=11.dp, top=8.dp))
+                    Text(cat.style, color = SettingsMuted, fontSize = 10.sp,
+                        modifier = Modifier.padding(start=11.dp, bottom=10.dp))
                 }
             }
         }
+        Spacer(Modifier.height(18.dp))
+        Text("Personalisasi wallpaper", color = SettingsText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("Blur  ${settings.wallpaperBlur.toInt()} dp", color = SettingsMuted, fontSize = 12.sp)
+        Slider(value = settings.wallpaperBlur, onValueChange = settings::updateWallpaperBlur, valueRange = 0f..24f)
+        Text("Kecerahan  ${(settings.wallpaperBrightness * 100).toInt()}%", color = SettingsMuted, fontSize = 12.sp)
+        Slider(value = settings.wallpaperBrightness, onValueChange = settings::updateWallpaperBrightness, valueRange = .35f..1.5f)
+        Text("Transparansi ikon  ${(settings.iconOpacity * 100).toInt()}%", color = SettingsMuted, fontSize = 12.sp)
+        Slider(value = settings.iconOpacity, onValueChange = settings::updateIconOpacity, valueRange = .25f..1f)
+        SettingsSwitchRow("Animasi wallpaper", "Gerakan cahaya lembut di latar launcher", settings.wallpaperMotion, settings::updateWallpaperMotion)
+        SettingsSwitchRow("Parallax sensor", "Latar mengikuti kemiringan perangkat", settings.wallpaperParallax, settings::updateWallpaperParallax)
+        if (settings.customWallpaperUri != null || settings.wallpaperPreset >= 0) {
+            Text("Kembalikan wallpaper bawaan", color = SettingsAccent, modifier = Modifier.clickable {
+                settings.updateWallpaperUri(null); settings.updateWallpaperPreset(-1)
+            }.padding(vertical=14.dp))
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+
+    if (previewIndex != null || previewPhoto) {
+        val index = previewIndex ?: 0
+        val cat = categories[index]
+        AlertDialog(
+            onDismissRequest = { previewIndex = null; previewPhoto = false; pendingUri = null },
+            containerColor = SettingsCard,
+            title = { Text(if (previewPhoto) "Preview foto pribadi" else "Preview ${cat.name}", color = SettingsText) },
+            text = {
+                if (previewPhoto && pendingUri != null) {
+                    WallpaperPhotoPreview(pendingUri!!)
+                } else {
+                    Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(cat.colors))) {
+                        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.22f), Color.Transparent))))
+                        Text("MaYLove Launcher", color = Color.White, fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                if (previewPhoto && pendingUri != null) {
+                    runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(pendingUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    settings.updateWallpaperUri(pendingUri)
+                } else settings.updateWallpaperPreset(index)
+                previewIndex = null; previewPhoto = false; pendingUri = null
+                Toast.makeText(context, "Wallpaper diterapkan", Toast.LENGTH_SHORT).show()
+            }) { Text("Terapkan", color = SettingsAccent) } },
+            dismissButton = { TextButton(onClick = { previewIndex = null; previewPhoto = false; pendingUri = null }) { Text("Batal", color = SettingsMuted) } }
+        )
+    }
+}
+
+@Composable
+private fun WallpaperPhotoPreview(uriText: String) {
+    val context = LocalContext.current
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, uriText) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 1200) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it, null, opts) }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) androidx.compose.foundation.Image(bitmap!!.asImageBitmap(), null,
+        Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
+    else Box(Modifier.fillMaxWidth().height(300.dp).background(SettingsCardSoft), contentAlignment = Alignment.Center) {
+        Text("Memuat foto…", color = SettingsMuted)
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical=6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = SettingsText, fontSize = 14.sp)
+            Text(subtitle, color = SettingsMuted, fontSize = 11.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

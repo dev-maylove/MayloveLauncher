@@ -23,6 +23,18 @@ class LauncherSettings(context: Context) {
     // Wallpaper pilihan pengguna; null berarti memakai artwork bawaan MaYLove.
     var customWallpaperUri by mutableStateOf(prefs.getString(KEY_WALLPAPER_URI, null))
         private set
+    var wallpaperPreset by mutableIntStateOf(prefs.getInt(KEY_WALLPAPER_PRESET, -1))
+        private set
+    var wallpaperBlur by mutableFloatStateOf(prefs.getFloat(KEY_WALLPAPER_BLUR, 0f))
+        private set
+    var wallpaperBrightness by mutableFloatStateOf(prefs.getFloat(KEY_WALLPAPER_BRIGHTNESS, 1f))
+        private set
+    var wallpaperParallax by mutableStateOf(prefs.getBoolean(KEY_WALLPAPER_PARALLAX, false))
+        private set
+    var wallpaperMotion by mutableStateOf(prefs.getBoolean(KEY_WALLPAPER_MOTION, false))
+        private set
+    var iconOpacity by mutableFloatStateOf(prefs.getFloat(KEY_ICON_OPACITY, 1f))
+        private set
 
     // Tema aktif
     var themeAccent by mutableIntStateOf(prefs.getInt(KEY_THEME_ACCENT, DEFAULT_ACCENT))
@@ -103,6 +115,12 @@ class LauncherSettings(context: Context) {
         customWallpaperUri = uri
         prefs.edit().putString(KEY_WALLPAPER_URI, uri).apply()
     }
+    fun updateWallpaperPreset(v: Int) { wallpaperPreset = v.coerceAtLeast(-1); customWallpaperUri = null; prefs.edit().putInt(KEY_WALLPAPER_PRESET, wallpaperPreset).remove(KEY_WALLPAPER_URI).apply() }
+    fun updateWallpaperBlur(v: Float) { wallpaperBlur = v.coerceIn(0f, 24f); prefs.edit().putFloat(KEY_WALLPAPER_BLUR, wallpaperBlur).apply() }
+    fun updateWallpaperBrightness(v: Float) { wallpaperBrightness = v.coerceIn(0.35f, 1.5f); prefs.edit().putFloat(KEY_WALLPAPER_BRIGHTNESS, wallpaperBrightness).apply() }
+    fun updateWallpaperParallax(v: Boolean) { wallpaperParallax = v; prefs.edit().putBoolean(KEY_WALLPAPER_PARALLAX, v).apply() }
+    fun updateWallpaperMotion(v: Boolean) { wallpaperMotion = v; prefs.edit().putBoolean(KEY_WALLPAPER_MOTION, v).apply() }
+    fun updateIconOpacity(v: Float) { iconOpacity = v.coerceIn(0.25f, 1f); prefs.edit().putFloat(KEY_ICON_OPACITY, iconOpacity).apply() }
 
     fun updateThemeAccent(v: Int) { themeAccent = v; persistTheme() }
     fun updateThemeDim(v: Float) { themeDim = v.coerceIn(0f, 0.9f); persistTheme() }
@@ -200,6 +218,12 @@ class LauncherSettings(context: Context) {
 
     private companion object {
         const val KEY_WALLPAPER_URI = "custom_wallpaper_uri"
+        const val KEY_WALLPAPER_PRESET = "wallpaper_preset"
+        const val KEY_WALLPAPER_BLUR = "wallpaper_blur"
+        const val KEY_WALLPAPER_BRIGHTNESS = "wallpaper_brightness"
+        const val KEY_WALLPAPER_PARALLAX = "wallpaper_parallax"
+        const val KEY_WALLPAPER_MOTION = "wallpaper_motion"
+        const val KEY_ICON_OPACITY = "icon_opacity"
         const val KEY_THEME_ACCENT = "theme_accent"
         const val KEY_THEME_TOP = "theme_top"
         const val KEY_THEME_BOTTOM = "theme_bottom"

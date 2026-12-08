@@ -728,7 +728,7 @@ private fun FlowerAppIcon(
                 Image(
                     bitmap = bmp,
                     contentDescription = app.label,
-                    modifier = Modifier.size(size * 0.90f)
+                    modifier = Modifier.size(size * 0.90f).graphicsLayer { alpha = settings.iconOpacity }
                 )
             }
         }

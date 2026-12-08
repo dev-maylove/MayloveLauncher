@@ -164,7 +164,7 @@ internal fun AppEntry(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (showIcon && !rightAlign) {
-                AppIcon(icon, iconSize)
+                AppIcon(icon, iconSize, settings.iconOpacity)
                 if (showLabel) Spacer(Modifier.width(14.dp))
             }
             if (notificationCount > 0 && rightAlign) NotificationDot(Color(settings.themeAccent), Modifier.padding(end = 8.dp))
@@ -205,7 +205,7 @@ internal fun AppEntry(
             if (notificationCount > 0 && !rightAlign) NotificationDot(Color(settings.themeAccent), Modifier.padding(start = 8.dp))
             if (showIcon && rightAlign) {
                 Spacer(Modifier.width(14.dp))
-                AppIcon(icon, iconSize)
+                AppIcon(icon, iconSize, settings.iconOpacity)
             }
         }
 
@@ -263,7 +263,7 @@ internal fun AppEntry(
 }
 
 @Composable
-private fun AppIcon(icon: ImageBitmap?, size: Dp) {
+private fun AppIcon(icon: ImageBitmap?, size: Dp, opacity: Float) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier
@@ -274,7 +274,7 @@ private fun AppIcon(icon: ImageBitmap?, size: Dp) {
         contentAlignment = Alignment.Center
     ) {
         if (icon != null) {
-            Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(size))
+            Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(size).graphicsLayer { alpha = opacity })
         }
     }
 }
@@ -377,7 +377,7 @@ internal fun HomeAppTile(
                     Image(
                         bitmap = icon!!,
                         contentDescription = app.label,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = settings.iconOpacity },
                         contentScale = androidx.compose.ui.layout.ContentScale.Fit
                     )
                 }
