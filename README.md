@@ -31,7 +31,7 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 - Gradle Wrapper **belum** disertakan di arsip. Buat sekali:
 
 ```bash
-gradle wrapper --gradle-version 8.9
+gradle wrapper --gradle-version 9.9.3
 ```
 
 Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
@@ -50,7 +50,7 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 
 ## CI (GitHub Actions)
 
-`.github/workflows/android.yml` menjalankan unit test dan `assembleDebug` (JDK 17, Gradle 8.9). APK diunggah sebagai artifact `maylove-launcher-debug`.
+`.github/workflows/android.yml` menjalankan unit test dan `assembleDebug` (JDK 17, Gradle 9.9.3). APK diunggah sebagai artifact `maylove-launcher-debug`.
 
 ## Izin
 

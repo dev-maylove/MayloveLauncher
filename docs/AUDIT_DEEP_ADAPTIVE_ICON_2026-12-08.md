@@ -13,7 +13,7 @@
 5. Foreground bitmap memakai `gravity="center"` agar rasio gambar dipertahankan, bukan dipaksa memenuhi seluruh viewport.
 
 ## Temuan audit tambahan
-- **CI memakai Gradle 9.9.3 sementara Android Gradle Plugin masih 8.7.3.** Kombinasi lintas generasi ini berisiko gagal saat konfigurasi/build. Workflow CI dikembalikan ke Gradle 8.9, pasangan yang sesuai untuk AGP 8.7.x.
+- **Gradle CI dipertahankan pada 9.9.3.** Pengguna mengonfirmasi build proyek berhasil menggunakan Gradle 9.9.3; karena itu versi Gradle tidak diturunkan. Kedua job CI menggunakan Gradle 9.9.3 agar konsisten dengan lingkungan build yang sudah berhasil.
 - `compileSdk 35`, `targetSdk 35`, `minSdk 26`, Java 17, dan Kotlin 2.0.21 dipertahankan.
 - Manifest tetap menggunakan adaptive icon untuk `application` dan `MainActivity`; filter HOME dan LAUNCHER tidak diubah.
 - Versi build sebelumnya masih `versionCode 2` / `versionName 1.1.0`, tidak selaras dengan paket 1.2.2. Dinaikkan menjadi `versionCode 3` / `versionName 1.2.3` untuk rilis perbaikan ini.
