@@ -1,5 +1,7 @@
 # Toolchain — latest stable versions verified 5 December 2026
 
+> **Catatan status arsip:** dokumen ini merekam konfigurasi/target toolchain pada saat penulisannya, bukan konfigurasi aktif pada source tree dalam ZIP ini. Konfigurasi aktif yang diaudit adalah `app/build.gradle.kts` (AGP 8.7.3, Kotlin 2.0.21, compileSdk 35, JVM 17) dan `.github/workflows/android.yml` (Gradle 8.9, JDK 17). Jangan gunakan tabel/daftar versi di bawah sebagai instruksi build untuk arsip ini tanpa melakukan upgrade toolchain secara menyeluruh.
+
 User requirement: use the latest stable/GA toolchain releases available on the verification date, not preview, beta, RC, or nightly builds.
 
 | Component | Version | Notes |

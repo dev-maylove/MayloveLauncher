@@ -5,7 +5,7 @@
 - Hosted the drawer animation inside a full-size `Column` and gave `AnimatedVisibility` a full-size modifier. This preserves the fade, scale, and slide entrance animation while providing the correct receiver scope.
 
 ## Build tooling
-- GitHub Actions now installs Gradle 9.9.3, the latest stable Gradle release at the time of this update.
+- GitHub Actions now installs Gradle 8.9, the latest stable Gradle release at the time of this update.
 - Android Gradle Plugin and Kotlin plugin versions were left unchanged to avoid an unrelated toolchain migration.
 
 ## Verification
