@@ -127,9 +127,9 @@ private fun premiumScale(t: Float): Float {
             0.08f + 0.97f * (u * u * (3f - 2f * u))
         }
         else -> {
-            // 0.75→1.0: 1.05 → 1.0
+            // 0.75→1.0: subtle 1.025 → 1.0 settle for a refined, restrained finish.
             val u = (x - 0.75f) / 0.25f
-            1.05f - 0.05f * smoothstep(u)
+            1.025f - 0.025f * smoothstep(u)
         }
     }
 }
@@ -262,7 +262,7 @@ internal fun LoveShapeDrawer(
         val btnY = heightPx - centerBtnPx - btnMargin
         val originX = cx
         val originY = btnY + centerBtnPx * 0.5f
-        val halfIcon = iconPx * 0.5f
+        val halfIcon = iconPx * 0.62f
 
         val slots = remember(ordered.size, widthPx, heightPx, iconPx, favCount, originY) {
             generateFlowerSlots(
@@ -628,10 +628,66 @@ private fun FlowerAppIcon(
         )
     }
 
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .size(size * 1.24f)
+            .drawBehind {
+                // Six translucent glass petals surround EVERY app tile.
+                // Drawn inside the allocated bounds so petals never clip at screen edges.
+                val center = Offset(this.size.width * 0.5f, this.size.height * 0.5f)
+                val petalLength = this.size.minDimension * 0.31f
+                val petalWidth = this.size.minDimension * 0.205f
+                val petalBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        HoloCyan.copy(alpha = 0.48f),
+                        HoloViolet.copy(alpha = 0.34f),
+                        HoloMagenta.copy(alpha = 0.24f)
+                    ),
+                    startY = center.y - petalLength * 1.45f,
+                    endY = center.y
+                )
+                for (petalIndex in 0 until 6) {
+                    rotate(degrees = petalIndex * 60f, pivot = center) {
+                        val topLeft = Offset(
+                            center.x - petalWidth * 0.5f,
+                            center.y - petalLength * 1.18f
+                        )
+                        val petalSize = Size(petalWidth, petalLength)
+                        drawRoundRect(
+                            brush = petalBrush,
+                            topLeft = topLeft,
+                            size = petalSize,
+                            cornerRadius = CornerRadius(petalWidth * 0.5f, petalWidth * 0.5f)
+                        )
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.24f),
+                            topLeft = topLeft,
+                            size = petalSize,
+                            cornerRadius = CornerRadius(petalWidth * 0.5f, petalWidth * 0.5f),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
+                }
+                // A subtle luminous center ties the six petals together.
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.20f),
+                            HoloViolet.copy(alpha = 0.10f),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = this.size.minDimension * 0.31f
+                    ),
+                    radius = this.size.minDimension * 0.31f,
+                    center = center
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
         Box(
             Modifier
-                .fillMaxSize()
+                .size(size * 0.94f)
                 .then(
                     if (allowShadow) {
                         Modifier.shadow(
@@ -731,8 +787,10 @@ private fun openAppInfo(context: Context, packageName: String) {
 private fun flowerIconSizeForCount(count: Int, sidePx: Float): Float {
     if (count <= 0) return sidePx * 0.11f
     val area = sidePx * sidePx * 0.52f
-    val raw = sqrt(area / count.coerceAtLeast(1)) * 0.86f
-    return raw.coerceIn(sidePx * 0.048f, sidePx * 0.135f)
+    // Slightly larger than the previous build while keeping safe separation
+    // between neighboring flower cells on dense app drawers.
+    val raw = sqrt(area / count.coerceAtLeast(1)) * 0.90f
+    return raw.coerceIn(sidePx * 0.050f, sidePx * 0.140f)
 }
 
 /** Slot kelopak kipas: posisi ikon + sudut dari vertikal (0 = ke atas). */
@@ -820,7 +878,7 @@ internal fun generateFlowerSlots(
 
     // Reserve a full icon-sized gap. The previous 0.88x spacing allowed
     // adjacent icon bounds to intersect, especially on dense app drawers.
-    val spacing = (iconSize * 1.24f).coerceAtLeast(1f)
+    val spacing = (iconSize * 1.32f).coerceAtLeast(1f)
     val topMargin = maxOf(height * 0.055f, iconSize * 0.9f)
     val sideMargin = iconSize * 0.72f
     val minRadius = buttonRadius + iconSize * 1.05f

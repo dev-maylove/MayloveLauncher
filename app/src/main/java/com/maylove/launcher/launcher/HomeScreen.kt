@@ -1,6 +1,7 @@
 package com.maylove.launcher.launcher
 
 import android.text.format.DateFormat as AndroidDateFormat
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.maylove.launcher.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -123,10 +127,6 @@ internal fun HomeScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(homeBrush)
-            .background(scrim)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = {
                     // Quick Lock mengganti aksi ketuk-dua-kali, tetapi hanya jika izin admin sudah diberikan.
@@ -134,10 +134,27 @@ internal fun HomeScreen(
                 })
             }
     ) {
+        // Wallpaper bawaan MaYLove: ditanam di APK, sehingga langsung tampil pada instalasi baru.
+        Image(
+            painter = painterResource(R.drawable.maylove_default_wallpaper),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        // Scrim tema menjaga keterbacaan teks tanpa menutupi artwork wallpaper.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(homeBrush)
+                .background(scrim)
+        )
+
         // Konten utama Home
         Column(
             Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp),
             horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
         ) {
@@ -245,6 +262,7 @@ internal fun HomeScreen(
             onClick = onOpenAllApps,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .padding(bottom = 16.dp)
         )
     }
