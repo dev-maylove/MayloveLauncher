@@ -2,6 +2,11 @@
 
 Format: versi terbaru di atas. Laporan audit lengkap ada di `docs/archive/`.
 
+## 1.2.8 — 9 Des 2026
+- Tile aplikasi di App Drawer sekarang berupa **bunga kaca lima kelopak** (`drawable-nodpi/tile_flower.png`, dipotong dan dipusatkan pada mutiara bunga); ikon aplikasi berada di tengah dalam gelembung kaca kecil. Gambar dimuat sekali (`TileArt`) dan dipakai semua tile.
+- **Hasil pencarian** kini hanya ikon aplikasi dalam grid (bukan daftar vertikal berlabel), memakai tile bunga yang sama dan tetap punya menu tekan-lama (favorit/sembunyikan). Judul "HASIL PENCARIAN" dan baris pencarian web tetap ada sebagai baris selebar penuh.
+- `FlowerAppIcon` dibuat `internal` agar dipakai ulang di hasil pencarian.
+
 ## 1.2.7 — 9 Des 2026
 - Tile aplikasi berbentuk **gelembung kaca** (Home, daftar, dan App Drawer): isi tembus pandang, rim gradien putih → biru → ungu, kilau di atas, dan cahaya lembut. Tile favorit di drawer memakai rim emas/magenta. Kelopak enam di belakang tiap tile diganti halo lembut.
 - **Kotak pencarian kaca** berbentuk pil dengan rim gradien biru → ungu, glow, dan bola cahaya berkilau di ujung kanan; placeholder menjadi "Cari aplikasi...".

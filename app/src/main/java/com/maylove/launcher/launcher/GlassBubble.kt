@@ -1,6 +1,11 @@
 package com.maylove.launcher.launcher
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.maylove.launcher.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -132,5 +137,21 @@ internal fun SparkleOrb(modifier: Modifier = Modifier) {
         val sw = 1.2.dp.toPx()
         drawLine(Color.White.copy(alpha = 0.9f), Offset(c.x - l, c.y), Offset(c.x + l, c.y), strokeWidth = sw, cap = StrokeCap.Round)
         drawLine(Color.White.copy(alpha = 0.9f), Offset(c.x, c.y - l), Offset(c.x, c.y + l), strokeWidth = sw, cap = StrokeCap.Round)
+    }
+}
+
+/** Aset tile (bunga kaca lima kelopak) dimuat sekali dan dipakai bersama semua tile. */
+internal object TileArt {
+    @Volatile private var flower: ImageBitmap? = null
+
+    fun flower(context: Context): ImageBitmap? {
+        flower?.let { return it }
+        return try {
+            BitmapFactory.decodeResource(context.resources, R.drawable.tile_flower)
+                ?.asImageBitmap()
+                ?.also { flower = it }
+        } catch (_: Throwable) {
+            null
+        }
     }
 }

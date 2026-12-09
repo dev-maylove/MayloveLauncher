@@ -279,51 +279,63 @@ internal fun AllAppsScreen(
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (searching) {
-                        // Mode pencarian: daftar vertikal agar hasil mudah dibaca.
-                        LazyColumn(
-                            state = listState,
-                            contentPadding = PaddingValues(
-                                start = 20.dp,
-                                end = 20.dp,
-                                top = 4.dp,
-                                bottom = 88.dp
-                            ),
+                        // Mode pencarian: hanya ikon aplikasi, tersusun sebagai grid (bukan daftar vertikal).
+                        val searchGridState = rememberLazyGridState()
+                        LazyVerticalGrid(
+                            state = searchGridState,
+                            columns = GridCells.Adaptive(minSize = 84.dp),
+                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 88.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(listRows, key = { it.key }) { row ->
+                            listRows.forEach { row ->
                                 when (row) {
                                     is ListRow.Section -> {
                                         if (row.kind == SectionKind.Results) {
-                                            Text(
-                                                "HASIL PENCARIAN",
-                                                color = Color(0x88FFFFFF),
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                letterSpacing = 1.2.sp,
-                                                modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
-                                            )
+                                            item(
+                                                key = row.key,
+                                                span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+                                            ) {
+                                                Text(
+                                                    "HASIL PENCARIAN",
+                                                    color = Color(0x88FFFFFF),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    letterSpacing = 1.2.sp,
+                                                    modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 6.dp)
+                                                )
+                                            }
                                         }
                                     }
                                     is ListRow.Item -> {
                                         val pkg = row.app.packageName
-                                        AppEntry(
-                                            app = row.app,
-                                            isFavorite = pkg in favorites,
-                                            settings = settings,
-                                            notificationCount = counts[pkg] ?: 0,
-                                            large = false,
-                                            onLaunch = { onLaunch(pkg) },
-                                            onToggleFavorite = { onToggleFavorite(pkg) },
-                                            onMove = { delta -> onMoveFavorite(pkg, delta) },
-                                            onHide = { onHide(pkg) },
-                                            showLabel = true
-                                        )
+                                        item(key = row.key) {
+                                            Box(
+                                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                FlowerAppIcon(
+                                                    app = row.app,
+                                                    isFavorite = pkg in favorites,
+                                                    settings = settings,
+                                                    notificationCount = counts[pkg] ?: 0,
+                                                    size = 56.dp,
+                                                    accent = accent,
+                                                    allowShadow = false,
+                                                    onLaunch = { onLaunch(pkg) },
+                                                    onToggleFavorite = { onToggleFavorite(pkg) },
+                                                    onHide = { onHide(pkg) }
+                                                )
+                                            }
+                                        }
                                     }
                                     else -> Unit
                                 }
                             }
                             if (settings.smartSearch) {
-                                item(key = "web_search") {
+                                item(
+                                    key = "web_search",
+                                    span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+                                ) {
                                     WebSearchRow(query, accent) { webSearch(context, query) }
                                 }
                             }

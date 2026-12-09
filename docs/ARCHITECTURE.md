@@ -34,7 +34,7 @@ MayloveLauncher/
 │       ├── mipmap-{mdpi..xxxhdpi}/    ic_launcher_foreground, ic_launcher_monochrome
 │       ├── mipmap-anydpi-v26/         ic_launcher, ic_launcher_round (adaptive)
 │       ├── mipmap-anydpi-v33/         versi dengan layer monochrome (themed icons)
-│       ├── drawable-nodpi/            wallpaper bawaan
+│       ├── drawable-nodpi/            wallpaper bawaan, tile_flower (tile bunga kaca)
 │       ├── anim/ values/ values-night/ xml/
 ├── app/src/test/                      AppListModelTest, ThemeSpecTest
 └── docs/                              README.md (indeks), reference/, archive/

@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -583,7 +586,7 @@ private fun CenterPetalButton(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FlowerAppIcon(
+internal fun FlowerAppIcon(
     app: AppInfo,
     isFavorite: Boolean,
     settings: LauncherSettings,
@@ -607,33 +610,27 @@ private fun FlowerAppIcon(
     val favBorder = remember {
         Brush.linearGradient(listOf(HoloCyan, HoloGold, HoloMagenta, HoloViolet))
     }
+    // Bunga kaca lima kelopak sebagai tile; ikon aplikasi berada di tengah (di posisi mutiara).
+    val flower = remember { TileArt.flower(context) }
 
     Box(
         modifier
             .size(size * 1.24f)
             .drawBehind {
-                // Halo lembut di sekitar gelembung; digambar di dalam batas agar tidak terpotong di tepi layar.
-                val center = Offset(this.size.width * 0.5f, this.size.height * 0.5f)
-                val radius = this.size.minDimension * 0.5f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            HoloCyan.copy(alpha = 0.14f),
-                            HoloViolet.copy(alpha = 0.08f),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius
-                    ),
-                    radius = radius,
-                    center = center
-                )
+                val art = flower
+                if (art != null) {
+                    drawImage(
+                        image = art,
+                        dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
+                        filterQuality = FilterQuality.Medium
+                    )
+                }
             },
         contentAlignment = Alignment.Center
     ) {
         Box(
             Modifier
-                .size(size * 0.94f)
+                .size(size * 0.62f)
                 .glassBubble(
                     glow = allowShadow,
                     rim = if (isFavorite) favBorder else BubbleRim,
@@ -661,7 +658,7 @@ private fun FlowerAppIcon(
                 Image(
                     bitmap = bmp,
                     contentDescription = app.label,
-                    modifier = Modifier.size(size * 0.88f).graphicsLayer { alpha = settings.iconOpacity }
+                    modifier = Modifier.size(size * 0.54f).graphicsLayer { alpha = settings.iconOpacity }
                 )
             }
         }
