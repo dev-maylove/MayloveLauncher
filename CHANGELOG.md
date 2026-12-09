@@ -2,6 +2,12 @@
 
 Format: versi terbaru di atas. Laporan audit lengkap ada di `docs/archive/`.
 
+## 1.2.7 — 9 Des 2026
+- Tile aplikasi berbentuk **gelembung kaca** (Home, daftar, dan App Drawer): isi tembus pandang, rim gradien putih → biru → ungu, kilau di atas, dan cahaya lembut. Tile favorit di drawer memakai rim emas/magenta. Kelopak enam di belakang tiap tile diganti halo lembut.
+- **Kotak pencarian kaca** berbentuk pil dengan rim gradien biru → ungu, glow, dan bola cahaya berkilau di ujung kanan; placeholder menjadi "Cari aplikasi...".
+- **Teks gradien**: semua teks terang memakai gradien biru → ungu lewat `com.maylove.launcher.ui.Text` (pengganti `material3.Text` dengan tanda tangan sama). Teks gelap (mis. di atas tombol terang) tetap solid; alpha warna asli dipertahankan.
+- Komponen baru: `launcher/GlassBubble.kt` (`glassBubble`, `glassPill`, `SparkleOrb`), `ui/GradientText.kt`.
+
 ## 1.2.6 — 8 Des 2026
 - Ikon tema (Android 13+): layer `monochrome` ikon aplikasi lain diwarnai aksen tema di atas latar polos gelap; mask bentuk tetap dari sistem. Aplikasi tanpa layer monochrome tetap memakai ikon aslinya.
 - Pengaturan baru **Ikon tema** (Settings → Tema/Wallpaper, di bawah "Transparansi ikon"), default mati dan hanya tampil di Android 13+. Ikut tersimpan di backup.

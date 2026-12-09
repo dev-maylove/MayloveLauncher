@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
+import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -603,83 +603,29 @@ private fun FlowerAppIcon(
     val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, IconCache.styleVersion) {
         value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName, app.activityName) }
     }
-    val shape = remember { RoundedCornerShape(16.dp) }
 
-    // Brush di-remember — tidak buat ulang tiap recomposition
-    val bgBrush = remember {
-        Brush.verticalGradient(
-            listOf(
-                Color(0x44FFFFFF),
-                Color(0x18FFFFFF),
-                Color(0x22B794FF).copy(alpha = 0.16f)
-            )
-        )
-    }
     val favBorder = remember {
         Brush.linearGradient(listOf(HoloCyan, HoloGold, HoloMagenta, HoloViolet))
-    }
-    val normalBorder = remember {
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.42f),
-                HoloCyan.copy(alpha = 0.28f),
-                Color.White.copy(alpha = 0.18f)
-            )
-        )
     }
 
     Box(
         modifier
             .size(size * 1.24f)
             .drawBehind {
-                // Six translucent glass petals surround EVERY app tile.
-                // Drawn inside the allocated bounds so petals never clip at screen edges.
+                // Halo lembut di sekitar gelembung; digambar di dalam batas agar tidak terpotong di tepi layar.
                 val center = Offset(this.size.width * 0.5f, this.size.height * 0.5f)
-                val petalLength = this.size.minDimension * 0.31f
-                val petalWidth = this.size.minDimension * 0.205f
-                val petalBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        HoloCyan.copy(alpha = 0.48f),
-                        HoloViolet.copy(alpha = 0.34f),
-                        HoloMagenta.copy(alpha = 0.24f)
-                    ),
-                    startY = center.y - petalLength * 1.45f,
-                    endY = center.y
-                )
-                for (petalIndex in 0 until 6) {
-                    rotate(degrees = petalIndex * 60f, pivot = center) {
-                        val topLeft = Offset(
-                            center.x - petalWidth * 0.5f,
-                            center.y - petalLength * 1.18f
-                        )
-                        val petalSize = Size(petalWidth, petalLength)
-                        drawRoundRect(
-                            brush = petalBrush,
-                            topLeft = topLeft,
-                            size = petalSize,
-                            cornerRadius = CornerRadius(petalWidth * 0.5f, petalWidth * 0.5f)
-                        )
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = 0.24f),
-                            topLeft = topLeft,
-                            size = petalSize,
-                            cornerRadius = CornerRadius(petalWidth * 0.5f, petalWidth * 0.5f),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-                }
-                // A subtle luminous center ties the six petals together.
+                val radius = this.size.minDimension * 0.5f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.20f),
-                            HoloViolet.copy(alpha = 0.10f),
+                            HoloCyan.copy(alpha = 0.14f),
+                            HoloViolet.copy(alpha = 0.08f),
                             Color.Transparent
                         ),
                         center = center,
-                        radius = this.size.minDimension * 0.31f
+                        radius = radius
                     ),
-                    radius = this.size.minDimension * 0.31f,
+                    radius = radius,
                     center = center
                 )
             },
@@ -688,23 +634,10 @@ private fun FlowerAppIcon(
         Box(
             Modifier
                 .size(size * 0.94f)
-                .then(
-                    if (allowShadow) {
-                        Modifier.shadow(
-                            10.dp,
-                            shape,
-                            clip = false,
-                            ambientColor = HoloCyan,
-                            spotColor = HoloMagenta
-                        )
-                    } else Modifier
-                )
-                .clip(shape)
-                .background(bgBrush)
-                .border(
-                    width = if (isFavorite) 1.5.dp else 0.8.dp,
-                    brush = if (isFavorite) favBorder else normalBorder,
-                    shape = shape
+                .glassBubble(
+                    glow = allowShadow,
+                    rim = if (isFavorite) favBorder else BubbleRim,
+                    rimWidth = if (isFavorite) 2.dp else 1.4.dp
                 )
                 .combinedClickable(
                     interactionSource = interaction,
@@ -728,7 +661,7 @@ private fun FlowerAppIcon(
                 Image(
                     bitmap = bmp,
                     contentDescription = app.label,
-                    modifier = Modifier.size(size * 0.90f).graphicsLayer { alpha = settings.iconOpacity }
+                    modifier = Modifier.size(size * 0.88f).graphicsLayer { alpha = settings.iconOpacity }
                 )
             }
         }

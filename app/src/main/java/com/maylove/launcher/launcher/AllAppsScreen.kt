@@ -58,7 +58,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.maylove.launcher.ui.GradientTextBrush
+import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -212,23 +213,22 @@ internal fun AllAppsScreen(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0x33FFFFFF))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .glassPill()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         Icons.Default.Search,
                         contentDescription = null,
-                        tint = Color(0xAAFFFFFF),
-                        modifier = Modifier.size(20.dp)
+                        tint = Color(0xFFBFE4FF),
+                        modifier = Modifier.size(22.dp)
                     )
                     Spacer(Modifier.width(10.dp))
                     BasicTextField(
                         value = query,
                         onValueChange = onQueryChange,
                         singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                        textStyle = TextStyle(brush = GradientTextBrush, fontSize = 16.sp),
                         cursorBrush = SolidColor(Color.White),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
@@ -238,7 +238,7 @@ internal fun AllAppsScreen(
                         decorationBox = { inner ->
                             Box {
                                 if (query.isEmpty()) {
-                                    Text("Cari aplikasi", color = Color(0x77FFFFFF), fontSize = 16.sp)
+                                    Text("Cari aplikasi...", color = Color(0xB3FFFFFF), fontSize = 16.sp)
                                 }
                                 inner()
                             }
@@ -248,15 +248,17 @@ internal fun AllAppsScreen(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Tutup",
-                            tint = Color(0xAAFFFFFF),
+                            tint = Color(0xFFBFE4FF),
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(22.dp)
                                 .clickable {
                                     onQueryChange("")
                                     searchOpen = false
                                     keyboard?.hide()
                                 }
                         )
+                    } else {
+                        SparkleOrb(Modifier.size(30.dp))
                     }
                 }
             }

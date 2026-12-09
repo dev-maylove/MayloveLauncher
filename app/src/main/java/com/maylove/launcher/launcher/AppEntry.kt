@@ -49,7 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
+import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -270,17 +270,16 @@ internal fun AppEntry(
 
 @Composable
 private fun AppIcon(icon: ImageBitmap?, size: Dp, opacity: Float) {
-    val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier
-            .size(size)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x0FFFFFFF))))
-            .border(0.6.dp, Color(0x2EFFFFFF), shape),
+        Modifier.size(size).glassBubble(glow = false, rimWidth = 1.2.dp),
         contentAlignment = Alignment.Center
     ) {
         if (icon != null) {
-            Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(size).graphicsLayer { alpha = opacity })
+            Image(
+                bitmap = icon,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().padding(size * 0.06f).graphicsLayer { alpha = opacity }
+            )
         }
     }
 }
@@ -412,13 +411,15 @@ internal fun HomeAppTile(
                     .size(58.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (icon != null) {
-                    Image(
-                        bitmap = icon!!,
-                        contentDescription = app.label,
-                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = iconOpacity.coerceIn(0.25f, 1f) },
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                    )
+                Box(Modifier.fillMaxSize().glassBubble(), contentAlignment = Alignment.Center) {
+                    if (icon != null) {
+                        Image(
+                            bitmap = icon!!,
+                            contentDescription = app.label,
+                            modifier = Modifier.fillMaxSize().padding(4.dp).graphicsLayer { alpha = iconOpacity.coerceIn(0.25f, 1f) },
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                    }
                 }
                 if (notificationCount > 0) {
                     Box(

@@ -16,6 +16,7 @@ MayloveLauncher/
 │   │   │   ├── AllAppsScreen.kt       Daftar A–Z, pencarian
 │   │   │   ├── AlphabetIndex.kt       Indeks alfabet
 │   │   │   ├── AppEntry.kt            Baris/tile aplikasi, menu, IconCache
+│   │   │   ├── GlassBubble.kt         Modifier gelembung kaca, pil pencarian, SparkleOrb
 │   │   │   ├── LoveShapeDrawer.kt     App Drawer kelopak bunga + mode Edit
 │   │   │   ├── SettingsScreen.kt      Semua halaman pengaturan
 │   │   │   ├── WidgetScreens.kt       Pemilih/pengelola widget
@@ -28,7 +29,7 @@ MayloveLauncher/
 │   │   ├── system/QuickLock.kt        Device admin, hanya force-lock
 │   │   ├── backup/BackupManager.kt    Backup/restore JSON
 │   │   ├── widgets/                   LauncherWidgetHost, WidgetStore
-│   │   └── ui/LauncherTheme.kt
+│   │   └── ui/                        LauncherTheme, GradientText (Text pengganti dengan gradien)
 │   └── res/
 │       ├── mipmap-{mdpi..xxxhdpi}/    ic_launcher_foreground, ic_launcher_monochrome
 │       ├── mipmap-anydpi-v26/         ic_launcher, ic_launcher_round (adaptive)

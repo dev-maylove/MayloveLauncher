@@ -1,0 +1,136 @@
+package com.maylove.launcher.launcher
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+
+private val BubbleBlue = Color(0xFF4DA3FF)
+private val BubbleViolet = Color(0xFFB26BFF)
+
+/** Isi kaca: sedikit lebih terang di tepi, gelap tembus pandang di tengah. */
+private val BubbleFill = Brush.radialGradient(
+    listOf(Color(0x33101A44), Color(0x40A6B8FF))
+)
+
+/** Rim default: putih di kiri atas → biru → ungu di kanan bawah. */
+internal val BubbleRim: Brush = Brush.linearGradient(
+    listOf(Color.White.copy(alpha = 0.95f), BubbleBlue.copy(alpha = 0.85f), BubbleViolet.copy(alpha = 0.95f))
+)
+
+/**
+ * Tile aplikasi berbentuk gelembung kaca: isi tembus pandang, rim gradien, kilau di atas,
+ * dan cahaya lembut di sekelilingnya. Konten (ikon) digambar di dalam lingkaran.
+ */
+internal fun Modifier.glassBubble(
+    glow: Boolean = true,
+    rim: Brush = BubbleRim,
+    rimWidth: Dp = 1.4.dp
+): Modifier = this
+    .then(
+        if (glow) Modifier.shadow(8.dp, CircleShape, clip = false, ambientColor = BubbleBlue, spotColor = BubbleViolet)
+        else Modifier
+    )
+    .clip(CircleShape)
+    .background(BubbleFill)
+    .drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        // Kilau kaca di separuh atas.
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                startY = 0f,
+                endY = h * 0.5f
+            ),
+            topLeft = Offset(w * 0.16f, h * 0.05f),
+            size = Size(w * 0.68f, h * 0.40f)
+        )
+        // Rim gradien.
+        val stroke = rimWidth.toPx()
+        drawCircle(
+            brush = rim,
+            radius = (minOf(w, h) - stroke) / 2f,
+            style = Stroke(width = stroke)
+        )
+        // Kilau tajam kecil di kiri atas.
+        val inset = rimWidth.toPx() * 2.2f
+        drawArc(
+            color = Color.White.copy(alpha = 0.7f),
+            startAngle = 200f,
+            sweepAngle = 52f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = Size(w - inset * 2f, h - inset * 2f),
+            style = Stroke(width = rimWidth.toPx() * 1.1f, cap = StrokeCap.Round)
+        )
+    }
+
+/** Kotak pencarian kaca berbentuk pil dengan rim gradien biru → ungu dan cahaya lembut. */
+internal fun Modifier.glassPill(): Modifier {
+    val shape = RoundedCornerShape(28.dp)
+    return this
+        .shadow(10.dp, shape, clip = false, ambientColor = BubbleBlue, spotColor = BubbleViolet)
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(listOf(Color(0x3D9CC4FF), Color(0x2A2A2470), Color(0x2E5B3CB4)))
+        )
+        .border(
+            width = 1.2.dp,
+            brush = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.85f), BubbleBlue, BubbleViolet, Color.White.copy(alpha = 0.7f))
+            ),
+            shape = shape
+        )
+        .drawWithContent {
+            drawContent()
+            // Kilau tipis di bagian atas pil.
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.5f
+                ),
+                topLeft = Offset(size.width * 0.04f, size.height * 0.06f),
+                size = Size(size.width * 0.92f, size.height * 0.42f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height * 0.25f)
+            )
+        }
+}
+
+/** Bola cahaya berkilau di ujung kotak pencarian. */
+@Composable
+internal fun SparkleOrb(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val c = center
+        val r = size.minDimension / 2f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.95f), BubbleViolet.copy(alpha = 0.55f), Color.Transparent),
+                center = c,
+                radius = r
+            ),
+            radius = r,
+            center = c
+        )
+        val l = r * 0.95f
+        val sw = 1.2.dp.toPx()
+        drawLine(Color.White.copy(alpha = 0.9f), Offset(c.x - l, c.y), Offset(c.x + l, c.y), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.9f), Offset(c.x, c.y - l), Offset(c.x, c.y + l), strokeWidth = sw, cap = StrokeCap.Round)
+    }
+}
