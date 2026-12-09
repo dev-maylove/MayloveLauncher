@@ -2,6 +2,10 @@
 
 Format: versi terbaru di atas. Laporan audit lengkap ada di `docs/archive/`.
 
+## 1.2.9 — 9 Des 2026
+- Bunga tile diperbesar (diameter 1,55× sel ikon, `FLOWER_SCALE`), gelembung ikon 0,78× dan ikon 0,66× (sebelumnya 0,62× dan 0,54×).
+- Sel layout kini tepat seukuran ikon dan bunga digambar dipusatkan di atasnya (tidak dipotong), sehingga pusat tile pas di slot (sebelumnya bergeser sekitar 0,12× ke kanan-bawah). Grid hasil pencarian disesuaikan: ikon 58dp dengan jarak vertikal lebih lega.
+
 ## 1.2.8 — 9 Des 2026
 - Tile aplikasi di App Drawer sekarang berupa **bunga kaca lima kelopak** (`drawable-nodpi/tile_flower.png`, dipotong dan dipusatkan pada mutiara bunga); ikon aplikasi berada di tengah dalam gelembung kaca kecil. Gambar dimuat sekali (`TileArt`) dan dipakai semua tile.
 - **Hasil pencarian** kini hanya ikon aplikasi dalam grid (bukan daftar vertikal berlabel), memakai tile bunga yang sama dan tetap punya menu tekan-lama (favorit/sembunyikan). Judul "HASIL PENCARIAN" dan baris pencarian web tetap ada sebagai baris selebar penuh.

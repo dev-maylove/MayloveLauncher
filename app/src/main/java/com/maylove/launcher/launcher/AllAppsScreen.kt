@@ -310,7 +310,7 @@ internal fun AllAppsScreen(
                                         val pkg = row.app.packageName
                                         item(key = row.key) {
                                             Box(
-                                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                                Modifier.fillMaxWidth().padding(vertical = 15.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 FlowerAppIcon(
@@ -318,7 +318,7 @@ internal fun AllAppsScreen(
                                                     isFavorite = pkg in favorites,
                                                     settings = settings,
                                                     notificationCount = counts[pkg] ?: 0,
-                                                    size = 56.dp,
+                                                    size = 58.dp,
                                                     accent = accent,
                                                     allowShadow = false,
                                                     onLaunch = { onLaunch(pkg) },

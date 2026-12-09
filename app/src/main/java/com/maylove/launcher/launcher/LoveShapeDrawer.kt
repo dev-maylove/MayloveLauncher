@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -584,6 +585,9 @@ private fun CenterPetalButton(
     }
 }
 
+/** Diameter bunga tile relatif terhadap ukuran sel ikon. */
+private const val FLOWER_SCALE = 1.55f
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FlowerAppIcon(
@@ -614,14 +618,21 @@ internal fun FlowerAppIcon(
     val flower = remember { TileArt.flower(context) }
 
     Box(
+        // Sel layout tetap `size` agar pusat tile tepat di slot; bunga digambar lebih besar dari sel
+        // (tidak dipotong) dan dipusatkan, sehingga ujung kelopak sedikit bertumpuk dengan tetangga.
         modifier
-            .size(size * 1.24f)
+            .size(size)
             .drawBehind {
                 val art = flower
                 if (art != null) {
+                    val d = this.size.minDimension * FLOWER_SCALE
                     drawImage(
                         image = art,
-                        dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
+                        dstOffset = IntOffset(
+                            ((this.size.width - d) / 2f).roundToInt(),
+                            ((this.size.height - d) / 2f).roundToInt()
+                        ),
+                        dstSize = IntSize(d.roundToInt(), d.roundToInt()),
                         filterQuality = FilterQuality.Medium
                     )
                 }
@@ -630,7 +641,7 @@ internal fun FlowerAppIcon(
     ) {
         Box(
             Modifier
-                .size(size * 0.62f)
+                .size(size * 0.78f)
                 .glassBubble(
                     glow = allowShadow,
                     rim = if (isFavorite) favBorder else BubbleRim,
@@ -658,7 +669,7 @@ internal fun FlowerAppIcon(
                 Image(
                     bitmap = bmp,
                     contentDescription = app.label,
-                    modifier = Modifier.size(size * 0.54f).graphicsLayer { alpha = settings.iconOpacity }
+                    modifier = Modifier.size(size * 0.66f).graphicsLayer { alpha = settings.iconOpacity }
                 )
             }
         }
