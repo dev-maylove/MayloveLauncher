@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -122,6 +123,8 @@ internal fun AllAppsScreen(
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(true) }
     var drawerReveal by remember { mutableStateOf(false) }
+    // Ukuran tile default 2x dari ukuran dasar (+100%); pinch dua jari menjadi kontrol utama.
+    var drawerTileScale by remember { mutableStateOf(2.0f) }
     val editMode = false // App Drawer tidak lagi memakai tombol Edit.
 
     // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
@@ -196,12 +199,19 @@ internal fun AllAppsScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "Semua aplikasi",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            "Semua aplikasi",
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Cubit dua jari untuk mengatur ukuran ikon",
+                            color = Color(0x99FFFFFF),
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
             AnimatedVisibility(
@@ -466,6 +476,8 @@ internal fun AllAppsScreen(
                                         onLaunch = onLaunch,
                                         onToggleFavorite = onToggleFavorite,
                                         onHide = onHide,
+                                        tileScale = drawerTileScale,
+                                        onTileScaleChange = { drawerTileScale = it },
                                         modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
                                     )
                                 }
