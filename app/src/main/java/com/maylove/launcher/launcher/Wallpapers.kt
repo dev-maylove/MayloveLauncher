@@ -43,9 +43,12 @@ internal fun applyGeneratedWallpaper(context: Context, colors: List<Int>, seed: 
             colors = colors,
             seed = seed
         )
-        WallpaperManager.getInstance(context).setBitmap(bitmap)
-        bitmap.recycle()
-        true
+        try {
+            WallpaperManager.getInstance(context).setBitmap(bitmap)
+            true
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     } catch (_: Exception) {
         false
     }

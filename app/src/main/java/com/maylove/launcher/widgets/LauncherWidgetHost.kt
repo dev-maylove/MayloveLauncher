@@ -16,6 +16,8 @@ class LauncherWidgetHost(context: Context) : AppWidgetHost(context, HOST_ID) {
         val options = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 90)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 420)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 720)
         }
         return AppWidgetManager.getInstance(context).bindAppWidgetIdIfAllowed(id, provider, options)
     }

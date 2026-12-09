@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,8 @@ internal fun HomeScreen(
     onSearch: () -> Unit
 ) {
     val context = LocalContext.current
+    val currentOpenAllApps by rememberUpdatedState(onOpenAllApps)
+    val currentSettings by rememberUpdatedState(settings)
     val now = rememberNowMillis()
     val timeText = remember(now) {
         AndroidDateFormat.format(
@@ -130,7 +133,7 @@ internal fun HomeScreen(
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = {
                     // Quick Lock mengganti aksi ketuk-dua-kali, tetapi hanya jika izin admin sudah diberikan.
-                    if (!(settings.quickLock && QuickLock.lock(context))) onOpenAllApps()
+                    if (!(currentSettings.quickLock && QuickLock.lock(context))) currentOpenAllApps()
                 })
             }
     ) {

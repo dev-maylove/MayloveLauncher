@@ -27,8 +27,13 @@ import com.maylove.launcher.widgets.LauncherWidgetHost
 internal fun WidgetPickerDialog(onDismiss: () -> Unit, onPick: (AppWidgetProviderInfo) -> Unit) {
     val context = LocalContext.current
     val providers = remember {
-        AppWidgetManager.getInstance(context).installedProviders
-            .sortedBy { it.loadLabel(context.packageManager).toString().lowercase() }
+        runCatching {
+            AppWidgetManager.getInstance(context).installedProviders
+                .sortedBy { provider ->
+                    runCatching { provider.loadLabel(context.packageManager).toString().lowercase() }
+                        .getOrDefault(provider.provider.packageName.lowercase())
+                }
+        }.getOrDefault(emptyList())
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -68,7 +73,7 @@ internal fun WidgetScreen(
     val context = LocalContext.current
     val manager = remember { AppWidgetManager.getInstance(context) }
     // 20dp padding layar + 12dp padding kartu di kedua sisi.
-    val widthDp = LocalConfiguration.current.screenWidthDp - 64
+    val widthDp = (LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(1)
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .statusBarsPadding().navigationBarsPadding().padding(20.dp)
@@ -96,18 +101,28 @@ internal fun WidgetScreen(
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    info?.loadLabel(context.packageManager)?.toString() ?: "Widget tidak tersedia",
+                                    info?.let { runCatching { it.loadLabel(context.packageManager).toString() }.getOrNull() }
+                                        ?: "Widget tidak tersedia",
                                     Modifier.weight(1f), style = MaterialTheme.typography.titleSmall
                                 )
                                 TextButton(onClick = { onRemove(id) }) { Text("Hapus") }
                             }
                             if (info != null) {
                                 val density = context.resources.displayMetrics.density
-                                val minHeightDp = maxOf((info.minHeight / density).toInt(), 90)
+                                val minHeightDp = maxOf((info.minHeight / density).toInt(), 90).coerceAtMost(420)
                                 AndroidView(
-                                    factory = { ctx -> host.createView(ctx, id, info) },
+                                    factory = { ctx ->
+                                        runCatching { host.createView(ctx, id, info) }.getOrElse {
+                                            android.widget.TextView(ctx).apply {
+                                                text = "Widget gagal dimuat. Hapus lalu tambahkan kembali."
+                                                setPadding(16, 16, 16, 16)
+                                            }
+                                        }
+                                    },
                                     update = { view ->
-                                        view.updateAppWidgetSize(Bundle(), widthDp, minHeightDp, widthDp, 420)
+                                        if (view is android.appwidget.AppWidgetHostView) {
+                                            runCatching { view.updateAppWidgetSize(Bundle(), widthDp, minHeightDp, widthDp, 420) }
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 420.dp)
                                 )

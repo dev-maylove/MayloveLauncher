@@ -11,13 +11,15 @@ import com.maylove.launcher.media.NowPlaying
 /** Preferensi launcher; state Compose agar UI reaktif. */
 class LauncherSettings(context: Context) {
     private val prefs = context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)
+    private fun readBoundedFloat(key: String, default: Float, min: Float, max: Float): Float =
+        prefs.getFloat(key, default).takeIf { it.isFinite() }?.coerceIn(min, max) ?: default
 
     // Tampilan
     var alignEnd by mutableStateOf(prefs.getBoolean(KEY_ALIGN_END, false))
         private set
     var showIcons by mutableStateOf(prefs.getBoolean(KEY_SHOW_ICONS, true))
         private set
-    var textScale by mutableFloatStateOf(prefs.getFloat(KEY_TEXT_SCALE, 1f))
+    var textScale by mutableFloatStateOf(readBoundedFloat(KEY_TEXT_SCALE, 1f, 0.9f, 1.15f))
         private set
 
     // Wallpaper pilihan pengguna; null berarti memakai artwork bawaan MaYLove.
@@ -25,15 +27,15 @@ class LauncherSettings(context: Context) {
         private set
     var wallpaperPreset by mutableIntStateOf(prefs.getInt(KEY_WALLPAPER_PRESET, -1))
         private set
-    var wallpaperBlur by mutableFloatStateOf(prefs.getFloat(KEY_WALLPAPER_BLUR, 0f))
+    var wallpaperBlur by mutableFloatStateOf(readBoundedFloat(KEY_WALLPAPER_BLUR, 0f, 0f, 24f))
         private set
-    var wallpaperBrightness by mutableFloatStateOf(prefs.getFloat(KEY_WALLPAPER_BRIGHTNESS, 1f))
+    var wallpaperBrightness by mutableFloatStateOf(readBoundedFloat(KEY_WALLPAPER_BRIGHTNESS, 1f, 0.35f, 1.5f))
         private set
     var wallpaperParallax by mutableStateOf(prefs.getBoolean(KEY_WALLPAPER_PARALLAX, false))
         private set
     var wallpaperMotion by mutableStateOf(prefs.getBoolean(KEY_WALLPAPER_MOTION, false))
         private set
-    var iconOpacity by mutableFloatStateOf(prefs.getFloat(KEY_ICON_OPACITY, 1f))
+    var iconOpacity by mutableFloatStateOf(readBoundedFloat(KEY_ICON_OPACITY, 1f, 0.25f, 1f))
         private set
     // Ikon tema: warnai layer monochrome ikon aplikasi (Android 13+).
     var themedIcons by mutableStateOf(prefs.getBoolean(KEY_THEMED_ICONS, false))
@@ -46,7 +48,7 @@ class LauncherSettings(context: Context) {
         private set
     var themeBottom by mutableIntStateOf(prefs.getInt(KEY_THEME_BOTTOM, DEFAULT_BOTTOM))
         private set
-    var themeDim by mutableFloatStateOf(prefs.getFloat(KEY_THEME_DIM, DEFAULT_DIM))
+    var themeDim by mutableFloatStateOf(readBoundedFloat(KEY_THEME_DIM, DEFAULT_DIM, 0f, 0.9f))
         private set
     var myThemes by mutableStateOf(decodeThemes(prefs.getString(KEY_MY_THEMES, null)))
         private set
@@ -98,10 +100,10 @@ class LauncherSettings(context: Context) {
     var petalStyle by mutableIntStateOf(prefs.getInt(KEY_PETAL_STYLE, 1))
         private set
     /** 0.5 = lambat, 1.0 = normal, 1.6 = cepat */
-    var petalSpeed by mutableFloatStateOf(prefs.getFloat(KEY_PETAL_SPEED, 1f))
+    var petalSpeed by mutableFloatStateOf(readBoundedFloat(KEY_PETAL_SPEED, 1f, 0.5f, 1.6f))
         private set
     /** 0 = serempak, 1 = stagger penuh antar ring */
-    var petalStagger by mutableFloatStateOf(prefs.getFloat(KEY_PETAL_STAGGER, 0.7f))
+    var petalStagger by mutableFloatStateOf(readBoundedFloat(KEY_PETAL_STAGGER, 0.7f, 0f, 1f))
         private set
     var petalFold by mutableStateOf(prefs.getBoolean(KEY_PETAL_FOLD, true))
         private set
@@ -127,7 +129,7 @@ class LauncherSettings(context: Context) {
     fun updateIconOpacity(v: Float) { iconOpacity = v.coerceIn(0.25f, 1f); prefs.edit().putFloat(KEY_ICON_OPACITY, iconOpacity).apply() }
 
     fun updateThemeAccent(v: Int) { themeAccent = v; persistTheme() }
-    fun updateThemeDim(v: Float) { themeDim = v.coerceIn(0f, 0.9f); persistTheme() }
+    fun updateThemeDim(v: Float) { themeDim = v.takeIf { it.isFinite() }?.coerceIn(0f, 0.9f) ?: DEFAULT_DIM; persistTheme() }
     fun updateThemeBackground(top: Int, bottom: Int) { themeTop = top; themeBottom = bottom; persistTheme() }
 
     /** Menerapkan tema sebagai tampilan aktif. */
@@ -173,7 +175,7 @@ class LauncherSettings(context: Context) {
 
     fun updateAlignEnd(v: Boolean) { alignEnd = v; prefs.edit().putBoolean(KEY_ALIGN_END, v).apply() }
     fun updateShowIcons(v: Boolean) { showIcons = v; prefs.edit().putBoolean(KEY_SHOW_ICONS, v).apply() }
-    fun updateTextScale(v: Float) { textScale = v; prefs.edit().putFloat(KEY_TEXT_SCALE, v).apply() }
+    fun updateTextScale(v: Float) { textScale = v.takeIf { it.isFinite() }?.coerceIn(0.9f, 1.15f) ?: 1f; prefs.edit().putFloat(KEY_TEXT_SCALE, textScale).apply() }
 
     fun updateHomeScreenNotifications(v: Boolean) { homeScreenNotifications = v; prefs.edit().putBoolean(KEY_HOME_NOTIF, v).apply() }
     fun updateCalendarPreview(v: Boolean) { calendarPreview = v; prefs.edit().putBoolean(KEY_CAL_PREVIEW, v).apply() }
