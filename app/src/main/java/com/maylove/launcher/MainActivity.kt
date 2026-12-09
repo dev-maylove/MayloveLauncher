@@ -33,6 +33,7 @@ import com.maylove.launcher.apps.AppRepository
 import com.maylove.launcher.launcher.IconCache
 import com.maylove.launcher.launcher.ThemedIconStyle
 import com.maylove.launcher.launcher.LauncherHome
+import com.maylove.launcher.launcher.ProvideAdaptiveMotion
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
 import com.maylove.launcher.widgets.LauncherWidgetHost
