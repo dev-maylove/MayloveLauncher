@@ -16,14 +16,15 @@ data class ThemeSpec(
     val dim: Float
 )
 
-val DEFAULT_ACCENT: Int = 0xFFFF8AB4.toInt()
-val DEFAULT_TOP: Int = 0xFF000000.toInt()
-val DEFAULT_BOTTOM: Int = 0xFF000000.toInt()
-const val DEFAULT_DIM: Float = 0.13f
+val DEFAULT_ACCENT: Int = 0xFF67E8F9.toInt()
+val DEFAULT_TOP: Int = 0xFF070B1D.toInt()
+val DEFAULT_BOTTOM: Int = 0xFF170D35.toInt()
+const val DEFAULT_DIM: Float = 0.18f
 
 /** Tema siap pakai. */
 val ReadyThemes: List<ThemeSpec> = listOf(
-    ThemeSpec("ready_maylove", "Maylove Pink", DEFAULT_ACCENT, DEFAULT_TOP, DEFAULT_BOTTOM, DEFAULT_DIM),
+    ThemeSpec("ready_maylove", "Cyber Aurora", DEFAULT_ACCENT, DEFAULT_TOP, DEFAULT_BOTTOM, DEFAULT_DIM),
+    ThemeSpec("ready_pink", "Maylove Pink", 0xFFFF8AB4.toInt(), 0xFF000000.toInt(), 0xFF000000.toInt(), 0.13f),
     ThemeSpec("ready_indigo", "Midnight Indigo", 0xFFB39DFF.toInt(), 0xFF1A237E.toInt(), 0xFF7C4DFF.toInt(), 0.55f),
     ThemeSpec("ready_orchid", "Neon Orchid", 0xFFFF8AF5.toInt(), 0xFF4A148C.toInt(), 0xFFE040FB.toInt(), 0.55f),
     ThemeSpec("ready_emerald", "Emerald Night", 0xFF69F0AE.toInt(), 0xFF004D40.toInt(), 0xFF00BFA5.toInt(), 0.55f),

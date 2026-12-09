@@ -16,8 +16,9 @@ internal fun renderWallpaper(width: Int, height: Int, colors: List<Int>, seed: I
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val top = colors.first()
-    val bottom = colors.last()
+    val safeColors = colors.ifEmpty { listOf(Color.rgb(8, 10, 28), Color.rgb(32, 12, 58)) }
+    val top = safeColors.first()
+    val bottom = safeColors.last()
     paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), top, bottom, Shader.TileMode.CLAMP)
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
 

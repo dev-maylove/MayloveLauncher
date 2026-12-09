@@ -51,7 +51,7 @@ class AppRepository(private val context: Context) {
     }
 
     private fun loadAppOrder(): List<String> = prefs.getString(KEY_APP_ORDER, null)
-        ?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        ?.split('\n')?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct().orEmpty()
 
     /**
      * Membaca urutan favorit baru. Jika belum ada, impor format lama berupa StringSet.
@@ -60,9 +60,9 @@ class AppRepository(private val context: Context) {
     fun loadFavoriteOrder(): List<String> {
         val storedOrder = prefs.getString(KEY_ORDERED, null)
         if (storedOrder != null) {
-            return storedOrder.split('\n').filter { it.isNotBlank() }
+            return storedOrder.split('\n').map { it.trim() }.filter { it.isNotBlank() }.distinct()
         }
-        return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().sorted()
+        return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().filter { it.isNotBlank() }.distinct().sorted()
     }
 
     /** Favorit dalam urutan tampilan yang dipilih pengguna. */

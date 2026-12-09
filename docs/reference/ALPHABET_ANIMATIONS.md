@@ -1,7 +1,6 @@
 # Animasi Indeks Alfabet (premium)
 
-Satu komponen, `AlphabetIndex` (`launcher/AlphabetIndex.kt`), dipakai di Home dan All Apps.
-`AlphabetRail` lama sudah dihapus.
+Komponen `AlphabetIndex` (`launcher/AlphabetIndex.kt`) dipakai sebagai rail kiri pada App Drawer. Pengguna menyentuh atau menggeser huruf untuk menampilkan kelompok aplikasi terkait. `AlphabetRail` lama sudah dihapus.
 
 | Efek | Perilaku |
 |---|---|
@@ -10,16 +9,14 @@ Satu komponen, `AlphabetIndex` (`launcher/AlphabetIndex.kt`), dipakai di Home da
 | Cahaya | Lingkaran cahaya pink lembut mengikuti posisi jari di belakang huruf. |
 | Bubble | Menempel pada huruf terpilih dengan pegas, muncul dengan pop, sedikit meregang saat mengejar huruf target. |
 | Odometer | Huruf di dalam bubble bergulir ke atas/bawah sesuai arah geser. |
-| Penanda pasif | Di All Apps, huruf bagian yang sedang terlihat ditandai pink dan sedikit membesar saat daftar di-scroll. |
+| Penanda pasif | Huruf aktif ditandai saat disentuh; kelompok aplikasi yang sesuai ditampilkan sebagai flower drawer. |
 | Haptik | Hanya saat huruf BERUBAH, mengikuti Settings > Productivity > Allow Haptic Feedback. |
 
 Semua nilai per-frame dibaca di fase draw (`graphicsLayer`, `drawBehind`), sehingga 26 huruf tidak
 recompose di setiap frame.
 
 Perilaku:
-- **All Apps**: sentuhan pertama menganimasikan scroll ke huruf; geser berikutnya lompat langsung
-  (scroll sebelumnya dibatalkan) agar daftar tidak tertinggal di belakang jari.
-- **Home**: geser untuk memilih huruf, lepas jari untuk membuka All Apps pada huruf tersebut.
+- **App Drawer**: sentuhan/geser memilih huruf secara langsung; kelompok aplikasi pada huruf tersebut muncul dengan animasi flower reveal. Lepas jari mengunci pilihan terakhir.
 - Slot ★ dihapus: sebelumnya hanya hiasan dan menggeser pemetaan jari ke huruf.
 
 Konstanta penyetelan ada di bagian atas file: `WAVE_SIGMA` (lebar sebaran) dan `WAVE_SCALE` (besar pembesaran).

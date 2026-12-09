@@ -135,19 +135,19 @@ import androidx.compose.ui.unit.sp
 import com.maylove.launcher.BuildConfig
 import com.maylove.launcher.settings.LauncherSettings
 
-// Dark neon palette + soft pink controls
-private val SettingsBg = Color(0xFF0B0614)          // near-black with purple neon base
-private val SettingsText = Color(0xFFF3E8FF)        // soft lilac-white
-private val SettingsMuted = Color(0xFFA894C4)       // muted neon lavender
-private val SettingsAccent = Color(0xFFFF9EC8)      // soft pink accent
-private val SettingsPill = Color(0xFF1A1230)        // deep neon purple pill
-private val SettingsCard = Color(0xFF140C24)        // dark card
-private val SettingsCardSoft = Color(0xFF1C1233)    // slightly lifted card
-private val PinkBtn = Color(0xFFFFB6D9)             // soft pink button
-private val PinkBtnDark = Color(0xFF2A1030)         // text on pink
-private val SwitchTrackOn = Color(0xFFFF9EC8)       // soft pink track ON
-private val SwitchTrackOff = Color(0xFF2A2040)      // dark neon track OFF
-private val SwitchThumb = Color(0xFFFFE6F2)         // soft pink-white thumb
+// Cyber Aurora palette: deep navy surfaces with cyan and violet accents.
+private val SettingsBg = Color(0xFF070B1D)
+private val SettingsText = Color(0xFFE8F7FF)
+private val SettingsMuted = Color(0xFF9EB3D8)
+private val SettingsAccent = Color(0xFF67E8F9)
+private val SettingsPill = Color(0xFF17213D)
+private val SettingsCard = Color(0xFF0D1630)
+private val SettingsCardSoft = Color(0xFF162447)
+private val PinkBtn = Color(0xFF67E8F9)
+private val PinkBtnDark = Color(0xFF04131F)
+private val SwitchTrackOn = Color(0xFF67E8F9)
+private val SwitchTrackOff = Color(0xFF263451)
+private val SwitchThumb = Color(0xFFE8F7FF)
 
 private enum class SettingsPage {
     Main, Productivity, Themes, ThemesMy, ThemesReady, ThemesCommunity,
@@ -1695,11 +1695,7 @@ private fun BackupPage(onBack: () -> Unit) {
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val text = try {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-            } catch (_: Exception) {
-                null
-            }
+            val text = BackupManager.readImportText(context, uri)
             if (text != null && BackupManager.import(context, text)) {
                 Toast.makeText(context, "Cadangan dipulihkan", Toast.LENGTH_SHORT).show()
                 // Muat ulang agar semua state membaca data yang baru dipulihkan.

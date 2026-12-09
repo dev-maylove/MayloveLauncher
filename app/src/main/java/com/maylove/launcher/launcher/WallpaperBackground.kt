@@ -64,7 +64,7 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
                 val targetW = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
                 val targetH = context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
                 var sample = 1
-                while (bounds.outWidth / sample > targetW * 2 || bounds.outHeight / sample > targetH * 2) sample *= 2
+                while (bounds.outWidth / sample > targetW || bounds.outHeight / sample > targetH) sample *= 2
                 val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             }.getOrNull()
