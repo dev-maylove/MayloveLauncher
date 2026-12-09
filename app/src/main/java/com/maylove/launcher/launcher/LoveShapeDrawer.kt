@@ -37,7 +37,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +59,6 @@ import androidx.compose.ui.geometry.CornerRadius
 
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -169,8 +167,6 @@ internal fun LoveShapeDrawer(
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onHide: (String) -> Unit,
-    tileScale: Float = 2f,
-    onTileScaleChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ordered = remember(apps, favoritePackages) {
@@ -179,8 +175,6 @@ internal fun LoveShapeDrawer(
         favs + others
     }
     val favCount = ordered.count { it.packageName in favoritePackages }
-    val latestTileScale by rememberUpdatedState(tileScale)
-    val latestScaleChange by rememberUpdatedState(onTileScaleChange)
 
     val motion = LocalAdaptiveMotion.current
     val isEfficient = motion.tier == "efficient"
@@ -257,22 +251,12 @@ internal fun LoveShapeDrawer(
         if (bloomed) closeBloom() else openBloom()
     }
 
-    BoxWithConstraints(
-        modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                detectTransformGestures { _, _, zoomChange, _ ->
-                    latestScaleChange((latestTileScale * zoomChange).coerceIn(1f, 3f))
-                }
-            }
-    ) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
         val side = min(widthPx, heightPx) * 0.94f
-        val baseIconPx = flowerIconSizeForCount(ordered.size, side)
-        // Faktor awal 2.0 = tile 100% lebih besar; pinch dapat mengatur 1.0x–3.0x.
-        val iconPx = (baseIconPx * tileScale.coerceIn(1f, 3f)).coerceAtMost(side * 0.34f)
+        val iconPx = flowerIconSizeForCount(ordered.size, side)
         val iconDp = with(density) { iconPx.toDp() }
         val centerBtnPx = (side * 0.148f).coerceIn(side * 0.12f, side * 0.18f)
         val centerBtnDp = with(density) { centerBtnPx.toDp() }

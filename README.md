@@ -3,15 +3,14 @@
 Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: home bersih, daftar aplikasi vertikal, favorit, pencarian, dan indeks alfabet. Ini **bukan** source code asli Niagara.
 
 - Nama aplikasi: **MaYlove Launcher**
-- Versi source: **1.3.0 (versionCode 10)**
 - Package / applicationId: `com.maylove.launcher`
 - minSdk 26 · targetSdk / compileSdk 35 · Kotlin 2.0 · Compose BOM 2024.12
 
 ## Fitur utama
 
 - **Home**: wallpaper sistem terlihat + scrim, jam/tanggal, daftar favorit, titik notifikasi, kartu media (opsional), acara kalender berikutnya (opsional), saran aplikasi sering dipakai, ringkasan notifikasi, banner Usage Breaker.
-- **App Drawer**: tampilan kelopak bunga per kelompok huruf; daftar aplikasi muncul setelah huruf dipilih di rail kiri. Pinch-to-zoom dua jari adalah kontrol ukuran utama. Skala awal 2× (100% lebih besar dari skala dasar), tersimpan otomatis, dan dapat diatur 1×–3×; pencarian tetap memakai grid.
-- **Indeks alfabet App Drawer**: rail futuristik di sisi kiri; sentuh/geser huruf untuk menampilkan kelompok aplikasi terkait; pemetaan jari akurat dan haptik opsional.
+- **App Drawer**: tampilan kelopak bunga; mode Edit menyediakan grid drag-and-drop — tekan lama ikon, seret ke slot tujuan, lalu lepaskan. Urutan tersimpan lokal dan bertahan setelah aplikasi dibuka ulang; pencarian tetap memakai daftar vertikal.
+- **Indeks alfabet**: dipakai di Home dan All Apps; sentuh/geser langsung, tanpa touch-slop; pemetaan jari akurat.
 - **Menu konteks aplikasi**: favorit (+ urutan), sembunyikan, info, copot pemasangan.
 - **Navigasi**:
   - Ketuk ikon Pengaturan / Cari di Home.
@@ -32,7 +31,7 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 - Gradle Wrapper **belum** disertakan di arsip. Buat sekali:
 
 ```bash
-gradle wrapper --gradle-version 8.9
+gradle wrapper --gradle-version 9.9.3
 ```
 
 Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
@@ -51,7 +50,7 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 
 ## CI (GitHub Actions)
 
-`.github/workflows/android.yml` menjalankan unit test dan `assembleDebug` (JDK 17, Gradle 8.9; cocok dengan Android Gradle Plugin 8.7.3). APK diunggah sebagai artifact `maylove-launcher-debug`.
+`.github/workflows/android.yml` menjalankan unit test dan `assembleDebug` (JDK 17, Gradle 9.9.3). APK diunggah sebagai artifact `maylove-launcher-debug`.
 
 ## Izin
 
@@ -66,7 +65,7 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 | Notification Listener | Titik notifikasi + Media Player (hanya setelah pengguna mengizinkan) |
 | Device Admin (force-lock) | Quick Lock (hanya kunci layar) |
 
-## Batasan residual (diperbarui 9 Des 2026)
+## Batasan residual (diperbarui 8 Des 2026)
 
 1. Belum diverifikasi compile/run di perangkat di lingkungan audit ini (tidak ada Android SDK). Wajib jalankan unit test + assemble + uji manual izin.
 2. Gesture swipe kustom (up/down/left) dan long-press Settings belum diimplementasikan.

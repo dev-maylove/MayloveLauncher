@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -85,15 +84,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maylove.launcher.apps.ListRow
 import com.maylove.launcher.apps.SectionKind
-import com.maylove.launcher.apps.sectionLetter
 import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 /**
  * App drawer — Flower Petal Interface.
- * Kelompok aplikasi per huruf ditampilkan sebagai kelopak bunga; rail alfabet berada di kiri.
- * Pinch dua jari mengatur ukuran tile, sementara pencarian menampilkan hasil dalam grid.
+ * Ikon tersusun seperti kelopak bunga (semua aplikasi, favorit di ring dalam),
+ * tombol bunga di bawah tengah, kelopak mekar saat disentuh, gradasi holografik.
+ * Pencarian memakai daftar vertikal.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -123,28 +122,10 @@ internal fun AllAppsScreen(
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(true) }
     var drawerReveal by remember { mutableStateOf(false) }
-    var selectedLetter by remember { mutableStateOf(initialLetter) }
-    val availableLetters = remember(drawerApps) {
-        drawerApps.map { sectionLetter(it.label) }.distinct()
-            .sortedWith(compareBy<Char> { if (it == '#') Char.MAX_VALUE else it })
-    }
-    val petalApps = remember(drawerApps, selectedLetter) {
-        selectedLetter?.let { letter -> drawerApps.filter { sectionLetter(it.label) == letter } }.orEmpty()
-    }
-    LaunchedEffect(availableLetters, selectedLetter) {
-        if (selectedLetter != null && selectedLetter !in availableLetters) selectedLetter = null
-    }
-    // Ukuran tile default 2x dari ukuran dasar (+100%); pinch dua jari menjadi kontrol utama.
-    var drawerTileScale by remember(settings) { mutableStateOf(settings.drawerTileScale) }
-
-    // Simpan setelah pinch berhenti sejenak, bukan menulis SharedPreferences pada setiap frame gesture.
-    LaunchedEffect(drawerTileScale) {
-        delay(350)
-        settings.updateDrawerTileScale(drawerTileScale)
-    }
     val editMode = false // App Drawer tidak lagi memakai tombol Edit.
 
-    // App Drawer menampilkan kelompok huruf yang dipilih; pencarian menampilkan hasil secara grid.
+    // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
+    // Mode pencarian tetap memakai daftar vertikal.
     val baseRows = remember(rows, searching) {
         if (searching) rows else rows.filterNot { it is ListRow.Section }
     }
@@ -186,9 +167,9 @@ internal fun AllAppsScreen(
 
     // Premium drawer entrance: the glass flower field rises and blooms as one layer,
     // then LoveShapeDrawer performs its own per-petal staggered reveal.
-    LaunchedEffect(searching, petalApps.size, selectedLetter) {
+    LaunchedEffect(searching, drawerApps.size) {
         drawerReveal = false
-        if (!searching && petalApps.isNotEmpty()) {
+        if (!searching && drawerApps.isNotEmpty()) {
             delay(72)
             drawerReveal = true
         }
@@ -215,20 +196,12 @@ internal fun AllAppsScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            "Semua aplikasi",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            if (selectedLetter == null) "Pilih huruf di kiri untuk menampilkan aplikasi"
-                            else "Huruf $selectedLetter · ${petalApps.size} aplikasi · cubit dua jari untuk zoom",
-                            color = Color(0x99FFFFFF),
-                            fontSize = 11.sp
-                        )
-                    }
+                    Text(
+                        "Semua aplikasi",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
             AnimatedVisibility(
@@ -368,6 +341,7 @@ internal fun AllAppsScreen(
                             }
                         }
                     } else {
+                        val petalApps = drawerApps
                         if (editMode) {
                             val gridState = rememberLazyGridState()
                             var draggedPackage by remember { mutableStateOf<String?>(null) }
@@ -492,9 +466,7 @@ internal fun AllAppsScreen(
                                         onLaunch = onLaunch,
                                         onToggleFavorite = onToggleFavorite,
                                         onHide = onHide,
-                                        tileScale = drawerTileScale,
-                                        onTileScaleChange = { drawerTileScale = it },
-                                        modifier = Modifier.fillMaxSize().padding(start = 104.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
+                                        modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
                                     )
                                 }
                             }
@@ -504,28 +476,6 @@ internal fun AllAppsScreen(
             }
         }
 
-        if (!searching && availableLetters.isNotEmpty()) {
-            AlphabetIndex(
-                letters = availableLetters,
-                accent = accent,
-                hapticEnabled = settings.allowHaptic,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(28.dp)
-                    .padding(top = 116.dp, bottom = 78.dp),
-                onSelect = { letter, _ -> selectedLetter = letter },
-                onCommit = { letter -> selectedLetter = letter }
-            )
-            if (selectedLetter == null) {
-                Text(
-                    text = "Pilih huruf",
-                    color = Color(0xCCFFFFFF),
-                    fontSize = 13.sp,
-                    modifier = Modifier.align(Alignment.Center).padding(start = 30.dp)
-                )
-            }
-        }
     }
 }
 
@@ -560,7 +510,7 @@ internal fun webSearch(context: Context, query: String) {
             val view = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(view)
-        } catch (_: Exception) {
+        } catch (_: ActivityNotFoundException) {
             Toast.makeText(context, "Tidak ada peramban untuk mencari", Toast.LENGTH_SHORT).show()
         }
     }

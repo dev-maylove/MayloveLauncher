@@ -22,14 +22,23 @@ class AppRepository(private val context: Context) {
 
         val discovered = resolved
             .mapNotNull { resolve ->
-                val info = resolve.activityInfo.applicationInfo
-                val label = resolve.loadLabel(pm).toString().trim()
-                if (label.isBlank() || info.packageName == context.packageName) null
-                else AppInfo(
+                // Package changes can race this query: a ResolveInfo may no longer have a
+                // usable ActivityInfo/ApplicationInfo by the time its label is loaded.
+                val activity = resolve.activityInfo ?: return@mapNotNull null
+                val info = activity.applicationInfo ?: return@mapNotNull null
+                val packageName = info.packageName?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                if (packageName == context.packageName) return@mapNotNull null
+
+                val label = runCatching { resolve.loadLabel(pm).toString().trim() }
+                    .getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+
+                AppInfo(
                     label = label,
-                    packageName = info.packageName,
+                    packageName = packageName,
                     isSystemApp = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                    activityName = resolve.activityInfo.name
+                    activityName = activity.name.orEmpty()
                 )
             }
             .distinctBy { it.packageName }
@@ -51,7 +60,7 @@ class AppRepository(private val context: Context) {
     }
 
     private fun loadAppOrder(): List<String> = prefs.getString(KEY_APP_ORDER, null)
-        ?.split('\n')?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct().orEmpty()
+        ?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
 
     /**
      * Membaca urutan favorit baru. Jika belum ada, impor format lama berupa StringSet.
@@ -60,9 +69,9 @@ class AppRepository(private val context: Context) {
     fun loadFavoriteOrder(): List<String> {
         val storedOrder = prefs.getString(KEY_ORDERED, null)
         if (storedOrder != null) {
-            return storedOrder.split('\n').map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            return storedOrder.split('\n').filter { it.isNotBlank() }
         }
-        return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().filter { it.isNotBlank() }.distinct().sorted()
+        return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().sorted()
     }
 
     /** Favorit dalam urutan tampilan yang dipilih pengguna. */

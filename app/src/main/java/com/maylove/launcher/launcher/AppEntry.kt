@@ -21,6 +21,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -302,7 +303,7 @@ internal data class ThemedIconStyle(val background: Int, val foreground: Int)
 
 /** Cache ikon di memori. Harus dibersihkan saat paket berubah, supaya ikon hasil update tidak basi. */
 internal object IconCache {
-    private val cache = LruCache<String, ImageBitmap>(64)
+    private val cache = LruCache<String, ImageBitmap>(96)
     private var themed: ThemedIconStyle? = null
 
     /** Dibaca sebagai key di Compose agar ikon dimuat ulang saat gaya ikon tema berubah. */
@@ -357,7 +358,7 @@ private fun openAppInfo(context: Context, packageName: String) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         )
-    } catch (_: Exception) {
+    } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "Tidak dapat membuka info aplikasi", Toast.LENGTH_SHORT).show()
     }
 }
@@ -370,7 +371,7 @@ private fun uninstallApp(context: Context, packageName: String) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         )
-    } catch (_: Exception) {
+    } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "Tidak dapat mencopot aplikasi", Toast.LENGTH_SHORT).show()
     }
 }

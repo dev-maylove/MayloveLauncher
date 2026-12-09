@@ -68,7 +68,7 @@ internal fun WidgetScreen(
     val context = LocalContext.current
     val manager = remember { AppWidgetManager.getInstance(context) }
     // 20dp padding layar + 12dp padding kartu di kedua sisi.
-    val widthDp = (LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(160)
+    val widthDp = LocalConfiguration.current.screenWidthDp - 64
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .statusBarsPadding().navigationBarsPadding().padding(20.dp)

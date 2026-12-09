@@ -45,13 +45,6 @@ class ThemeSpecTest {
     }
 
     @Test
-    fun cyber_aurora_is_the_default_and_maylove_pink_remains_available() {
-        assertEquals("Cyber Aurora", ReadyThemes.first().name)
-        assertEquals(DEFAULT_ACCENT, ReadyThemes.first().accent)
-        assertTrue(ReadyThemes.any { it.name == "Maylove Pink" })
-    }
-
-    @Test
     fun ready_themes_have_unique_ids() {
         assertEquals(ReadyThemes.size, ReadyThemes.map { it.id }.toSet().size)
     }

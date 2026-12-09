@@ -74,18 +74,18 @@ class LauncherNotificationListener : NotificationListenerService() {
 
     private fun stopMedia() {
         try { sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener) } catch (_: Exception) { }
-        runCatching { current?.unregisterCallback(callback) }
+        current?.unregisterCallback(callback)
         current = null
         sessionManager = null
         NowPlaying.setController(null)
     }
 
     private fun bind(controllers: List<MediaController>?) {
-        runCatching { current?.unregisterCallback(callback) }
+        current?.unregisterCallback(callback)
         val pick = controllers?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: controllers?.firstOrNull()
         current = pick
-        runCatching { pick?.registerCallback(callback) }
+        pick?.registerCallback(callback)
         NowPlaying.setController(pick)
     }
 }

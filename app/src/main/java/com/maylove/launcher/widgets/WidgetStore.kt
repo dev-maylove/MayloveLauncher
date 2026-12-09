@@ -10,7 +10,7 @@ class WidgetStore(context: Context) {
     private val prefs = context.getSharedPreferences("launcher_widgets", Context.MODE_PRIVATE)
 
     fun load(): List<Int> =
-        prefs.getString(KEY, "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it > 0 }.distinct()
+        prefs.getString(KEY, "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }
 
     fun add(id: Int) {
         val current = load()

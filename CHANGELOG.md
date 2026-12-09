@@ -2,17 +2,6 @@
 
 Format: versi terbaru di atas. Laporan audit lengkap ada di `docs/archive/`.
 
-## 1.3.0 — Full stability & Cyber Aurora upgrade (2026-12-09)
-
-- Hardened backup restore with explicit SharedPreferences key/type allowlist, bounded file reading, and rollback of already-written preference files on commit failure.
-- Restored the left-side alphabet rail; a letter tap/drag reveals only that letter group. Persisted App Drawer pinch zoom (1.0x–3.0x, default 2.0x) with debounced writes.
-- Sanitized persisted numeric settings to prevent invalid values from reaching Compose rendering.
-- Reduced custom wallpaper decode size and icon cache memory footprint.
-- Hardened media-controller callback lifecycle.
-- Sanitized widget IDs and constrained widget preview width on narrow devices.
-- Added safe wallpaper color fallback and removed duplicate BackHandler condition.
-- Updated fresh-install default palette to Cyber Aurora while retaining Maylove Pink preset.
-
 ## 1.2.9 — 9 Des 2026
 - Bunga tile diperbesar (diameter 1,55× sel ikon, `FLOWER_SCALE`), gelembung ikon 0,78× dan ikon 0,66× (sebelumnya 0,62× dan 0,54×).
 - Sel layout kini tepat seukuran ikon dan bunga digambar dipusatkan di atasnya (tidak dipotong), sehingga pusat tile pas di slot (sebelumnya bergeser sekitar 0,12× ke kanan-bawah). Grid hasil pencarian disesuaikan: ikon 58dp dengan jarak vertikal lebih lega.
