@@ -16,6 +16,7 @@ Referensi fitur (`reference/`):
 | [ADAPTIVE_MOTION_ENGINE](reference/ADAPTIVE_MOTION_ENGINE.md) | Anggaran animasi sesuai kondisi perangkat |
 | [ALPHABET_ANIMATIONS](reference/ALPHABET_ANIMATIONS.md) | Animasi indeks alfabet |
 | [APP_DRAWER_DRAG_DROP](reference/APP_DRAWER_DRAG_DROP.md) | Drag-and-drop di App Drawer |
+| [DRAWER_ZOOM](reference/DRAWER_ZOOM.md) | Pinch-to-zoom dan pan App Drawer |
 | [NOTIFICATION_ACCESS_TROUBLESHOOTING](reference/NOTIFICATION_ACCESS_TROUBLESHOOTING.md) | Akses notifikasi dan Restricted Settings |
 | [PERMISSIONS](reference/PERMISSIONS.md) | Catatan izin (INTERNET dicabut, WRITE_SETTINGS) |
 | [WALLPAPER_STUDIO](reference/WALLPAPER_STUDIO.md), [DEFAULT_WALLPAPER](reference/DEFAULT_WALLPAPER.md) | Wallpaper |

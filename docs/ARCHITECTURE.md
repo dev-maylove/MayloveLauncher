@@ -17,7 +17,7 @@ MayloveLauncher/
 │   │   │   ├── AlphabetIndex.kt       Indeks alfabet
 │   │   │   ├── AppEntry.kt            Baris/tile aplikasi, menu, IconCache
 │   │   │   ├── GlassBubble.kt         Modifier gelembung kaca, pil pencarian, SparkleOrb
-│   │   │   ├── LoveShapeDrawer.kt     App Drawer kelopak bunga + mode Edit
+│   │   │   ├── LoveShapeDrawer.kt     App Drawer: tile bunga, garis gradien, pinch-to-zoom, fitFlowerLayout
 │   │   │   ├── SettingsScreen.kt      Semua halaman pengaturan
 │   │   │   ├── WidgetScreens.kt       Pemilih/pengelola widget
 │   │   │   ├── WallpaperBackground / Wallpapers / MayLoveLiveWallpaperService
@@ -36,7 +36,7 @@ MayloveLauncher/
 │       ├── mipmap-anydpi-v33/         versi dengan layer monochrome (themed icons)
 │       ├── drawable-nodpi/            wallpaper bawaan, tile_flower (tile bunga kaca)
 │       ├── anim/ values/ values-night/ xml/
-├── app/src/test/                      AppListModelTest, ThemeSpecTest
+├── app/src/test/                      AppListModelTest, ThemeSpecTest, FlowerLayoutTest
 └── docs/                              README.md (indeks), reference/, archive/
 ```
 

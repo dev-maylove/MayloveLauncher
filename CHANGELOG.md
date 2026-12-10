@@ -2,6 +2,12 @@
 
 Format: versi terbaru di atas. Laporan audit lengkap ada di `docs/archive/`.
 
+## 1.3.0 — 10 Des 2026
+- **Pinch-to-zoom dua jari** sebagai kontrol utama App Drawer (zoom 1×–4×, pan, ketuk dua kali ganti 1×/2×). Lihat `docs/reference/DRAWER_ZOOM.md`.
+- **Tile 100% lebih besar**: tampilan bawaan 2× (1× = tampilan ringkas semua aplikasi), dimulai dari tengah-bawah.
+- **Garis gradien** (magenta → ungu → cyan, dengan glow tipis) dari tombol bunga ke tiap ikon menggantikan kelopak kaca di belakang tile.
+- Audit: (1) pada ≥ ~200 aplikasi sebagian aplikasi tidak mendapat slot dan tidak tampil di drawer; kini ikon diperkecil bertahap lewat `fitFlowerLayout` sampai semua muat. (2) Offset posisi tile (`halfIcon`) disesuaikan dengan sel baru agar pusat tile tepat di slot. Tes baru: `FlowerLayoutTest`.
+
 ## 1.2.9 — 9 Des 2026
 - Bunga tile diperbesar (diameter 1,55× sel ikon, `FLOWER_SCALE`), gelembung ikon 0,78× dan ikon 0,66× (sebelumnya 0,62× dan 0,54×).
 - Sel layout kini tepat seukuran ikon dan bunga digambar dipusatkan di atasnya (tidak dipotong), sehingga pusat tile pas di slot (sebelumnya bergeser sekitar 0,12× ke kanan-bawah). Grid hasil pencarian disesuaikan: ikon 58dp dengan jarak vertikal lebih lega.

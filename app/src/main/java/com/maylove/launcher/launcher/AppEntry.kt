@@ -303,11 +303,7 @@ internal data class ThemedIconStyle(val background: Int, val foreground: Int)
 
 /** Cache ikon di memori. Harus dibersihkan saat paket berubah, supaya ikon hasil update tidak basi. */
 internal object IconCache {
-    // Limit by decoded pixel memory rather than item count: 192px ARGB icons cost ~144 KiB each.
-    private val cache = object : LruCache<String, ImageBitmap>(12 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: ImageBitmap): Int =
-            (value.width.toLong() * value.height.toLong() * 4L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    }
+    private val cache = LruCache<String, ImageBitmap>(96)
     private var themed: ThemedIconStyle? = null
 
     /** Dibaca sebagai key di Compose agar ikon dimuat ulang saat gaya ikon tema berubah. */
@@ -334,7 +330,7 @@ internal object IconCache {
                 ?.let { runCatching { pm.getActivityIcon(ComponentName(packageName, it)) }.getOrNull() }
                 ?: pm.getApplicationIcon(packageName)
             val drawable = themedDrawable(original, style) ?: original
-            val bmp = drawable.toBitmap(144, 144).asImageBitmap()
+            val bmp = drawable.toBitmap(192, 192).asImageBitmap()
             // Jangan simpan hasil yang dibuat dengan gaya lama.
             if (style == themed) cache.put(packageName, bmp)
             bmp

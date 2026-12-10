@@ -22,23 +22,14 @@ class AppRepository(private val context: Context) {
 
         val discovered = resolved
             .mapNotNull { resolve ->
-                // Package changes can race this query: a ResolveInfo may no longer have a
-                // usable ActivityInfo/ApplicationInfo by the time its label is loaded.
-                val activity = resolve.activityInfo ?: return@mapNotNull null
-                val info = activity.applicationInfo ?: return@mapNotNull null
-                val packageName = info.packageName?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-                if (packageName == context.packageName) return@mapNotNull null
-
-                val label = runCatching { resolve.loadLabel(pm).toString().trim() }
-                    .getOrNull()?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-
-                AppInfo(
+                val info = resolve.activityInfo.applicationInfo
+                val label = resolve.loadLabel(pm).toString().trim()
+                if (label.isBlank() || info.packageName == context.packageName) null
+                else AppInfo(
                     label = label,
-                    packageName = packageName,
+                    packageName = info.packageName,
                     isSystemApp = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                    activityName = activity.name.orEmpty()
+                    activityName = resolve.activityInfo.name
                 )
             }
             .distinctBy { it.packageName }

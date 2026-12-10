@@ -61,24 +61,14 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
                 val uri = Uri.parse(uriText)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
                 val targetW = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
                 val targetH = context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
                 var sample = 1
-                while (bounds.outWidth / sample > targetW * 2 || bounds.outHeight / sample > targetH * 2) {
-                    if (sample >= 32) break
-                    sample *= 2
-                }
-                val options = BitmapFactory.Options().apply {
-                    inSampleSize = sample.coerceAtLeast(1)
-                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-                }
+                while (bounds.outWidth / sample > targetW * 2 || bounds.outHeight / sample > targetH * 2) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             }.getOrNull()
         }
-    }
-    DisposableEffect(bitmap) {
-        onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() }
     }
     val sensorOffset = rememberParallaxOffset(context, settings.wallpaperParallax)
     val transition = rememberInfiniteTransition(label = "wallpaper-motion")

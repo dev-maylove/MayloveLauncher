@@ -52,14 +52,13 @@ fun ThemeSpec.toJson(): JSONObject = JSONObject()
     .put("dim", dim.toDouble())
 
 fun themeFromJson(o: JSONObject): ThemeSpec? = try {
-    val dim = o.getDouble("dim").toFloat()
-    if (!dim.isFinite()) null else ThemeSpec(
+    ThemeSpec(
         id = o.optString("id").ifBlank { "t_${System.nanoTime()}" },
         name = o.getString("name").trim().take(40).ifBlank { "Tema" },
         accent = o.getInt("accent"),
         top = o.getInt("top"),
         bottom = o.getInt("bottom"),
-        dim = dim.coerceIn(0f, 0.9f)
+        dim = o.getDouble("dim").toFloat().coerceIn(0f, 0.9f)
     )
 } catch (_: Exception) {
     null

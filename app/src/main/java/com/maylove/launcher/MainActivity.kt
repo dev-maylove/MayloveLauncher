@@ -33,7 +33,6 @@ import com.maylove.launcher.apps.AppRepository
 import com.maylove.launcher.launcher.IconCache
 import com.maylove.launcher.launcher.ThemedIconStyle
 import com.maylove.launcher.launcher.LauncherHome
-import com.maylove.launcher.launcher.ProvideAdaptiveMotion
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
 import com.maylove.launcher.widgets.LauncherWidgetHost
@@ -51,8 +50,6 @@ class MainActivity : ComponentActivity() {
 
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var refreshJob: Job? = null
-    private var packageReceiverRegistered = false
-    private var widgetHostListening = false
 
     private var allApps by mutableStateOf<List<AppInfo>>(emptyList())
     private var hidden by mutableStateOf<Set<String>>(emptySet())
@@ -115,9 +112,8 @@ class MainActivity : ComponentActivity() {
             val visibleApps = remember(allApps, hidden) { allApps.filter { it.packageName !in hidden } }
             val hiddenApps = remember(allApps, hidden) { allApps.filter { it.packageName in hidden } }
             LauncherTheme {
-                ProvideAdaptiveMotion {
-                    Surface(modifier = Modifier.fillMaxSize(), color = ComposeColor.Transparent) {
-                        LauncherHome(
+                Surface(modifier = Modifier.fillMaxSize(), color = ComposeColor.Transparent) {
+                    LauncherHome(
                         apps = visibleApps,
                         hiddenApps = hiddenApps,
                         onHideApp = { packageName ->
@@ -148,15 +144,9 @@ class MainActivity : ComponentActivity() {
                             allApps = repository.loadApps()
                         }
                     )
-                    }
                 }
             }
         }
-    }
-
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) IconCache.clear()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -180,29 +170,15 @@ class MainActivity : ComponentActivity() {
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         }
-        if (!packageReceiverRegistered) {
-            ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            packageReceiverRegistered = true
-        }
+        ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshApps()
         favorites = repository.loadFavorites()
-        if (!widgetHostListening) {
-            runCatching { widgetHost.startListening() }
-                .onSuccess { widgetHostListening = true }
-        }
+        widgetHost.startListening()
     }
 
     override fun onStop() {
-        if (packageReceiverRegistered) {
-            runCatching { unregisterReceiver(packageReceiver) }
-            packageReceiverRegistered = false
-        }
-        if (widgetHostListening) {
-            runCatching { widgetHost.stopListening() }
-            widgetHostListening = false
-        }
-        refreshJob?.cancel()
-        refreshJob = null
+        unregisterReceiver(packageReceiver)
+        widgetHost.stopListening()
         super.onStop()
     }
 
@@ -258,11 +234,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun commitWidget(id: Int) {
-        if (!widgetStore.add(id)) {
-            widgetHost.removeWidget(id)
-            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-            return
-        }
+        widgetStore.add(id)
         widgetIds = widgetStore.load()
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     }

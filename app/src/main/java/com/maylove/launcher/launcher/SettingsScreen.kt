@@ -1110,20 +1110,8 @@ private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) 
             },
             confirmButton = { TextButton(onClick = {
                 if (previewPhoto && pendingUri != null) {
-                    val selectedUri = Uri.parse(pendingUri)
-                    val alreadyPersisted = context.contentResolver.persistedUriPermissions.any {
-                        it.uri == selectedUri && it.isReadPermission
-                    }
-                    val permissionSaved = alreadyPersisted || runCatching {
-                        context.contentResolver.takePersistableUriPermission(
-                            selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
-                    }.isSuccess
-                    if (permissionSaved) {
-                        settings.updateWallpaperUri(pendingUri)
-                    } else {
-                        Toast.makeText(context, "Izin foto tidak dapat disimpan. Pilih foto kembali.", Toast.LENGTH_LONG).show()
-                    }
+                    runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(pendingUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    settings.updateWallpaperUri(pendingUri)
                 } else settings.updateWallpaperPreset(index)
                 previewIndex = null; previewPhoto = false; pendingUri = null
                 Toast.makeText(context, "Wallpaper diterapkan", Toast.LENGTH_SHORT).show()
@@ -1708,19 +1696,7 @@ private fun BackupPage(onBack: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8 * 1024)
-                    var total = 0
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > 4 * 1024 * 1024) throw java.io.IOException("Backup terlalu besar")
-                        output.write(buffer, 0, count)
-                    }
-                    output.toString(Charsets.UTF_8.name())
-                }
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
             } catch (_: Exception) {
                 null
             }
@@ -1878,7 +1854,7 @@ private fun AdvancedPage(
                 context,
                 """MaYlove Launcher ${BuildConfig.VERSION_NAME}
 • Themes & Productivity menus
-• Static alphabet index
+• Alphabet index & animations
 • Settings redesign""",
                 Toast.LENGTH_LONG
             ).show()
