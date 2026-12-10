@@ -73,19 +73,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
-import androidx.compose.animation.core.animate
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.runtime.mutableFloatStateOf
-import kotlinx.coroutines.Job
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -269,6 +256,8 @@ internal fun LoveShapeDrawer(
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
         val side = min(widthPx, heightPx) * 0.94f
+        val iconPx = flowerIconSizeForCount(ordered.size, side)
+        val iconDp = with(density) { iconPx.toDp() }
         val centerBtnPx = (side * 0.148f).coerceIn(side * 0.12f, side * 0.18f)
         val centerBtnDp = with(density) { centerBtnPx.toDp() }
         val cx = widthPx * 0.5f
@@ -277,26 +266,20 @@ internal fun LoveShapeDrawer(
         val btnY = heightPx - centerBtnPx - btnMargin
         val originX = cx
         val originY = btnY + centerBtnPx * 0.5f
+        val halfIcon = iconPx * 0.62f
 
-        // Ukuran ikon diperkecil bertahap bila ada aplikasi yang tidak kebagian slot,
-        // sehingga semua aplikasi selalu muncul di drawer.
-        val flowerLayout = remember(ordered.size, widthPx, heightPx, favCount, originY) {
-            fitFlowerLayout(
+        val slots = remember(ordered.size, widthPx, heightPx, iconPx, favCount, originY) {
+            generateFlowerSlots(
                 count = ordered.size,
                 centerFavoriteCount = favCount.coerceAtMost(ordered.size),
                 width = widthPx,
                 height = heightPx,
-                side = side,
+                iconSize = iconPx,
                 originX = originX,
                 originY = originY,
                 buttonRadius = centerBtnPx * 0.55f
             )
         }
-        val iconPx = flowerLayout.iconPx
-        val slots = flowerLayout.slots
-        val iconDp = with(density) { iconPx.toDp() }
-        // Sel tile = ukuran ikon dan bunga digambar di tengahnya, jadi pusat tile = pusat sel.
-        val halfIcon = iconPx * 0.5f
 
         // Stagger KIRI → KANAN berdasarkan sudut kelopak (angle naik = ke kanan)
         val petalParams = remember(slots, staggerAmount) {
@@ -364,98 +347,12 @@ internal fun LoveShapeDrawer(
         val enableSway = enableSwayUser && isPerformance
         val foldAmt = foldDegrees
 
-        // ── Pinch-to-zoom (kontrol utama drawer) ──────────────────────────────
-        // Kanvas ikon berukuran satu layar; zoom 1× = tampilan ringkas semua aplikasi,
-        // zoom bawaan 2× = tile 100% lebih besar. Geser 1 jari saat diperbesar, ketuk dua kali = ganti 1×/2×.
-        var zoom by remember(widthPx, heightPx) { mutableFloatStateOf(DRAWER_DEFAULT_ZOOM) }
-        var panOffset by remember(widthPx, heightPx) {
-            mutableStateOf(drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, widthPx, heightPx))
-        }
-        val zoomAnimJob = remember { mutableStateOf<Job?>(null) }
-
-        fun transformBy(centroid: Offset, zoomChange: Float, pan: Offset) {
-            val newZoom = (zoom * zoomChange).coerceIn(DRAWER_MIN_ZOOM, DRAWER_MAX_ZOOM)
-            val ratio = newZoom / zoom
-            val moved = (panOffset - centroid) * ratio + centroid + pan
-            zoom = newZoom
-            panOffset = clampDrawerOffset(moved, newZoom, widthPx, heightPx)
-        }
-
-        fun animateZoomTo(targetZoom: Float, targetOffset: Offset) {
-            zoomAnimJob.value?.cancel()
-            zoomAnimJob.value = scope.launch {
-                val z0 = zoom
-                val o0 = panOffset
-                animate(0f, 1f, animationSpec = tween(280, easing = FastOutSlowInEasing)) { f, _ ->
-                    zoom = z0 + (targetZoom - z0) * f
-                    panOffset = Offset(
-                        o0.x + (targetOffset.x - o0.x) * f,
-                        o0.y + (targetOffset.y - o0.y) * f
-                    )
-                }
-            }
-        }
-
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clipToBounds()
-                .pointerInput(widthPx, heightPx) {
-                    detectTapGestures(onDoubleTap = {
-                        if (zoom > 1.05f) animateZoomTo(1f, Offset.Zero)
-                        else animateZoomTo(
-                            DRAWER_DEFAULT_ZOOM,
-                            drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, widthPx, heightPx)
-                        )
-                    })
-                }
-                .pointerInput(widthPx, heightPx) {
-                    val slop = viewConfiguration.touchSlop
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        zoomAnimJob.value?.cancel()
-                        var gestureActive = false
-                        var travelled = Offset.Zero
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val pressed = event.changes.count { it.pressed }
-                            if (pressed >= 2) {
-                                // Dua jari: cubit untuk zoom, geser bersamaan untuk pan.
-                                gestureActive = true
-                                val zoomChange = event.calculateZoom()
-                                val pan = event.calculatePan()
-                                if (zoomChange != 1f || pan != Offset.Zero) {
-                                    transformBy(event.calculateCentroid(useCurrent = true), zoomChange, pan)
-                                }
-                                event.changes.forEach { if (it.positionChanged()) it.consume() }
-                            } else if (pressed == 1 && zoom > 1.02f) {
-                                // Satu jari: geser kanvas hanya saat diperbesar, dan hanya setelah melewati touch slop
-                                // supaya ketukan/tekan-lama pada tile tetap berfungsi.
-                                val change = event.changes.first { it.pressed }
-                                val delta = change.positionChange()
-                                if (!gestureActive) {
-                                    travelled += delta
-                                    if (travelled.getDistance() > slop) gestureActive = true
-                                } else {
-                                    if (delta != Offset.Zero) transformBy(change.position, 1f, delta)
-                                    if (change.positionChanged()) change.consume()
-                                }
-                            }
-                        } while (event.changes.any { it.pressed })
-                    }
-                }
-        ) {
         // Background: drawBehind reads State → draw invalidation only
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     compositingStrategy = CompositingStrategy.Auto
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    scaleX = zoom
-                    scaleY = zoom
-                    translationX = panOffset.x
-                    translationY = panOffset.y
                 }
                 .drawBehind {
                     val progress = bloomProgress.value
@@ -494,35 +391,31 @@ internal fun LoveShapeDrawer(
                         )
                     }
 
-                    // Garis gradien dari tombol ke tiap ikon — muncul kiri→kanan mengikuti stagger yang sama
+                    // Kelopak kaca — muncul kiri→kanan mengikuti stagger yang sama
                     if (progress > 0.02f && petalParams.isNotEmpty()) {
-                        val limit = min(petalParams.size, if (isEfficient) 40 else 120)
-                        val lineW = (iconPx * 0.022f).coerceIn(1.6f, 3.4f)
+                        val limit = min(petalParams.size, if (isEfficient) 20 else 40)
                         for (i in 0 until limit) {
                             val param = petalParams[i]
                             val slot = param.slot
                             val localT = ((progress - param.staggerStart) / param.denom).coerceIn(0f, 1f)
                             if (localT < 0.015f) continue
                             val eased = premiumReveal(localT)
+                            val tipR = hypot(slot.x - originX, slot.y - originY) * eased
+                            if (tipR < 8f) continue
+                            val angDeg = Math.toDegrees(slot.angle.toDouble()).toFloat()
+                            val petalW = (iconPx * (1.15f + 0.35f * (1f - slot.ring.toFloat() /
+                                slot.maxRing.coerceAtLeast(1).toFloat())))
+                                .coerceIn(iconPx * 0.9f, iconPx * 1.8f)
+                            val col = petalGlassColor(i)
+                            // Alpha: fade-in sedikit lebih lambat dari panjang (premium lag)
                             val alphaT = premiumReveal((localT - 0.05f).coerceIn(0f, 1f) / 0.95f)
-                            val end = Offset(
-                                origin.x + (slot.x - origin.x) * eased,
-                                origin.y + (slot.y - origin.y) * eased
+                            drawFanPetal(
+                                origin = origin,
+                                angleDeg = angDeg,
+                                length = tipR + iconPx * 0.35f,
+                                width = petalW * (0.35f + 0.65f * eased),
+                                color = col.copy(alpha = col.alpha * (0.28f + 0.52f * alphaT) * softGlow)
                             )
-                            if (hypot(end.x - origin.x, end.y - origin.y) < 8f) continue
-                            val a = (0.20f + 0.60f * alphaT) * softGlow
-                            val brush = Brush.linearGradient(
-                                colors = listOf(
-                                    HoloMagenta.copy(alpha = 0.10f * a),
-                                    HoloViolet.copy(alpha = 0.75f * a),
-                                    HoloCyan.copy(alpha = 0.30f * a)
-                                ),
-                                start = origin,
-                                end = end
-                            )
-                            // Cahaya lembut di bawah garis inti.
-                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW * 3f, cap = StrokeCap.Round, alpha = 0.35f)
-                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW, cap = StrokeCap.Round)
                         }
                     }
                 }
@@ -603,24 +496,8 @@ internal fun LoveShapeDrawer(
                 }
             )
         }
-        }
     }
 }
-
-private const val DRAWER_MIN_ZOOM = 1f
-private const val DRAWER_MAX_ZOOM = 4f
-/** Tile 100% lebih besar dari tampilan ringkas 1×. */
-private const val DRAWER_DEFAULT_ZOOM = 2f
-
-/** Batasi geseran agar kanvas yang diperbesar selalu menutupi seluruh area drawer. */
-private fun clampDrawerOffset(o: Offset, zoom: Float, w: Float, h: Float) = Offset(
-    o.x.coerceIn(w - w * zoom, 0f),
-    o.y.coerceIn(h - h * zoom, 0f)
-)
-
-/** Posisi awal: tengah-bawah kanvas (tombol bunga dan ring favorit terlihat). */
-private fun drawerDefaultOffset(zoom: Float, w: Float, h: Float) =
-    Offset((w - w * zoom) / 2f, h - h * zoom)
 
 /** Parameter animasi per kelopak — dihitung sekali, dipakai tiap frame di layer. */
 private data class PetalAnimParam(
@@ -848,41 +725,13 @@ private fun openAppInfo(context: Context, packageName: String) {
     }
 }
 
-internal fun flowerIconSizeForCount(count: Int, sidePx: Float): Float {
+private fun flowerIconSizeForCount(count: Int, sidePx: Float): Float {
     if (count <= 0) return sidePx * 0.11f
     val area = sidePx * sidePx * 0.52f
     // Slightly larger than the previous build while keeping safe separation
     // between neighboring flower cells on dense app drawers.
     val raw = sqrt(area / count.coerceAtLeast(1)) * 0.90f
     return raw.coerceIn(sidePx * 0.050f, sidePx * 0.140f)
-}
-
-/** Hasil tata letak: ukuran ikon akhir dan slot untuk tiap aplikasi. */
-internal data class FlowerLayout(val iconPx: Float, val slots: List<PetalSlot>)
-
-/**
- * Menyusun slot untuk [count] aplikasi. Bila jumlah slot kurang dari [count] (drawer sangat padat),
- * ikon diperkecil 10% per langkah sampai semua aplikasi mendapat slot.
- */
-internal fun fitFlowerLayout(
-    count: Int,
-    centerFavoriteCount: Int,
-    width: Float,
-    height: Float,
-    side: Float,
-    originX: Float,
-    originY: Float,
-    buttonRadius: Float
-): FlowerLayout {
-    var icon = flowerIconSizeForCount(count, side)
-    var slots = generateFlowerSlots(count, centerFavoriteCount, width, height, icon, originX, originY, buttonRadius)
-    var guard = 0
-    while (slots.size < count && guard < 16) {
-        icon *= 0.9f
-        slots = generateFlowerSlots(count, centerFavoriteCount, width, height, icon, originX, originY, buttonRadius)
-        guard++
-    }
-    return FlowerLayout(icon, slots)
 }
 
 /** Slot kelopak kipas: posisi ikon + sudut dari vertikal (0 = ke atas). */
@@ -894,6 +743,62 @@ internal data class PetalSlot(
     val maxRing: Int
 )
 
+/** Warna kaca kelopak bergilir — nuansa pink/violet/cyan seperti referensi. */
+private fun petalGlassColor(index: Int): Color {
+    val palette = listOf(
+        Color(0xAAE8B4FF),
+        Color(0xAAB794FF),
+        Color(0xAAFF8AB4),
+        Color(0xAA9BB8FF),
+        Color(0xAAD4A5FF),
+        Color(0xAAFFB4D0),
+        Color(0xAA8EC5FF),
+        Color(0xAAC9A0FF)
+    )
+    return palette[index % palette.size]
+}
+
+/**
+ * Gambar satu kelopak kipas (oval memanjang) dari [origin] ke arah [angleDeg]
+ * (0° = ke atas, positif = kanan).
+ */
+private fun DrawScope.drawFanPetal(
+    origin: Offset,
+    angleDeg: Float,
+    length: Float,
+    width: Float,
+    color: Color
+) {
+    if (length < 4f || width < 2f) return
+    rotate(degrees = angleDeg, pivot = origin) {
+        // Oval tegak di atas origin: tip mengarah ke atas layar
+        val left = origin.x - width * 0.5f
+        val top = origin.y - length
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    color.copy(alpha = color.alpha * 0.15f),
+                    color.copy(alpha = color.alpha * 0.55f),
+                    color.copy(alpha = color.alpha * 0.85f),
+                    color.copy(alpha = color.alpha * 0.35f)
+                ),
+                startY = top,
+                endY = origin.y
+            ),
+            topLeft = Offset(left, top),
+            size = Size(width, length),
+            cornerRadius = CornerRadius(width * 0.5f, width * 0.5f)
+        )
+        // Highlight tipis di tepi
+        drawRoundRect(
+            color = Color.White.copy(alpha = color.alpha * 0.22f),
+            topLeft = Offset(left, top),
+            size = Size(width, length),
+            cornerRadius = CornerRadius(width * 0.5f, width * 0.5f),
+            style = Stroke(width = 1.2f)
+        )
+    }
+}
 
 /**
  * Slot kipas bunga dari pangkal bawah.
