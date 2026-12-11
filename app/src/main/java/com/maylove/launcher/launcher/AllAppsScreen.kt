@@ -268,7 +268,20 @@ internal fun AllAppsScreen(
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (searching) {
-                        // Mode pencarian: hanya ikon aplikasi, tersusun sebagai grid (bukan daftar vertikal).
+                        // Motif bunga tetap menjadi lapisan latar; tile aplikasi hanya hasil pencarian.
+                        Box(Modifier.fillMaxSize()) {
+                            LoveShapeDrawer(
+                                apps = emptyList(),
+                                favoritePackages = emptySet(),
+                                settings = settings,
+                                counts = emptyMap(),
+                                onLaunch = {},
+                                onToggleFavorite = {},
+                                onHide = {},
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        // Mode pencarian: hanya ikon yang cocok ditampilkan sebagai grid.
                         val searchGridState = rememberLazyGridState()
                         LazyVerticalGrid(
                             state = searchGridState,
@@ -430,32 +443,18 @@ internal fun AllAppsScreen(
                                 }
                             }
                         } else {
-                        // Tampilan default tanpa tile aplikasi.
-                        // Aplikasi hanya muncul setelah pengguna mengetik di pencarian.
-                        Box(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                            ) {
-                                SparkleOrb(Modifier.size(42.dp))
-                                Spacer(Modifier.size(14.dp))
-                                Text(
-                                    "Cari aplikasi",
-                                    color = Color(0xD9FFFFFF),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(Modifier.size(6.dp))
-                                Text(
-                                    "Ketik nama aplikasi pada kolom pencarian",
-                                    color = Color(0x99FFFFFF),
-                                    fontSize = 13.sp
-                                )
-                            }
-                        }
+                        // Tampilan awal: pertahankan tombol kelopak dan garis kipas,
+                        // tetapi jangan tampilkan tile aplikasi sebelum pencarian.
+                        LoveShapeDrawer(
+                            apps = emptyList(),
+                            favoritePackages = emptySet(),
+                            settings = settings,
+                            counts = emptyMap(),
+                            onLaunch = {},
+                            onToggleFavorite = {},
+                            onHide = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                     }
                 }

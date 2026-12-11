@@ -484,6 +484,51 @@ internal fun LoveShapeDrawer(
                         )
                     }
 
+                    // Saat belum ada pencarian, pertahankan motif kipas: garis dekoratif
+                    // memancar dari tombol bunga tanpa menampilkan tile aplikasi.
+                    if (progress > 0.02f && petalParams.isEmpty()) {
+                        // 375 garis kipas: setiap garis memiliki hue unik dan panjang tersendiri.
+                        // Warna dihitung langsung agar tidak mengalokasikan daftar/brush besar tiap frame.
+                        val decorativeRays = 375
+                        val spread = 1.48f
+                        for (i in 0 until decorativeRays) {
+                            val t = i.toFloat() / (decorativeRays - 1).coerceAtLeast(1)
+                            val angle = -Math.PI.toFloat() * 0.5f + (t - 0.5f) * spread
+
+                            // Variasi panjang bertingkat dan bergelombang, tetap berada dalam fan.
+                            val waveA = (sin(i * 0.173f) + 1f) * 0.5f
+                            val waveB = (cos(i * 0.071f + 0.8f) + 1f) * 0.5f
+                            val waveC = ((i * 97) % decorativeRays).toFloat() / decorativeRays
+                            val lengthFactor = 0.42f + 0.56f *
+                                (0.48f * waveA + 0.32f * waveB + 0.20f * waveC)
+                            val rayLength = maxFanR * lengthFactor
+                            val end = Offset(
+                                (originX + cos(angle) * rayLength).coerceIn(8f, size.width - 8f),
+                                (originY + sin(angle) * rayLength)
+                                    .coerceIn(size.height * 0.10f, originY - 12f)
+                            )
+
+                            // 375 hue berbeda dalam spektrum jewel/rainbow, satu hue per garis.
+                            val hue = i.toFloat() * (360f / decorativeRays)
+                            val jewel = Color.hsv(hue, 0.82f, 1f)
+                            val rayAlpha = (0.24f + 0.24f * progress) * softGlow
+                            drawLine(
+                                color = jewel.copy(alpha = 0.24f * rayAlpha),
+                                start = origin,
+                                end = end,
+                                strokeWidth = 4.2f,
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = jewel.copy(alpha = 0.92f * rayAlpha),
+                                start = origin,
+                                end = end,
+                                strokeWidth = 1.15f,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+
                     // Garis gradien dari tombol ke tiap ikon — muncul kiri→kanan mengikuti stagger yang sama
                     if (progress > 0.02f && petalParams.isNotEmpty()) {
                         val limit = min(petalParams.size, if (isEfficient) 40 else 120)
