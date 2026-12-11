@@ -966,9 +966,12 @@ internal fun generateFlowerSlots(
 ): List<PetalSlot> {
     if (count <= 0) return emptyList()
 
-    // Reserve a full icon-sized gap. The previous 0.88x spacing allowed
-    // adjacent icon bounds to intersect, especially on dense app drawers.
-    val spacing = (iconSize * 1.32f).coerceAtLeast(1f)
+    // Keep the designed base icon size for small drawers. A slightly tighter
+    // slot pitch is safe at low counts and prevents fitFlowerLayout from
+    // shrinking otherwise well-sized icons just to satisfy the slot count.
+    // Dense drawers retain the larger collision-safe spacing.
+    val spacingFactor = if (count <= 20) 1.0f else 1.32f
+    val spacing = (iconSize * spacingFactor).coerceAtLeast(1f)
     val topMargin = maxOf(height * 0.035f, iconSize * 0.75f)
     val sideMargin = iconSize * 0.72f
     val minRadius = buttonRadius + iconSize * 1.05f
