@@ -88,3 +88,7 @@ Build dan unit test belum dijalankan di lingkungan audit (tanpa Gradle/Android S
 
 ## CI dependency-resolution fix
 - Restrict AndroidX Core 1.17.0 pinning to `core` and `core-ktx`; do not rewrite the independently-versioned `core-viewtree` artifact.
+
+
+## CI fix — Activity 1.12.4
+- Downgraded Activity Compose 1.13.0 to 1.12.4 to resolve missing PictureInPictureProvider superclass during Kotlin compilation.
