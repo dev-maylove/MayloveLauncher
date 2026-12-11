@@ -156,18 +156,6 @@ private val HoloCyan = Color(0xFF5CE1FF)
 private val HoloMagenta = Color(0xFFFF5CE1)
 private val HoloGold = Color(0xFFFFD56A)
 private val HoloViolet = Color(0xFFB794FF)
-
-/** Jewel tones used by the individual app connector rays. */
-private val PremiumConnectorPalette = listOf(
-    Color(0xFFFF6BCB), // rose
-    Color(0xFF62DFFF), // cyan
-    Color(0xFFB58CFF), // amethyst
-    Color(0xFFFFC76A), // champagne gold
-    Color(0xFF72F0C2), // emerald
-    Color(0xFF7D9CFF), // sapphire
-    Color(0xFFFF8F75), // coral
-    Color(0xFFE6A6FF)  // orchid
-)
 private val HoloSoftWhite = Color(0xFFF5FBFF)
 private val HoloCoreDark = Color(0xFF1A0A2E)
 
@@ -377,9 +365,9 @@ internal fun LoveShapeDrawer(
         val foldAmt = foldDegrees
 
         // ── Pinch-to-zoom (kontrol utama drawer) ──────────────────────────────
-        // Tile aplikasi dan garis konektor diperbesar dari pangkal bunga agar
-        // susunan menyebar memenuhi layar seperti fan; tombol bunga tetap di tempatnya.
-        // Ketuk dua kali untuk berganti antara tampilan penuh dan ringkas. Geser 1 jari saat diperbesar, ketuk dua kali = ganti 1×/2×.
+        // Hanya tile aplikasi (beserta garis gradiennya) yang diperbesar; tombol bunga berada di luar
+        // lapisan zoom sehingga ukuran dan posisinya tetap. Zoom 1× = tampilan ringkas semua aplikasi,
+        // zoom bawaan 2× = tile 100% lebih besar. Geser 1 jari saat diperbesar, ketuk dua kali = ganti 1×/2×.
         var zoom by remember(widthPx, heightPx, originY) { mutableFloatStateOf(DRAWER_DEFAULT_ZOOM) }
         var panOffset by remember(widthPx, heightPx, originY) {
             mutableStateOf(drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, originX, originY, widthPx, heightPx))
@@ -415,7 +403,7 @@ internal fun LoveShapeDrawer(
                 .clipToBounds()
                 .pointerInput(widthPx, heightPx) {
                     detectTapGestures(onDoubleTap = {
-                        if (zoom > 1.05f) animateZoomTo(DRAWER_COMPACT_ZOOM, Offset.Zero)
+                        if (zoom > 1.05f) animateZoomTo(1f, Offset.Zero)
                         else animateZoomTo(
                             DRAWER_DEFAULT_ZOOM,
                             drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, originX, originY, widthPx, heightPx)
@@ -516,21 +504,18 @@ internal fun LoveShapeDrawer(
                             )
                             if (hypot(end.x - origin.x, end.y - origin.y) < 8f) continue
                             val a = (0.20f + 0.60f * alphaT) * softGlow
-                            // Warna berbeda untuk tiap konektor: palet permata premium.
-                            // Pemilihan berdasarkan indeks agar stabil saat animasi berjalan.
-                            val jewel = PremiumConnectorPalette[i % PremiumConnectorPalette.size]
                             val brush = Brush.linearGradient(
                                 colors = listOf(
-                                    jewel.copy(alpha = 0.18f * a),
-                                    jewel.copy(alpha = 0.92f * a),
-                                    Color.White.copy(alpha = 0.38f * a)
+                                    HoloMagenta.copy(alpha = 0.10f * a),
+                                    HoloViolet.copy(alpha = 0.75f * a),
+                                    HoloCyan.copy(alpha = 0.30f * a)
                                 ),
                                 start = origin,
                                 end = end
                             )
                             // Cahaya lembut di bawah garis inti.
-                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW * 2.6f, cap = StrokeCap.Round, alpha = 0.28f)
-                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW * 0.82f, cap = StrokeCap.Round)
+                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW * 3f, cap = StrokeCap.Round, alpha = 0.35f)
+                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW, cap = StrokeCap.Round)
                         }
                     }
                 }
@@ -641,10 +626,7 @@ internal fun LoveShapeDrawer(
 private const val DRAWER_MIN_ZOOM = 1f
 private const val DRAWER_MAX_ZOOM = 4f
 /** Tile 100% lebih besar dari tampilan ringkas 1×. */
-/** Tampilan awal mengikuti referensi: kipas bunga memenuhi area layar dengan tombol dasar tetap. */
 private const val DRAWER_DEFAULT_ZOOM = 2f
-/** Tampilan ringkas opsional melalui double-tap atau pinch. */
-private const val DRAWER_COMPACT_ZOOM = 1f
 
 /** Batasi geseran agar kanvas yang diperbesar selalu menutupi seluruh area drawer. */
 private fun clampDrawerOffset(o: Offset, zoom: Float, w: Float, h: Float) = Offset(
@@ -925,14 +907,10 @@ internal fun fitFlowerLayout(
     buttonRadius: Float
 ): FlowerLayout {
     var icon = flowerIconSizeForCount(count, side)
-    // Drawer padat perlu ikon sedikit lebih kecil sejak awal agar cincin luar
-    // tetap terbaca dan seluruh aplikasi muat tanpa menunggu fallback layout.
-    if (count >= 120) icon *= 0.90f
     var slots = generateFlowerSlots(count, centerFavoriteCount, width, height, icon, originX, originY, buttonRadius)
     var guard = 0
-    val minIcon = (side * 0.032f).coerceAtLeast(12f)
-    while (slots.size < count && guard < 24 && icon > minIcon) {
-        icon = maxOf(minIcon, icon * 0.92f)
+    while (slots.size < count && guard < 16) {
+        icon *= 0.9f
         slots = generateFlowerSlots(count, centerFavoriteCount, width, height, icon, originX, originY, buttonRadius)
         guard++
     }
@@ -966,17 +944,14 @@ internal fun generateFlowerSlots(
 ): List<PetalSlot> {
     if (count <= 0) return emptyList()
 
-    // Keep the designed base icon size for small drawers. A slightly tighter
-    // slot pitch is safe at low counts and prevents fitFlowerLayout from
-    // shrinking otherwise well-sized icons just to satisfy the slot count.
-    // Dense drawers retain the larger collision-safe spacing.
-    val spacingFactor = if (count <= 20) 1.0f else 1.32f
-    val spacing = (iconSize * spacingFactor).coerceAtLeast(1f)
-    val topMargin = maxOf(height * 0.035f, iconSize * 0.75f)
+    // Reserve a full icon-sized gap. The previous 0.88x spacing allowed
+    // adjacent icon bounds to intersect, especially on dense app drawers.
+    val spacing = (iconSize * 1.32f).coerceAtLeast(1f)
+    val topMargin = maxOf(height * 0.055f, iconSize * 0.9f)
     val sideMargin = iconSize * 0.72f
     val minRadius = buttonRadius + iconSize * 1.05f
     val maxRadius = (originY - topMargin).coerceAtLeast(minRadius)
-    val maxFanAngle = (PI * 0.485).toFloat() // about ±87°, uses screen width while preserving the fan silhouette
+    val maxFanAngle = (PI * 0.445).toFloat() // about ±80°, always stays above the flower base
 
     val result = ArrayList<PetalSlot>(count)
 
@@ -999,11 +974,10 @@ internal fun generateFlowerSlots(
         if (angleLimit > 0.015f) {
             val arcLength = 2f * angleLimit * radius
             val capacity = (arcLength / spacing).toInt() + 1
-            // Isi setiap busur berdasarkan kapasitas geometris sebenarnya.
-            // Pembatas tetap jarak antarikon, bukan kuota tetap per cincin;
-            // ini menghindari penumpukan slot tambahan yang tidak beraturan di bagian bawah.
+            val visualSpreadPerRing = maxOf(3, kotlin.math.ceil(sqrt(count.toFloat()) * 0.55f).toInt())
             val slotsThisRing = minOf(
                 capacity.coerceAtLeast(1),
+                visualSpreadPerRing,
                 count - result.size
             )
             val step = if (slotsThisRing <= 1) 0f
@@ -1030,9 +1004,21 @@ internal fun generateFlowerSlots(
         ring++
     }
 
-    // Jangan menambahkan fallback spiral: pola spiral membuat baris bawah tampak
-    // acak dan terlalu rapat. Jika slot belum cukup, fitFlowerLayout akan mengecilkan
-    // ikon secara bertahap lalu menghitung ulang busur yang lebih rapat dan seragam.
+    // If the fan is exceptionally dense, fill remaining positions using a
+    // deterministic golden-angle spiral while still enforcing collision checks.
+    var attempt = 0
+    while (result.size < count && attempt < count * 160) {
+        val r = minRadius + spacing * (1f + attempt / 18f)
+        if (r > maxRadius) break
+        val angle = (((attempt * 2.3999632f + PI.toFloat()) % (2f * maxFanAngle))
+            - maxFanAngle).coerceIn(-maxFanAngle, maxFanAngle)
+        val x = originX + sin(angle.toDouble()).toFloat() * r
+        val y = originY - cos(angle.toDouble()).toFloat() * r
+        if (canPlace(x, y)) {
+            result += PetalSlot(x, y, angle, ring + attempt / 18, 79)
+        }
+        attempt++
+    }
 
     // Keep favorites nearest the flower button; remaining apps retain a stable order.
     if (centerFavoriteCount > 0 && result.isNotEmpty()) {
