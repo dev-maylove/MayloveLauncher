@@ -1,10 +1,6 @@
 package com.maylove.launcher.launcher
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
-import android.graphics.Paint as AndroidPaint
-import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -166,43 +162,6 @@ private val HoloSoftWhite = Color(0xFFF5FBFF)
 private val HoloCoreDark = Color(0xFF1A0A2E)
 
 
-/**
- * Membuat profil tinggi 375 kolom dari bentuk tulisan MaYLoVE.
- * Kolom-kolom ini membentuk skyline tipografi, bukan skyline gedung.
- */
-private fun buildMayloveSkylineHeights(): FloatArray {
-    val bitmapWidth = 1500
-    val bitmapHeight = 360
-    val baseline = 292f
-    val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
-    try {
-        val canvas = AndroidCanvas(bitmap)
-        val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = 270f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            textAlign = AndroidPaint.Align.CENTER
-            style = AndroidPaint.Style.FILL
-        }
-        canvas.drawText("MaYLoVE", bitmapWidth / 2f, baseline, paint)
-        val heights = FloatArray(375)
-        for (i in heights.indices) {
-            val x = ((i + 0.5f) / heights.size * bitmapWidth).toInt()
-                .coerceIn(0, bitmapWidth - 1)
-            var top = -1
-            for (y in 0 until baseline.toInt()) {
-                if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 24) {
-                    top = y
-                    break
-                }
-            }
-            heights[i] = if (top >= 0) (baseline - top) / baseline else 0f
-        }
-        return heights
-    } finally {
-        bitmap.recycle()
-    }
-}
 
 /**
  * Flower Petal Interface — GPU-optimized.
@@ -331,7 +290,6 @@ internal fun LoveShapeDrawer(
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        val mayloveSkylineHeights = remember { buildMayloveSkylineHeights() }
         val side = min(widthPx, heightPx) * 0.94f
         val centerBtnPx = (side * 0.148f).coerceIn(side * 0.12f, side * 0.18f)
         val centerBtnDp = with(density) { centerBtnPx.toDp() }
@@ -548,37 +506,55 @@ internal fun LoveShapeDrawer(
                         )
                     }
 
-                    // 375 garis neon membentuk skyline tipografi "MaYLoVE".
-                    // Profil tinggi tiap kolom diambil dari bentuk huruf, lalu dianimasikan
-                    // dengan aliran warna holografik seperti efek garis sebelumnya.
-                    if (progress > 0.02f) {
-                        val skylineBaseline = size.height * 0.57f
-                        val skylineMaxHeight = size.height * 0.27f
-                        val skylineWidth = size.width * 0.94f
-                        val skylineLeft = (size.width - skylineWidth) * 0.5f
-                        val skylineStep = skylineWidth / 374f
-                        for (i in 0 until 375) {
-                            val profile = mayloveSkylineHeights[i]
-                            val barHeight = (profile * skylineMaxHeight).coerceAtLeast(1.2f)
-                            val x = skylineLeft + i * skylineStep
-                            val top = skylineBaseline - barHeight
-                            val hue = (i.toFloat() * (360f / 375f) +
-                                13f * sin(rayPhase * 0.7f - i * 0.035f) + 360f) % 360f
+                    // Saat belum ada pencarian, pertahankan motif kipas: garis dekoratif
+                    // memancar dari tombol bunga tanpa menampilkan tile aplikasi.
+                    if (progress > 0.02f && petalParams.isEmpty()) {
+                        // 375 garis kipas memenuhi area layar dari tombol bunga hingga tepi atas/samping.
+                        // Setiap garis tetap memiliki panjang berbeda, tetapi semuanya menjangkau area penuh.
+                        val decorativeRays = 375
+                        val spread = 1.48f
+                        for (i in 0 until decorativeRays) {
+                            val t = i.toFloat() / (decorativeRays - 1).coerceAtLeast(1)
+                            val angle = -Math.PI.toFloat() * 0.5f + (t - 0.5f) * spread
+                            val dx = cos(angle)
+                            val dy = sin(angle)
+
+                            // Cari titik potong sinar dengan batas layar (atas, kiri, atau kanan).
+                            val distanceToTop = if (dy < 0f) (0f - originY) / dy else Float.POSITIVE_INFINITY
+                            val distanceToSide = when {
+                                dx < -0.0001f -> (0f - originX) / dx
+                                dx > 0.0001f -> (size.width - originX) / dx
+                                else -> Float.POSITIVE_INFINITY
+                            }
+                            val screenDistance = minOf(distanceToTop, distanceToSide).coerceAtLeast(0f)
+
+                            // Variasi panjang 84–100% dari jarak menuju tepi layar.
+                            val waveA = (sin(i * 0.173f) + 1f) * 0.5f
+                            val waveB = (cos(i * 0.071f + 0.8f) + 1f) * 0.5f
+                            val waveC = ((i * 97) % decorativeRays).toFloat() / decorativeRays
+                            val lengthVariation = 0.48f * waveA + 0.32f * waveB + 0.20f * waveC
+                            val lengthFactor = 0.84f + 0.16f * lengthVariation
+                            val rayLength = screenDistance * lengthFactor
+                            val end = Offset(
+                                (originX + dx * rayLength).coerceIn(1f, size.width - 1f),
+                                (originY + dy * rayLength).coerceIn(1f, size.height - 1f)
+                            )
+
+                            // Satu hue unik untuk setiap garis.
+                            val hue = i.toFloat() * (360f / decorativeRays)
                             val jewel = Color.hsv(hue, 0.82f, 1f)
-                            val shimmer = 0.72f + 0.28f *
-                                ((sin(rayPhase * 1.4f - i * 0.11f) + 1f) * 0.5f)
-                            val rayAlpha = (0.24f + 0.24f * progress) * softGlow * shimmer
+                            val rayAlpha = (0.24f + 0.24f * progress) * softGlow
                             drawLine(
-                                color = jewel.copy(alpha = 0.22f * rayAlpha),
-                                start = Offset(x, skylineBaseline),
-                                end = Offset(x, top),
+                                color = jewel.copy(alpha = 0.24f * rayAlpha),
+                                start = origin,
+                                end = end,
                                 strokeWidth = 4.2f,
                                 cap = StrokeCap.Round
                             )
                             drawLine(
                                 color = jewel.copy(alpha = 0.92f * rayAlpha),
-                                start = Offset(x, skylineBaseline),
-                                end = Offset(x, top),
+                                start = origin,
+                                end = end,
                                 strokeWidth = 1.15f,
                                 cap = StrokeCap.Round
                             )
