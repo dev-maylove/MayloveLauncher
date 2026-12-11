@@ -121,7 +121,6 @@ internal fun AllAppsScreen(
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(true) }
-    var drawerReveal by remember { mutableStateOf(false) }
     val editMode = false // App Drawer tidak lagi memakai tombol Edit.
 
     // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
@@ -163,16 +162,6 @@ internal fun AllAppsScreen(
 
     LaunchedEffect(focusSearch) {
         if (focusSearch) focusSearchField()
-    }
-
-    // Premium drawer entrance: the glass flower field rises and blooms as one layer,
-    // then LoveShapeDrawer performs its own per-petal staggered reveal.
-    LaunchedEffect(searching, drawerApps.size) {
-        drawerReveal = false
-        if (!searching && drawerApps.isNotEmpty()) {
-            delay(72)
-            drawerReveal = true
-        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -441,36 +430,33 @@ internal fun AllAppsScreen(
                                 }
                             }
                         } else {
-                            // AnimatedVisibility is hosted inside ColumnScope to satisfy
-                            // the scope-specific Compose overload while retaining the drawer animation.
-                            Column(Modifier.fillMaxSize()) {
-                                AnimatedVisibility(
-                                    visible = drawerReveal,
-                                    modifier = Modifier.fillMaxSize(),
-                                    enter = fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing)) +
-                                        scaleIn(
-                                            initialScale = 0.90f,
-                                            animationSpec = tween(560, easing = FastOutSlowInEasing)
-                                        ) +
-                                        slideInVertically(
-                                            initialOffsetY = { height -> height / 11 },
-                                            animationSpec = tween(520, easing = FastOutSlowInEasing)
-                                        ),
-                                    exit = fadeOut(animationSpec = tween(150))
-                                ) {
-                                    LoveShapeDrawer(
-                                        apps = petalApps,
-                                        favoritePackages = favorites,
-                                        settings = settings,
-                                        counts = counts,
-                                        onLaunch = onLaunch,
-                                        onToggleFavorite = onToggleFavorite,
-                                        onHide = onHide,
-                                        modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
-                                    )
-                                }
+                        // Tampilan default tanpa tile aplikasi.
+                        // Aplikasi hanya muncul setelah pengguna mengetik di pencarian.
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                            ) {
+                                SparkleOrb(Modifier.size(42.dp))
+                                Spacer(Modifier.size(14.dp))
+                                Text(
+                                    "Cari aplikasi",
+                                    color = Color(0xD9FFFFFF),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.size(6.dp))
+                                Text(
+                                    "Ketik nama aplikasi pada kolom pencarian",
+                                    color = Color(0x99FFFFFF),
+                                    fontSize = 13.sp
+                                )
                             }
                         }
+                    }
                     }
                 }
             }
