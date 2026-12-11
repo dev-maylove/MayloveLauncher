@@ -92,3 +92,9 @@ Build dan unit test belum dijalankan di lingkungan audit (tanpa Gradle/Android S
 
 ## CI fix — Activity 1.12.4
 - Downgraded Activity Compose 1.13.0 to 1.12.4 to resolve missing PictureInPictureProvider superclass during Kotlin compilation.
+
+
+## App Drawer controls moved from Home
+- Search and Settings controls now live in the Favorites App Drawer header.
+- Search field opens only after tapping Search.
+- Settings Back navigation returns to the App Drawer.

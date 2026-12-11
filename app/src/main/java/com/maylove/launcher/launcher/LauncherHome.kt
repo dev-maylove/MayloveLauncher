@@ -69,6 +69,7 @@ fun LauncherHome(
     val focusManager = LocalFocusManager.current
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     var widgetReturnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
+    var settingsReturnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
     var query by rememberSaveable { mutableStateOf("") }
     var showWidgetPicker by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
@@ -203,11 +204,7 @@ fun LauncherHome(
                 onHide = onHideApp,
                 onOpenAllApps = {
                     focusSearch = false
-                    screen = Screen.AllApps
-                },
-                onOpenSettings = { screen = Screen.Settings },
-                onSearch = {
-                    focusSearch = true
+                    query = ""
                     screen = Screen.AllApps
                 }
             )
@@ -231,7 +228,10 @@ fun LauncherHome(
                 onMoveApp = onMoveApp,
                 onHide = onHideApp,
                 onBack = { goHome() },
-                onOpenSettings = { screen = Screen.Settings }
+                onOpenSettings = {
+                    settingsReturnScreen = Screen.AllApps
+                    screen = Screen.Settings
+                }
             )
 
             Screen.Widgets -> {
@@ -257,7 +257,11 @@ fun LauncherHome(
                 settings = settings,
                 hiddenApps = hiddenApps,
                 onUnhideApp = onUnhideApp,
-                onBack = { goHome() },
+                onBack = {
+                    screen = settingsReturnScreen
+                    query = ""
+                    focusManager.clearFocus()
+                },
                 onOpenWidgets = {
                     widgetReturnScreen = Screen.Settings
                     screen = Screen.Widgets

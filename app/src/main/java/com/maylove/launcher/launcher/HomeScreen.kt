@@ -4,7 +4,6 @@ import android.text.format.DateFormat as AndroidDateFormat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -22,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,9 +68,7 @@ internal fun HomeScreen(
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
     onHide: (String) -> Unit,
-    onOpenAllApps: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onSearch: () -> Unit
+    onOpenAllApps: () -> Unit
 ) {
     val context = LocalContext.current
     val now = rememberNowMillis()
@@ -153,16 +148,6 @@ internal fun HomeScreen(
                 .padding(start = 20.dp, end = 20.dp),
             horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                HomeIconButton(Icons.Outlined.Search, "Cari", onSearch)
-                HomeIconButton(Icons.Outlined.Settings, "Pengaturan", onOpenSettings)
-            }
-
             Column(
                 Modifier.entrance(entering, 0),
                 horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start

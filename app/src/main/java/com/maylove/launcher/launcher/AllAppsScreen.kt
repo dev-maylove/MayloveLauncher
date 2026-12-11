@@ -57,6 +57,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import com.maylove.launcher.ui.GradientTextBrush
 import com.maylove.launcher.ui.Text
@@ -120,7 +121,7 @@ internal fun AllAppsScreen(
     val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank()
-    var searchOpen by remember { mutableStateOf(true) }
+    var searchOpen by remember { mutableStateOf(false) }
     val editMode = false // App Drawer tidak lagi memakai tombol Edit.
 
     // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
@@ -180,23 +181,42 @@ internal fun AllAppsScreen(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            if (!searching) {
+            if (!searchOpen && !searching) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Semua aplikasi",
+                        "Favorit",
                         color = Color.White,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
                     )
+                    // Kontrol Home dipindahkan ke App Drawer dan hanya tampil setelah bunga dibuka.
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable { scope.launch { focusSearchField() } },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Cari aplikasi", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable(onClick = onOpenSettings),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
                 }
             }
             AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.96f, animationSpec = tween(180)),
-                exit = fadeOut(tween(120))
+                visible = searchOpen || searching,
+                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(200)),
+                exit = fadeOut(tween(140))
             ) {
                 Row(
                     Modifier
@@ -221,34 +241,24 @@ internal fun AllAppsScreen(
                         cursorBrush = SolidColor(Color.White),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(focusRequester),
+                        modifier = Modifier.weight(1f).focusRequester(focusRequester),
                         decorationBox = { inner ->
                             Box {
-                                if (query.isEmpty()) {
-                                    Text("Cari aplikasi...", color = Color(0xB3FFFFFF), fontSize = 16.sp)
-                                }
+                                if (query.isEmpty()) Text("Cari aplikasi...", color = Color(0xB3FFFFFF), fontSize = 16.sp)
                                 inner()
                             }
                         }
                     )
-                    if (query.isNotEmpty() || searchOpen) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Tutup",
-                            tint = Color(0xFFBFE4FF),
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clickable {
-                                    onQueryChange("")
-                                    searchOpen = false
-                                    keyboard?.hide()
-                                }
-                        )
-                    } else {
-                        SparkleOrb(Modifier.size(30.dp))
-                    }
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Tutup pencarian",
+                        tint = Color(0xFFBFE4FF),
+                        modifier = Modifier.size(22.dp).clickable {
+                            onQueryChange("")
+                            searchOpen = false
+                            keyboard?.hide()
+                        }
+                    )
                 }
             }
 
