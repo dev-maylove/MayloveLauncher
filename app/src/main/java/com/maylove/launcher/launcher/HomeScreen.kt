@@ -241,7 +241,7 @@ internal fun HomeScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .entrance(entering, rowIndex * 4 + columnIndex + 2),
-                                        iconOpacity = settings.iconOpacity
+                                        settings = settings
                                     )
                                 }
                                 repeat(4 - rowApps.size) { Spacer(Modifier.weight(1f)) }

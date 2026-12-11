@@ -385,83 +385,40 @@ internal fun HomeAppTile(
     onLaunch: () -> Unit,
     onRemoveFavorite: () -> Unit,
     onMove: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    iconOpacity: Float = 1f
+    settings: LauncherSettings,
+    modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    var menuOpen by remember { mutableStateOf(false) }
-    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, IconCache.styleVersion) {
-        value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName, app.activityName) }
-    }
-
-    Box(modifier.padding(horizontal = 1.dp)) {
-        Column(
+    val accent = Color(settings.themeAccent)
+    Column(
+        modifier = modifier.padding(horizontal = 1.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Top
+    ) {
+        FlowerAppIcon(
+            app = app,
+            isFavorite = true,
+            settings = settings,
+            notificationCount = notificationCount,
+            size = 58.dp,
+            accent = accent,
+            allowShadow = true,
+            onLaunch = onLaunch,
+            onToggleFavorite = onRemoveFavorite,
+            onHide = null,
+            onMove = onMove
+        )
+        Text(
+            text = app.label,
+            color = Color.White,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(
-                    onClick = onLaunch,
-                    onLongClick = { menuOpen = true }
-                )
-                .padding(horizontal = 2.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Top
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(58.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(Modifier.fillMaxSize().glassBubble(), contentAlignment = Alignment.Center) {
-                    if (icon != null) {
-                        Image(
-                            bitmap = icon!!,
-                            contentDescription = app.label,
-                            modifier = Modifier.fillMaxSize().padding(4.dp).graphicsLayer { alpha = iconOpacity.coerceIn(0.25f, 1f) },
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                        )
-                    }
-                }
-                if (notificationCount > 0) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFFF4D8D))
-                    )
-                }
-            }
-            Text(
-                text = app.label,
-                color = Color.White,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 27.dp)
-                    .padding(top = 5.dp)
-            )
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text("Hapus dari favorit") },
-                onClick = { menuOpen = false; onRemoveFavorite() }
-            )
-            DropdownMenuItem(
-                text = { Text("Pindah ke atas") },
-                onClick = { menuOpen = false; onMove(-1) }
-            )
-            DropdownMenuItem(
-                text = { Text("Pindah ke bawah") },
-                onClick = { menuOpen = false; onMove(1) }
-            )
-            DropdownMenuItem(
-                text = { Text("Info aplikasi") },
-                onClick = { menuOpen = false; openAppInfo(context, app.packageName) }
-            )
-        }
+                .heightIn(min = 27.dp)
+                .padding(top = 5.dp)
+        )
     }
 }

@@ -447,16 +447,16 @@ internal fun AllAppsScreen(
                                 AnimatedVisibility(
                                     visible = drawerReveal,
                                     modifier = Modifier.fillMaxSize(),
-                                    enter = fadeIn(animationSpec = tween(360, easing = FastOutSlowInEasing)) +
+                                    enter = fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing)) +
                                         scaleIn(
-                                            initialScale = 0.96f,
-                                            animationSpec = tween(420, easing = FastOutSlowInEasing)
+                                            initialScale = 0.90f,
+                                            animationSpec = tween(560, easing = FastOutSlowInEasing)
                                         ) +
                                         slideInVertically(
-                                            initialOffsetY = { height -> height / 16 },
-                                            animationSpec = tween(420, easing = FastOutSlowInEasing)
+                                            initialOffsetY = { height -> height / 11 },
+                                            animationSpec = tween(520, easing = FastOutSlowInEasing)
                                         ),
-                                    exit = fadeOut(animationSpec = tween(180))
+                                    exit = fadeOut(animationSpec = tween(150))
                                 ) {
                                     LoveShapeDrawer(
                                         apps = petalApps,
@@ -466,7 +466,7 @@ internal fun AllAppsScreen(
                                         onLaunch = onLaunch,
                                         onToggleFavorite = onToggleFavorite,
                                         onHide = onHide,
-                                        modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 4.dp)
+                                        modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 72.dp, top = 4.dp)
                                     )
                                 }
                             }
