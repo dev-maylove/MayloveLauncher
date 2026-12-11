@@ -377,9 +377,9 @@ internal fun LoveShapeDrawer(
         val foldAmt = foldDegrees
 
         // ── Pinch-to-zoom (kontrol utama drawer) ──────────────────────────────
-        // Hanya tile aplikasi (beserta garis gradiennya) yang diperbesar; tombol bunga berada di luar
-        // lapisan zoom sehingga ukuran dan posisinya tetap. Zoom 1× = tampilan ringkas semua aplikasi,
-        // zoom bawaan 2× = tile 100% lebih besar. Geser 1 jari saat diperbesar, ketuk dua kali = ganti 1×/2×.
+        // Tile aplikasi dan garis konektor diperbesar dari pangkal bunga agar
+        // susunan menyebar memenuhi layar seperti fan; tombol bunga tetap di tempatnya.
+        // Ketuk dua kali untuk berganti antara tampilan penuh dan ringkas. Geser 1 jari saat diperbesar, ketuk dua kali = ganti 1×/2×.
         var zoom by remember(widthPx, heightPx, originY) { mutableFloatStateOf(DRAWER_DEFAULT_ZOOM) }
         var panOffset by remember(widthPx, heightPx, originY) {
             mutableStateOf(drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, originX, originY, widthPx, heightPx))
@@ -641,8 +641,8 @@ internal fun LoveShapeDrawer(
 private const val DRAWER_MIN_ZOOM = 1f
 private const val DRAWER_MAX_ZOOM = 4f
 /** Tile 100% lebih besar dari tampilan ringkas 1×. */
-private const val DRAWER_DEFAULT_ZOOM = 1f
-/** Zoom tambahan tetap tersedia lewat pinch atau double-tap. */
+private const val DRAWER_DEFAULT_ZOOM = 2f
+/** Tampilan ringkas tetap tersedia lewat pinch atau double-tap. */
 private const val DRAWER_EXPANDED_ZOOM = 2f
 
 /** Batasi geseran agar kanvas yang diperbesar selalu menutupi seluruh area drawer. */
