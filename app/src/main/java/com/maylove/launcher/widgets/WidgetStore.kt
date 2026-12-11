@@ -11,16 +11,16 @@ class WidgetStore(context: Context) {
 
     fun load(): List<Int> = parseWidgetIds(prefs.getString(KEY, ""))
 
-    fun add(id: Int) {
+    fun add(id: Int): Boolean {
+        if (id <= 0) return false
         val current = load()
-        if (id !in current) save(current + id)
+        return id in current || save(current + id)
     }
 
-    fun remove(id: Int) = save(load() - id)
+    fun remove(id: Int): Boolean = save(load() - id)
 
-    private fun save(ids: List<Int>) {
-        prefs.edit().putString(KEY, ids.joinToString(",")).apply()
-    }
+    private fun save(ids: List<Int>): Boolean =
+        prefs.edit().putString(KEY, ids.joinToString(",")).commit()
 
     private companion object { const val KEY = "widget_ids" }
 }

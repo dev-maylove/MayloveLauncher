@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
@@ -168,6 +169,7 @@ class MainActivity : ComponentActivity() {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -234,7 +236,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun commitWidget(id: Int) {
-        widgetStore.add(id)
+        if (!widgetStore.add(id)) {
+            widgetHost.removeWidget(id)
+            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            Toast.makeText(this, "Widget gagal disimpan. Silakan coba lagi.", Toast.LENGTH_LONG).show()
+            return
+        }
         widgetIds = widgetStore.load()
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     }
@@ -246,8 +253,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun removeWidget(id: Int) {
+        if (!widgetStore.remove(id)) {
+            Toast.makeText(this, "Perubahan widget gagal disimpan.", Toast.LENGTH_LONG).show()
+            return
+        }
         widgetHost.removeWidget(id)
-        widgetStore.remove(id)
         widgetIds = widgetStore.load()
     }
 

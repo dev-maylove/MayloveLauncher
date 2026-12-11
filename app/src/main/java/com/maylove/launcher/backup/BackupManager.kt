@@ -1,6 +1,7 @@
 package com.maylove.launcher.backup
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -11,11 +12,21 @@ import org.json.JSONObject
 object BackupManager {
     private const val APP_ID = "maylove-launcher"
     private const val FORMAT_VERSION = 1
+    private const val MAX_BACKUP_BYTES = 4 * 1024 * 1024
+    private const val MAX_ENTRIES = 5_000
+    private const val MAX_KEY_LENGTH = 256
+    private const val MAX_STRING_LENGTH = 16_384
+    private const val MAX_SET_ITEMS = 500
+    private const val MAX_FLOAT_ABS = 1_000_000f
     private val FILES = listOf("launcher_settings", "launcher_preferences")
 
-    /** Tipe nilai SharedPreferences yang bisa ditulis ke cadangan (sama dengan tipe yang dipulihkan di [import]). */
-    fun supportsEntry(value: Any?): Boolean =
-        value is Boolean || value is Int || value is Long || value is Float || value is String || value is Set<*>
+    /** Tipe SharedPreferences yang aman diekspor dan dapat dipulihkan. */
+    fun supportsEntry(value: Any?): Boolean = when (value) {
+        is Boolean, is Int, is Long, is String -> true
+        is Float -> value.isFinite() && kotlin.math.abs(value) <= MAX_FLOAT_ABS
+        is Set<*> -> value.size <= MAX_SET_ITEMS && value.all { it is String && it.length <= MAX_STRING_LENGTH }
+        else -> false
+    }
 
     fun export(context: Context): String {
         val data = JSONObject()
@@ -23,7 +34,7 @@ object BackupManager {
             val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
             val file = JSONObject()
             for ((key, value) in prefs.all) {
-                if (!supportsEntry(value)) continue
+                if (key.length > MAX_KEY_LENGTH || !supportsEntry(value)) continue
                 val entry = JSONObject()
                 when (value) {
                     is Boolean -> entry.put("t", "b").put("v", value)
@@ -31,8 +42,7 @@ object BackupManager {
                     is Long -> entry.put("t", "l").put("v", value)
                     is Float -> entry.put("t", "f").put("v", value.toDouble())
                     is String -> entry.put("t", "s").put("v", value)
-                    is Set<*> -> entry.put("t", "set").put("v", JSONArray(value.map { it.toString() }))
-                    else -> continue
+                    is Set<*> -> entry.put("t", "set").put("v", JSONArray(value.toList()))
                 }
                 file.put(key, entry)
             }
@@ -45,57 +55,104 @@ object BackupManager {
             .toString(2)
     }
 
-    private class Op(val file: String, val key: String, val type: String, val value: Any)
+    private data class Op(val file: String, val key: String, val value: Any)
 
-    /** Memulihkan cadangan. Berkas divalidasi penuh dulu agar pengaturan lama tidak rusak bila berkas buruk. */
-    @Suppress("UNCHECKED_CAST")
+    /**
+     * Validasi dilakukan sebelum SharedPreferences disentuh. Restore hanya menimpa key yang
+     * tercantum di backup, sehingga key baru pada versi aplikasi yang lebih baru tetap aman.
+     * Jika commit salah satu file gagal, snapshot kedua file dikembalikan.
+     */
     fun import(context: Context, text: String): Boolean {
+        if (text.toByteArray(Charsets.UTF_8).size > MAX_BACKUP_BYTES) return false
+
         val ops = mutableListOf<Op>()
-        // Hanya berkas yang benar-benar ada di cadangan yang boleh ditimpa; sisanya dibiarkan utuh.
         val presentFiles = mutableSetOf<String>()
         try {
             val root = JSONObject(text)
             if (root.optString("app") != APP_ID) return false
-            if (root.optInt("version", 0) > FORMAT_VERSION) return false
+            if (root.optInt("version", -1) != FORMAT_VERSION) return false
             val data = root.getJSONObject("data")
+
             for (name in FILES) {
-                val file = data.optJSONObject(name) ?: continue
+                if (!data.has(name)) continue
+                val file = data.optJSONObject(name) ?: return false
                 presentFiles.add(name)
-                for (key in file.keys()) {
+                val keys = file.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    if (key.isBlank() || key.length > MAX_KEY_LENGTH) return false
+                    if (ops.size >= MAX_ENTRIES) return false
                     val entry = file.getJSONObject(key)
                     val value: Any = when (val type = entry.getString("t")) {
                         "b" -> entry.getBoolean("v")
                         "i" -> entry.getInt("v")
                         "l" -> entry.getLong("v")
-                        "f" -> entry.getDouble("v").toFloat()
-                        "s" -> entry.getString("v")
+                        "f" -> {
+                            val number = entry.getDouble("v")
+                            if (!number.isFinite() || kotlin.math.abs(number) > MAX_FLOAT_ABS) return false
+                            number.toFloat()
+                        }
+                        "s" -> {
+                            val stringValue = entry.getString("v")
+                            if (stringValue.length > MAX_STRING_LENGTH) return false
+                            stringValue
+                        }
                         "set" -> {
-                            val arr = entry.getJSONArray("v")
-                            (0 until arr.length()).map { arr.getString(it) }.toSet()
+                            val array = entry.getJSONArray("v")
+                            if (array.length() > MAX_SET_ITEMS) return false
+                            val values = mutableSetOf<String>()
+                            for (index in 0 until array.length()) {
+                                val item = array.getString(index)
+                                if (item.length > MAX_STRING_LENGTH) return false
+                                values.add(item)
+                            }
+                            values
                         }
                         else -> throw IllegalArgumentException("tipe tidak dikenal: $type")
                     }
-                    ops.add(Op(name, key, entry.getString("t"), value))
+                    ops.add(Op(name, key, value))
                 }
             }
+            if (presentFiles.isEmpty()) return false
         } catch (_: Exception) {
             return false
         }
 
-        for (name in FILES.filter { it in presentFiles }) {
-            val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
-            for (op in ops.filter { it.file == name }) {
-                when (op.type) {
-                    "b" -> edit.putBoolean(op.key, op.value as Boolean)
-                    "i" -> edit.putInt(op.key, op.value as Int)
-                    "l" -> edit.putLong(op.key, op.value as Long)
-                    "f" -> edit.putFloat(op.key, op.value as Float)
-                    "s" -> edit.putString(op.key, op.value as String)
-                    "set" -> edit.putStringSet(op.key, op.value as Set<String>)
-                }
-            }
-            edit.commit()
+        val preferences = presentFiles.associateWith { name ->
+            context.getSharedPreferences(name, Context.MODE_PRIVATE)
         }
-        return true
+        val snapshots = preferences.mapValues { (_, prefs) -> prefs.all.toMap() }
+
+        try {
+            for ((name, prefs) in preferences) {
+                val edit = prefs.edit()
+                for (op in ops) {
+                    if (op.file == name) putValue(edit, op.key, op.value)
+                }
+                if (!edit.commit()) throw IllegalStateException("Gagal menyimpan preferensi $name")
+            }
+            return true
+        } catch (_: Exception) {
+            // Best-effort rollback agar restore parsial tidak meninggalkan konfigurasi campuran.
+            for ((name, prefs) in preferences) {
+                val edit = prefs.edit().clear()
+                snapshots[name].orEmpty().forEach { (key, value) ->
+                    if (supportsEntry(value)) putValue(edit, key, value!!)
+                }
+                edit.commit()
+            }
+            return false
+        }
+    }
+
+    private fun putValue(edit: SharedPreferences.Editor, key: String, value: Any) {
+        when (value) {
+            is Boolean -> edit.putBoolean(key, value)
+            is Int -> edit.putInt(key, value)
+            is Long -> edit.putLong(key, value)
+            is Float -> edit.putFloat(key, value)
+            is String -> edit.putString(key, value)
+            is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+        }
     }
 }

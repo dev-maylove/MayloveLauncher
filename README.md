@@ -86,3 +86,17 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 - Package change receiver: `RECEIVER_NOT_EXPORTED`.
 - Pembukaan activity sistem menangani `SecurityException` / `ActivityNotFoundException`.
 - Backup JSON memvalidasi penuh sebelum menulis; widget ID dikecualikan dari backup Android.
+
+
+## Build toolchain (updated 2026-12-11)
+
+- Gradle: 9.9.3 (kept as requested)
+- Android Gradle Plugin: 9.5.3
+- Kotlin: 2.5.0 (AGP built-in Kotlin; Compose compiler plugin 2.5.0)
+- Compose BOM: 2026.12.00
+- AndroidX Activity Compose: 1.13.0
+- AndroidX Lifecycle: 2.11.1
+- AndroidX Core KTX: 1.19.1
+- compileSdk: 37; targetSdk remains 35 intentionally to avoid silently changing runtime behavior.
+
+Note: Kotlin 2.5.0's published fully-tested Gradle range currently ends at 9.8.1. Gradle 9.9.3 is retained per project requirement, but that pairing is outside Kotlin's published fully-tested range and must be confirmed by CI.

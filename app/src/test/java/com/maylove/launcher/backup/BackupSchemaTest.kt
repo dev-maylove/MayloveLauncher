@@ -13,6 +13,7 @@ class BackupSchemaTest {
         assertTrue(BackupManager.supportsEntry(1.5f))
         assertTrue(BackupManager.supportsEntry("teks"))
         assertTrue(BackupManager.supportsEntry(setOf("a", "b")))
+        assertTrue(BackupManager.supportsEntry(0.5f))
     }
 
     @Test
@@ -21,5 +22,8 @@ class BackupSchemaTest {
         assertFalse(BackupManager.supportsEntry(1.5))
         assertFalse(BackupManager.supportsEntry(listOf("a")))
         assertFalse(BackupManager.supportsEntry(mapOf("a" to 1)))
+        assertFalse(BackupManager.supportsEntry(Float.NaN))
+        assertFalse(BackupManager.supportsEntry(Float.POSITIVE_INFINITY))
+        assertFalse(BackupManager.supportsEntry(setOf("valid", 42)))
     }
 }

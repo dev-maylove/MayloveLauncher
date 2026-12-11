@@ -3,6 +3,7 @@
 Format: versi terbaru di atas. Laporan audit lengkap ada di `docs/archive/`.
 
 ## 1.3.1 — 10 Des 2026
+- Konfigurasi kedua job GitHub Actions ditegaskan memakai Gradle 9.9.3 (JDK 17), selaras dengan README. AGP 8.7.3 memenuhi batas minimum AGP untuk Gradle 9.
 - **Perbaikan CI (job Unit tests gagal compile):** `BackupSchemaTest` memanggil `BackupManager.supportsEntry` dan `WidgetStoreTest` memanggil `parseWidgetIds`, keduanya belum ada di kode utama. Kedua fungsi ditambahkan (`supportsEntry(value)` dipakai juga oleh `export`; `parseWidgetIds(raw)` dipakai `WidgetStore.load` dan membuang entri non-angka, nol/negatif, dan ganda). Kedua berkas tes ditulis ulang agar cocok dengan fungsi tersebut.
 - **Zoom drawer hanya untuk tile aplikasi:** tombol bunga di pangkal kipas dikeluarkan dari lapisan zoom sehingga ukuran dan posisinya tetap. Titik pangkal kipas tetap sejajar dengan tombol pada zoom bawaan 2×.
 
@@ -61,3 +62,14 @@ Putaran audit, perbaikan build, redesain Aurora Glass, Alphabet Index, Productiv
 ## Belum terverifikasi
 Build dan unit test belum dijalankan di lingkungan audit (tanpa Gradle/Android SDK). Jalankan:
 `gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug`
+
+
+## 1.3.2 - 2026-12-11
+- Updated Android Gradle Plugin to 9.5.3.
+- Updated Kotlin and Compose compiler plugin to 2.5.0.
+- Migrated to AGP built-in Kotlin support; removed legacy `org.jetbrains.kotlin.android` plugin.
+- Updated Compose BOM to 2026.12.00.
+- Updated Activity Compose to 1.13.0, Lifecycle to 2.11.1, and Core KTX to 1.19.1.
+- Updated compileSdk to 37; kept targetSdk 35 to avoid unreviewed target behavior changes.
+- Kept Gradle 9.9.3 as requested.
+- Updated the unit-test-only org.json implementation to 20260814.
