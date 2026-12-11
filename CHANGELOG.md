@@ -73,3 +73,14 @@ Build dan unit test belum dijalankan di lingkungan audit (tanpa Gradle/Android S
 - Updated compileSdk to 37; kept targetSdk 35 to avoid unreviewed target behavior changes.
 - Kept Gradle 9.9.3 as requested.
 - Updated the unit-test-only org.json implementation to 20260814.
+
+
+## CI fix — 2026-12-11
+- Fixed GitHub Actions failure `sdkmanager: command not found` by adding `android-actions/setup-android@v3` before Android SDK package installation in both test and debug build jobs.
+- Kept Gradle 9.9.3 and existing SDK package selections.
+
+
+## CI action update — 2026-12-11
+- Updated `android-actions/setup-android` from v3 to v4.0.4 (latest release verified).
+- Removed redundant manual license acceptance because the action accepts Android SDK licenses by default.
+- Retained explicit installation of Android API 37 and Build Tools 36.0.0.
