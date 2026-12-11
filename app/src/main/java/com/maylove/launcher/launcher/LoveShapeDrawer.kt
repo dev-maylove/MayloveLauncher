@@ -496,9 +496,9 @@ internal fun LoveShapeDrawer(
                         )
                     }
 
-                    // Saat belum ada pencarian, pertahankan motif kipas: garis dekoratif
-                    // memancar dari tombol bunga tanpa menampilkan tile aplikasi.
-                    if (progress > 0.02f && petalParams.isEmpty()) {
+                    // Garis dekoratif 375-ray tetap tampil baik saat drawer kosong
+                    // maupun saat tile aplikasi favorit sedang mekar.
+                    if (progress > 0.02f) {
                         // 375 garis kipas memenuhi area layar dari tombol bunga hingga tepi atas/samping.
                         // Setiap garis tetap memiliki panjang berbeda, tetapi semuanya menjangkau area penuh.
                         val decorativeRays = 375
