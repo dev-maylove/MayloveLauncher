@@ -40,9 +40,14 @@ dependencies {
     // Keep every transitive AndroidX Core/Lifecycle artifact compatible with compileSdk 36.
     configurations.configureEach {
         resolutionStrategy.eachDependency {
-            if (requested.group == "androidx.core") {
+            // Only pin the Core runtime artifacts. Do not force every module in
+            // androidx.core to 1.17.0: core-viewtree is independently versioned
+            // and does not publish a 1.17.0 release.
+            if (requested.group == "androidx.core" &&
+                requested.name in setOf("core", "core-ktx")
+            ) {
                 useVersion("1.17.0")
-                because("AndroidX Core 1.19.x requires compileSdk 37")
+                because("AndroidX Core 1.18+ requires a newer compile SDK")
             }
             if (requested.group == "androidx.lifecycle") {
                 useVersion("2.9.4")

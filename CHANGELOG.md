@@ -84,3 +84,7 @@ Build dan unit test belum dijalankan di lingkungan audit (tanpa Gradle/Android S
 - Updated `android-actions/setup-android` from v3 to v4.0.4 (latest release verified).
 - Removed redundant manual license acceptance because the action accepts Android SDK licenses by default.
 - Retained explicit installation of Android API 37 and Build Tools 36.0.0.
+
+
+## CI dependency-resolution fix
+- Restrict AndroidX Core 1.17.0 pinning to `core` and `core-ktx`; do not rewrite the independently-versioned `core-viewtree` artifact.
