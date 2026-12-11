@@ -635,36 +635,51 @@ internal fun LoveShapeDrawer(
                     onHide = { onHide(app.packageName) },
                     modifier = Modifier
                         .pointerInput(app.packageName, favCount, zoom) {
+                            // Posisi tile tidak diubah selama jari bergerak. Urutan disimpan
+                            // sekali saat dilepas agar tidak terjadi lompatan akibat re-layout.
                             var dragCenter = Offset(slot.x * zoom + panOffset.x, slot.y * zoom + panOffset.y)
-                            var lastTarget = index
+                            var dragStartedAt = index
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     if (app.packageName in favoritePackages) {
                                         dragActive = true
                                         dragOffset = Offset.Zero
-                                        dragCenter = Offset(slot.x * zoom + panOffset.x, slot.y * zoom + panOffset.y)
-                                        lastTarget = index
+                                        dragStartedAt = latestOrdered.indexOfFirst {
+                                            it.packageName == app.packageName
+                                        }.coerceAtLeast(0)
+                                        dragCenter = Offset(
+                                            slot.x * zoom + panOffset.x,
+                                            slot.y * zoom + panOffset.y
+                                        )
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
                                 },
                                 onDrag = { change, amount ->
-                                    if (app.packageName in favoritePackages) {
+                                    if (app.packageName in favoritePackages && dragActive) {
                                         change.consume()
                                         dragOffset += amount
                                         dragCenter += amount * zoom
-                                        val targetIndex = (0 until favCount).minByOrNull { candidate ->
-                                            val targetSlot = petalParams[candidate].slot
-                                            val target = Offset(targetSlot.x * zoom + panOffset.x, targetSlot.y * zoom + panOffset.y)
-                                            (target - dragCenter).getDistance()
-                                        } ?: index
-                                        val currentIndex = latestOrdered.indexOfFirst { it.packageName == app.packageName }
-                                        if (targetIndex != lastTarget && currentIndex >= 0 && targetIndex in 0 until favCount) {
-                                            latestMoveFavorite(app.packageName, targetIndex - currentIndex)
-                                            lastTarget = targetIndex
-                                        }
                                     }
                                 },
                                 onDragEnd = {
+                                    if (dragActive && favCount > 1) {
+                                        val targetIndex = (0 until favCount).minByOrNull { candidate ->
+                                            val targetSlot = petalParams[candidate].slot
+                                            val target = Offset(
+                                                targetSlot.x * zoom + panOffset.x,
+                                                targetSlot.y * zoom + panOffset.y
+                                            )
+                                            (target - dragCenter).getDistance()
+                                        } ?: dragStartedAt
+                                        val currentIndex = latestOrdered.indexOfFirst {
+                                            it.packageName == app.packageName
+                                        }
+                                        if (currentIndex >= 0 && targetIndex in 0 until favCount &&
+                                            targetIndex != currentIndex
+                                        ) {
+                                            latestMoveFavorite(app.packageName, targetIndex - currentIndex)
+                                        }
+                                    }
                                     dragActive = false
                                     dragOffset = Offset.Zero
                                 },
