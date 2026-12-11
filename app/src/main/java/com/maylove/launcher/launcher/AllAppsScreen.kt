@@ -104,6 +104,7 @@ internal fun AllAppsScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     favorites: Set<String>,
+    favoriteOrder: List<String>,
     settings: LauncherSettings,
     counts: Map<String, Int>,
     focusSearch: Boolean,
@@ -462,11 +463,13 @@ internal fun AllAppsScreen(
                         LoveShapeDrawer(
                             apps = petalApps,
                             favoritePackages = favorites,
+                            favoriteOrder = favoriteOrder,
                             settings = settings,
                             counts = counts,
                             onLaunch = onLaunch,
                             onToggleFavorite = onToggleFavorite,
                             onHide = onHide,
+                            onMoveFavorite = onMoveFavorite,
                             modifier = Modifier.fillMaxSize()
                         )
                     }

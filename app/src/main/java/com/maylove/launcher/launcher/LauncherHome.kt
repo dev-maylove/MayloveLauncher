@@ -218,6 +218,7 @@ fun LauncherHome(
                 query = query,
                 onQueryChange = { query = it },
                 favorites = favoriteSet,
+                favoriteOrder = favorites,
                 settings = settings,
                 counts = counts,
                 focusSearch = focusSearch,

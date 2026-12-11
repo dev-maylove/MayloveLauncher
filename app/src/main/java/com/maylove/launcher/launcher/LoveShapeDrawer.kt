@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -175,19 +176,25 @@ private val HoloCoreDark = Color(0xFF1A0A2E)
 internal fun LoveShapeDrawer(
     apps: List<AppInfo>,
     favoritePackages: Set<String>,
+    favoriteOrder: List<String> = emptyList(),
     settings: LauncherSettings,
     counts: Map<String, Int>,
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onHide: (String) -> Unit,
+    onMoveFavorite: (String, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    val ordered = remember(apps, favoritePackages) {
+    val ordered = remember(apps, favoritePackages, favoriteOrder) {
+        val orderIndex = favoriteOrder.withIndex().associate { it.value to it.index }
         val favs = apps.filter { it.packageName in favoritePackages }
+            .sortedBy { orderIndex[it.packageName] ?: Int.MAX_VALUE }
         val others = apps.filter { it.packageName !in favoritePackages }
         favs + others
     }
     val favCount = ordered.count { it.packageName in favoritePackages }
+    val latestOrdered by rememberUpdatedState(ordered)
+    val latestMoveFavorite by rememberUpdatedState(onMoveFavorite)
 
     val motion = LocalAdaptiveMotion.current
     val isEfficient = motion.tier == "efficient"
@@ -615,6 +622,7 @@ internal fun LoveShapeDrawer(
                 val originTx = originX - halfIcon
                 val originTy = originY - halfIcon
 
+                var dragActive by remember(app.packageName) { mutableStateOf(false) }
                 FlowerAppIcon(
                     app = app,
                     isFavorite = app.packageName in favoritePackages,
@@ -623,10 +631,43 @@ internal fun LoveShapeDrawer(
                     size = iconDp,
                     accent = accent,
                     allowShadow = allowIconShadow && app.packageName in favoritePackages,
-                    onLaunch = { onLaunch(app.packageName) },
+                    onLaunch = { if (!dragActive) onLaunch(app.packageName) },
                     onToggleFavorite = { onToggleFavorite(app.packageName) },
                     onHide = { onHide(app.packageName) },
-                    modifier = Modifier.graphicsLayer {
+                    modifier = Modifier
+                        .pointerInput(app.packageName, favCount, zoom) {
+                            var dragCenter = Offset(slot.x * zoom + panOffset.x, slot.y * zoom + panOffset.y)
+                            var lastTarget = index
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    if (app.packageName in favoritePackages) {
+                                        dragActive = true
+                                        dragCenter = Offset(slot.x * zoom + panOffset.x, slot.y * zoom + panOffset.y)
+                                        lastTarget = index
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                },
+                                onDrag = { change, amount ->
+                                    if (app.packageName in favoritePackages) {
+                                        change.consume()
+                                        dragCenter += amount
+                                        val targetIndex = (0 until favCount).minByOrNull { candidate ->
+                                            val targetSlot = petalParams[candidate].slot
+                                            val target = Offset(targetSlot.x * zoom + panOffset.x, targetSlot.y * zoom + panOffset.y)
+                                            (target - dragCenter).getDistance()
+                                        } ?: index
+                                        val currentIndex = latestOrdered.indexOfFirst { it.packageName == app.packageName }
+                                        if (targetIndex != lastTarget && currentIndex >= 0 && targetIndex in 0 until favCount) {
+                                            latestMoveFavorite(app.packageName, targetIndex - currentIndex)
+                                            lastTarget = targetIndex
+                                        }
+                                    }
+                                },
+                                onDragEnd = { dragActive = false },
+                                onDragCancel = { dragActive = false }
+                            )
+                        }
+                        .graphicsLayer {
                         val progress = bloomProgress.value
                         val localT = ((progress - param.staggerStart) / param.denom).coerceIn(0f, 1f)
                         // Cascade kiri→kanan: posisi, scale overshoot, alpha lag, unfurl
