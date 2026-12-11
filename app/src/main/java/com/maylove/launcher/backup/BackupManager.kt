@@ -13,12 +13,17 @@ object BackupManager {
     private const val FORMAT_VERSION = 1
     private val FILES = listOf("launcher_settings", "launcher_preferences")
 
+    /** Tipe nilai SharedPreferences yang bisa ditulis ke cadangan (sama dengan tipe yang dipulihkan di [import]). */
+    fun supportsEntry(value: Any?): Boolean =
+        value is Boolean || value is Int || value is Long || value is Float || value is String || value is Set<*>
+
     fun export(context: Context): String {
         val data = JSONObject()
         for (name in FILES) {
             val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
             val file = JSONObject()
             for ((key, value) in prefs.all) {
+                if (!supportsEntry(value)) continue
                 val entry = JSONObject()
                 when (value) {
                     is Boolean -> entry.put("t", "b").put("v", value)

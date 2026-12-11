@@ -6,16 +6,20 @@ import org.junit.Test
 
 class BackupSchemaTest {
     @Test
-    fun accepts_known_preferences_with_their_expected_types() {
-        assertTrue(BackupManager.supportsEntry("launcher_preferences", "hidden_apps", "set"))
-        assertTrue(BackupManager.supportsEntry("launcher_settings", "drawer_tile_scale", "f"))
-        assertTrue(BackupManager.supportsEntry("launcher_settings", "quick_lock", "b"))
+    fun supports_every_preference_type_that_can_be_restored() {
+        assertTrue(BackupManager.supportsEntry(true))
+        assertTrue(BackupManager.supportsEntry(42))
+        assertTrue(BackupManager.supportsEntry(42L))
+        assertTrue(BackupManager.supportsEntry(1.5f))
+        assertTrue(BackupManager.supportsEntry("teks"))
+        assertTrue(BackupManager.supportsEntry(setOf("a", "b")))
     }
 
     @Test
-    fun rejects_unknown_keys_and_type_confusion() {
-        assertFalse(BackupManager.supportsEntry("launcher_preferences", "hidden_apps", "s"))
-        assertFalse(BackupManager.supportsEntry("launcher_preferences", "not_a_setting", "b"))
-        assertFalse(BackupManager.supportsEntry("unknown_file", "hidden_apps", "set"))
+    fun rejects_values_that_cannot_be_restored() {
+        assertFalse(BackupManager.supportsEntry(null))
+        assertFalse(BackupManager.supportsEntry(1.5))
+        assertFalse(BackupManager.supportsEntry(listOf("a")))
+        assertFalse(BackupManager.supportsEntry(mapOf("a" to 1)))
     }
 }

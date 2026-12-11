@@ -10,6 +10,7 @@ Kontrol utama App Drawer adalah gestur dua jari.
 | Ketuk dua kali area kosong | Ganti antara 1× (ringkas) dan 2× (bawaan) |
 
 - **1×** = tampilan ringkas, seluruh aplikasi terlihat sekaligus.
+- Yang diperbesar hanya tile aplikasi dan garis gradiennya; tombol bunga tetap berukuran dan berposisi tetap.
 - **2×** (bawaan) = tile 100% lebih besar; posisi awal tengah-bawah agar tombol bunga dan ring favorit langsung terlihat.
 - Pan dibatasi agar kanvas selalu menutupi seluruh area drawer.
 - Zoom diterapkan pada satu `graphicsLayer` (tanpa recomposition per frame) dan dikembalikan ke 2× saat ukuran layar berubah.

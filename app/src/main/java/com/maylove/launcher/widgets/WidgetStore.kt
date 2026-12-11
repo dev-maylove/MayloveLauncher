@@ -9,8 +9,7 @@ import android.content.Context
 class WidgetStore(context: Context) {
     private val prefs = context.getSharedPreferences("launcher_widgets", Context.MODE_PRIVATE)
 
-    fun load(): List<Int> =
-        prefs.getString(KEY, "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }
+    fun load(): List<Int> = parseWidgetIds(prefs.getString(KEY, ""))
 
     fun add(id: Int) {
         val current = load()
@@ -25,3 +24,14 @@ class WidgetStore(context: Context) {
 
     private companion object { const val KEY = "widget_ids" }
 }
+
+/**
+ * Membaca daftar ID widget tersimpan ("1,2,3"). Entri bukan angka, kosong, nol/negatif, atau ganda
+ * diabaikan agar data rusak tidak membuat widget host gagal.
+ */
+fun parseWidgetIds(raw: String?): List<Int> =
+    raw.orEmpty()
+        .split(',')
+        .mapNotNull { it.trim().toIntOrNull() }
+        .filter { it > 0 }
+        .distinct()
