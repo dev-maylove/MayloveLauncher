@@ -202,6 +202,18 @@ internal fun LoveShapeDrawer(
     val enableRipple = settings.petalRipple && !isEfficient
     val enableSwayUser = settings.petalSway
 
+    // Animasi napas dan kilau yang mengalir sepanjang 375 garis dekoratif.
+    val rayTransition = rememberInfiniteTransition(label = "decorativeRayFlow")
+    val rayPhase by rayTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI.toFloat()),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "decorativeRayPhase"
+    )
+
     // ── Bloom state (Animatable → dibaca di layer/draw, minim recomposition) ──
     var bloomed by remember { mutableStateOf(false) }
     val bloomProgress = remember { Animatable(0f) }
@@ -512,16 +524,21 @@ internal fun LoveShapeDrawer(
                             val waveC = ((i * 97) % decorativeRays).toFloat() / decorativeRays
                             val lengthVariation = 0.48f * waveA + 0.32f * waveB + 0.20f * waveC
                             val lengthFactor = 0.84f + 0.16f * lengthVariation
-                            val rayLength = screenDistance * lengthFactor
+                            // Gelombang panjang bergerak dari tombol ke tepi layar.
+                            val flow = sin(rayPhase - i * 0.075f)
+                            val animatedLength = (lengthFactor + flow * 0.035f).coerceIn(0.80f, 1f)
+                            val rayLength = screenDistance * animatedLength
                             val end = Offset(
                                 (originX + dx * rayLength).coerceIn(1f, size.width - 1f),
                                 (originY + dy * rayLength).coerceIn(1f, size.height - 1f)
                             )
 
                             // Satu hue unik untuk setiap garis.
-                            val hue = i.toFloat() * (360f / decorativeRays)
+                            val hue = (i.toFloat() * (360f / decorativeRays) +
+                                13f * sin(rayPhase * 0.7f - i * 0.035f) + 360f) % 360f
                             val jewel = Color.hsv(hue, 0.82f, 1f)
-                            val rayAlpha = (0.24f + 0.24f * progress) * softGlow
+                            val shimmer = 0.72f + 0.28f * ((sin(rayPhase * 1.4f - i * 0.11f) + 1f) * 0.5f)
+                            val rayAlpha = (0.24f + 0.24f * progress) * softGlow * shimmer
                             drawLine(
                                 color = jewel.copy(alpha = 0.24f * rayAlpha),
                                 start = origin,
