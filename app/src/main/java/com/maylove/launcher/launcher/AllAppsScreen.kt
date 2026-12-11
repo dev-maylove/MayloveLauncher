@@ -343,7 +343,11 @@ internal fun AllAppsScreen(
                             }
                         }
                     } else {
-                        val petalApps = drawerApps
+                        // Favorit dipindahkan dari Home ke App Drawer.
+                        // Tampilan normal hanya menampilkan aplikasi favorit; pencarian
+                        // di atas tetap menampilkan semua aplikasi yang cocok.
+                        val petalApps = if (editMode) drawerApps
+                            else drawerApps.filter { it.packageName in favorites }
                         if (editMode) {
                             val gridState = rememberLazyGridState()
                             var draggedPackage by remember { mutableStateOf<String?>(null) }
@@ -446,13 +450,13 @@ internal fun AllAppsScreen(
                         // Tampilan awal: pertahankan tombol kelopak dan garis kipas,
                         // tetapi jangan tampilkan tile aplikasi sebelum pencarian.
                         LoveShapeDrawer(
-                            apps = emptyList(),
-                            favoritePackages = emptySet(),
+                            apps = petalApps,
+                            favoritePackages = favorites,
                             settings = settings,
-                            counts = emptyMap(),
-                            onLaunch = {},
-                            onToggleFavorite = {},
-                            onHide = {},
+                            counts = counts,
+                            onLaunch = onLaunch,
+                            onToggleFavorite = onToggleFavorite,
+                            onHide = onHide,
                             modifier = Modifier.fillMaxSize()
                         )
                     }

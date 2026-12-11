@@ -209,46 +209,6 @@ internal fun HomeScreen(
                             .padding(bottom = 10.dp)
                     )
                 }
-                if (favoriteApps.isEmpty()) {
-                    item(key = "empty") {
-                        EmptyFavorites(
-                            accent = accent,
-                            onClick = onOpenAllApps,
-                            modifier = Modifier
-                                .animateItem()
-                                .entrance(entering, 2)
-                        )
-                    }
-                } else {
-                    // Favorit ditampilkan sebagai grid yang terpusat. Setiap sel memiliki
-                    // lebar sama, sehingga ikon dan label tidak terdorong atau terpotong di tepi.
-                    favoriteApps.chunked(4).forEachIndexed { rowIndex, rowApps ->
-                        item(key = "favorite-row-$rowIndex") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 7.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                rowApps.forEachIndexed { columnIndex, app ->
-                                    HomeAppTile(
-                                        app = app,
-                                        notificationCount = counts[app.packageName] ?: 0,
-                                        onLaunch = { onLaunch(app.packageName) },
-                                        onRemoveFavorite = { onToggleFavorite(app.packageName) },
-                                        onMove = { delta -> onMoveFavorite(app.packageName, delta) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .entrance(entering, rowIndex * 4 + columnIndex + 2),
-                                        settings = settings
-                                    )
-                                }
-                                repeat(4 - rowApps.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
             }
         }
 
