@@ -487,28 +487,38 @@ internal fun LoveShapeDrawer(
                     // Saat belum ada pencarian, pertahankan motif kipas: garis dekoratif
                     // memancar dari tombol bunga tanpa menampilkan tile aplikasi.
                     if (progress > 0.02f && petalParams.isEmpty()) {
-                        // 375 garis kipas: setiap garis memiliki hue unik dan panjang tersendiri.
-                        // Warna dihitung langsung agar tidak mengalokasikan daftar/brush besar tiap frame.
+                        // 375 garis kipas memenuhi area layar dari tombol bunga hingga tepi atas/samping.
+                        // Setiap garis tetap memiliki panjang berbeda, tetapi semuanya menjangkau area penuh.
                         val decorativeRays = 375
                         val spread = 1.48f
                         for (i in 0 until decorativeRays) {
                             val t = i.toFloat() / (decorativeRays - 1).coerceAtLeast(1)
                             val angle = -Math.PI.toFloat() * 0.5f + (t - 0.5f) * spread
+                            val dx = cos(angle)
+                            val dy = sin(angle)
 
-                            // Variasi panjang bertingkat dan bergelombang, tetap berada dalam fan.
+                            // Cari titik potong sinar dengan batas layar (atas, kiri, atau kanan).
+                            val distanceToTop = if (dy < 0f) (0f - originY) / dy else Float.POSITIVE_INFINITY
+                            val distanceToSide = when {
+                                dx < -0.0001f -> (0f - originX) / dx
+                                dx > 0.0001f -> (size.width - originX) / dx
+                                else -> Float.POSITIVE_INFINITY
+                            }
+                            val screenDistance = minOf(distanceToTop, distanceToSide).coerceAtLeast(0f)
+
+                            // Variasi panjang 84–100% dari jarak menuju tepi layar.
                             val waveA = (sin(i * 0.173f) + 1f) * 0.5f
                             val waveB = (cos(i * 0.071f + 0.8f) + 1f) * 0.5f
                             val waveC = ((i * 97) % decorativeRays).toFloat() / decorativeRays
-                            val lengthFactor = 0.42f + 0.56f *
-                                (0.48f * waveA + 0.32f * waveB + 0.20f * waveC)
-                            val rayLength = maxFanR * lengthFactor
+                            val lengthVariation = 0.48f * waveA + 0.32f * waveB + 0.20f * waveC
+                            val lengthFactor = 0.84f + 0.16f * lengthVariation
+                            val rayLength = screenDistance * lengthFactor
                             val end = Offset(
-                                (originX + cos(angle) * rayLength).coerceIn(8f, size.width - 8f),
-                                (originY + sin(angle) * rayLength)
-                                    .coerceIn(size.height * 0.10f, originY - 12f)
+                                (originX + dx * rayLength).coerceIn(1f, size.width - 1f),
+                                (originY + dy * rayLength).coerceIn(1f, size.height - 1f)
                             )
 
-                            // 375 hue berbeda dalam spektrum jewel/rainbow, satu hue per garis.
+                            // Satu hue unik untuk setiap garis.
                             val hue = i.toFloat() * (360f / decorativeRays)
                             val jewel = Color.hsv(hue, 0.82f, 1f)
                             val rayAlpha = (0.24f + 0.24f * progress) * softGlow
