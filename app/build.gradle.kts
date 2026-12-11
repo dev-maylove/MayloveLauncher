@@ -37,6 +37,20 @@ android {
 }
 
 dependencies {
+    // Keep every transitive AndroidX Core/Lifecycle artifact compatible with compileSdk 36.
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "androidx.core") {
+                useVersion("1.17.0")
+                because("AndroidX Core 1.19.x requires compileSdk 37")
+            }
+            if (requested.group == "androidx.lifecycle") {
+                useVersion("2.9.4")
+                because("AndroidX Lifecycle 2.11.x requires compileSdk 37")
+            }
+        }
+    }
+
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
@@ -44,8 +58,8 @@ dependencies {
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+    implementation("androidx.core:core-ktx:1.17.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
