@@ -517,28 +517,18 @@ internal fun LoveShapeDrawer(
                             val dx = cos(angle)
                             val dy = sin(angle)
 
-                            // Cari titik potong sinar dengan batas layar (atas, kiri, atau kanan).
-                            val distanceToTop = if (dy < 0f) (0f - originY) / dy else Float.POSITIVE_INFINITY
-                            val distanceToSide = when {
-                                dx < -0.0001f -> (0f - originX) / dx
-                                dx > 0.0001f -> (size.width - originX) / dx
-                                else -> Float.POSITIVE_INFINITY
+                            // Paksa setiap garis mencapai tepi ATAS layar.
+                            // Dengan demikian gradasi warna menyebar penuh dari tombol bunga
+                            // sampai batas atas, bukan berhenti di tengah fan.
+                            val distanceToTop = if (dy < -0.0001f) {
+                                (0f - originY) / dy
+                            } else {
+                                0f
                             }
-                            val screenDistance = minOf(distanceToTop, distanceToSide).coerceAtLeast(0f)
-
-                            // Variasi panjang 84–100% dari jarak menuju tepi layar.
-                            val waveA = (sin(i * 0.173f) + 1f) * 0.5f
-                            val waveB = (cos(i * 0.071f + 0.8f) + 1f) * 0.5f
-                            val waveC = ((i * 97) % decorativeRays).toFloat() / decorativeRays
-                            val lengthVariation = 0.48f * waveA + 0.32f * waveB + 0.20f * waveC
-                            val lengthFactor = 0.84f + 0.16f * lengthVariation
-                            // Gelombang panjang bergerak dari tombol ke tepi layar.
-                            val flow = sin(rayPhase - i * 0.075f)
-                            val animatedLength = (lengthFactor + flow * 0.035f).coerceIn(0.80f, 1f)
-                            val rayLength = screenDistance * animatedLength
+                            val rayLength = distanceToTop.coerceAtLeast(0f)
                             val end = Offset(
                                 (originX + dx * rayLength).coerceIn(1f, size.width - 1f),
-                                (originY + dy * rayLength).coerceIn(1f, size.height - 1f)
+                                0f
                             )
 
                             // Satu hue unik untuk setiap garis.
@@ -624,6 +614,7 @@ internal fun LoveShapeDrawer(
                 val originTy = originY - halfIcon
 
                 var dragActive by remember(app.packageName) { mutableStateOf(false) }
+                var dragOffset by remember(app.packageName) { mutableStateOf(Offset.Zero) }
                 FlowerAppIcon(
                     app = app,
                     isFavorite = app.packageName in favoritePackages,
@@ -643,6 +634,7 @@ internal fun LoveShapeDrawer(
                                 onDragStart = {
                                     if (app.packageName in favoritePackages) {
                                         dragActive = true
+                                        dragOffset = Offset.Zero
                                         dragCenter = Offset(slot.x * zoom + panOffset.x, slot.y * zoom + panOffset.y)
                                         lastTarget = index
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -651,7 +643,8 @@ internal fun LoveShapeDrawer(
                                 onDrag = { change, amount ->
                                     if (app.packageName in favoritePackages) {
                                         change.consume()
-                                        dragCenter += amount
+                                        dragOffset += amount
+                                        dragCenter += amount * zoom
                                         val targetIndex = (0 until favCount).minByOrNull { candidate ->
                                             val targetSlot = petalParams[candidate].slot
                                             val target = Offset(targetSlot.x * zoom + panOffset.x, targetSlot.y * zoom + panOffset.y)
@@ -664,8 +657,14 @@ internal fun LoveShapeDrawer(
                                         }
                                     }
                                 },
-                                onDragEnd = { dragActive = false },
-                                onDragCancel = { dragActive = false }
+                                onDragEnd = {
+                                    dragActive = false
+                                    dragOffset = Offset.Zero
+                                },
+                                onDragCancel = {
+                                    dragActive = false
+                                    dragOffset = Offset.Zero
+                                }
                             )
                         }
                         .graphicsLayer {
@@ -688,12 +687,14 @@ internal fun LoveShapeDrawer(
                             fromTx = originTx
                             fromTy = originTy
                         }
-                        translationX = fromTx + (targetTx - fromTx) * moveT
-                        translationY = fromTy + (targetTy - fromTy) * moveY
-
-                        val s = premiumScale(scaleT)
+                        translationX = fromTx + (targetTx - fromTx) * moveT +
+                            if (dragActive) dragOffset.x else 0f
+                        translationY = fromTy + (targetTy - fromTy) * moveY +
+                            if (dragActive) dragOffset.y else 0f
+                        val s = if (dragActive) 1.12f else premiumScale(scaleT)
                         scaleX = s
                         scaleY = s
+                        shadowElevation = if (dragActive) 22.dp.toPx() else 0f
                         alpha = alphaT.coerceIn(0f, 1f)
 
                         // Unfurl + settle: rotasi dari terlipat → 0 dengan soft ease
@@ -913,11 +914,13 @@ internal fun FlowerAppIcon(
                         }
                         onLaunch()
                     },
-                    onLongClick = {
-                        if (settings.allowHaptic) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick = if (isFavorite) null else {
+                        {
+                            if (settings.allowHaptic) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            menuOpen = true
                         }
-                        menuOpen = true
                     }
                 ),
             contentAlignment = Alignment.Center
