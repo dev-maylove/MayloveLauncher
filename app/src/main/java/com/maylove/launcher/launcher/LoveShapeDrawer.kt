@@ -415,10 +415,10 @@ internal fun LoveShapeDrawer(
                 .clipToBounds()
                 .pointerInput(widthPx, heightPx) {
                     detectTapGestures(onDoubleTap = {
-                        if (zoom > 1.05f) animateZoomTo(1f, Offset.Zero)
+                        if (zoom > 1.05f) animateZoomTo(DRAWER_COMPACT_ZOOM, Offset.Zero)
                         else animateZoomTo(
-                            DRAWER_EXPANDED_ZOOM,
-                            drawerDefaultOffset(DRAWER_EXPANDED_ZOOM, originX, originY, widthPx, heightPx)
+                            DRAWER_DEFAULT_ZOOM,
+                            drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, originX, originY, widthPx, heightPx)
                         )
                     })
                 }
@@ -641,9 +641,10 @@ internal fun LoveShapeDrawer(
 private const val DRAWER_MIN_ZOOM = 1f
 private const val DRAWER_MAX_ZOOM = 4f
 /** Tile 100% lebih besar dari tampilan ringkas 1×. */
+/** Tampilan awal mengikuti referensi: kipas bunga memenuhi area layar dengan tombol dasar tetap. */
 private const val DRAWER_DEFAULT_ZOOM = 2f
-/** Tampilan ringkas tetap tersedia lewat pinch atau double-tap. */
-private const val DRAWER_EXPANDED_ZOOM = 2f
+/** Tampilan ringkas opsional melalui double-tap atau pinch. */
+private const val DRAWER_COMPACT_ZOOM = 1f
 
 /** Batasi geseran agar kanvas yang diperbesar selalu menutupi seluruh area drawer. */
 private fun clampDrawerOffset(o: Offset, zoom: Float, w: Float, h: Float) = Offset(
@@ -924,6 +925,9 @@ internal fun fitFlowerLayout(
     buttonRadius: Float
 ): FlowerLayout {
     var icon = flowerIconSizeForCount(count, side)
+    // Drawer padat perlu ikon sedikit lebih kecil sejak awal agar cincin luar
+    // tetap terbaca dan seluruh aplikasi muat tanpa menunggu fallback layout.
+    if (count >= 120) icon *= 0.90f
     var slots = generateFlowerSlots(count, centerFavoriteCount, width, height, icon, originX, originY, buttonRadius)
     var guard = 0
     val minIcon = (side * 0.032f).coerceAtLeast(12f)
@@ -965,11 +969,11 @@ internal fun generateFlowerSlots(
     // Reserve a full icon-sized gap. The previous 0.88x spacing allowed
     // adjacent icon bounds to intersect, especially on dense app drawers.
     val spacing = (iconSize * 1.32f).coerceAtLeast(1f)
-    val topMargin = maxOf(height * 0.055f, iconSize * 0.9f)
+    val topMargin = maxOf(height * 0.035f, iconSize * 0.75f)
     val sideMargin = iconSize * 0.72f
     val minRadius = buttonRadius + iconSize * 1.05f
     val maxRadius = (originY - topMargin).coerceAtLeast(minRadius)
-    val maxFanAngle = (PI * 0.445).toFloat() // about ±80°, always stays above the flower base
+    val maxFanAngle = (PI * 0.485).toFloat() // about ±87°, uses screen width while preserving the fan silhouette
 
     val result = ArrayList<PetalSlot>(count)
 
