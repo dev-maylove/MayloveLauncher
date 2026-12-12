@@ -24,6 +24,13 @@ class LauncherSettings(context: Context) {
         prefs.edit().putString(KEY_APP_LANGUAGE, appLanguage).apply()
     }
 
+    // Terms acceptance is versioned so material Terms updates can request consent again.
+    var acceptedTermsVersion: String
+        get() = prefs.getString(KEY_ACCEPTED_TERMS_VERSION, null) ?: ""
+        private set(value) { prefs.edit().putString(KEY_ACCEPTED_TERMS_VERSION, value).apply() }
+    val termsAccepted: Boolean get() = acceptedTermsVersion == TERMS_REVISION
+    fun acceptCurrentTerms() { acceptedTermsVersion = TERMS_REVISION }
+
     // Tampilan
     var alignEnd by mutableStateOf(prefs.getBoolean(KEY_ALIGN_END, false))
         private set
@@ -239,6 +246,8 @@ class LauncherSettings(context: Context) {
 
     private companion object {
         private const val KEY_APP_LANGUAGE = "app_language"
+        private const val KEY_ACCEPTED_TERMS_VERSION = "accepted_terms_version"
+        private const val TERMS_REVISION = "2026-12-12"
 
         const val KEY_WALLPAPER_URI = "custom_wallpaper_uri"
         const val KEY_WALLPAPER_PRESET = "wallpaper_preset"

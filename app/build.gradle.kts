@@ -41,6 +41,7 @@ kotlin {
 }
 
 dependencies {
+    // APPLICATION RUNTIME: packaged in the launcher APK.
     // Keep every transitive AndroidX Core/Lifecycle artifact compatible with compileSdk 36.
     configurations.configureEach {
         resolutionStrategy.eachDependency {
@@ -69,8 +70,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("androidx.core:core-ktx:1.17.0")
+    // DEBUG-ONLY TOOLING: excluded from release runtime APK.
     debugImplementation("androidx.compose.ui:ui-tooling")
 
+    // UNIT-TEST-ONLY DEPENDENCIES: not packaged in the application APK.
     testImplementation("junit:junit:4.13.2")
     // org.json di android.jar hanya stub pada unit test lokal; butuh implementasi asli untuk menguji ThemeSpec.
     testImplementation("org.json:json:20260814")

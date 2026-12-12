@@ -6,6 +6,7 @@ import com.maylove.launcher.usage.UsageRepository
 import androidx.compose.runtime.produceState
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
+import android.app.Activity
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.widget.Toast
@@ -25,6 +26,14 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +44,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import com.maylove.launcher.apps.AppInfo
@@ -46,6 +64,7 @@ import com.maylove.launcher.notifications.HomeNotifications
 import com.maylove.launcher.notifications.LauncherNotificationListener
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.widgets.LauncherWidgetHost
+import com.maylove.launcher.ui.LegalDocuments
 
 private enum class Screen { Home, AllApps, Widgets, Settings }
 
@@ -67,6 +86,7 @@ fun LauncherHome(
     onUnhideApp: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var showFirstRunTerms by rememberSaveable { mutableStateOf(!settings.termsAccepted) }
     val focusManager = LocalFocusManager.current
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     var widgetReturnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
@@ -272,6 +292,92 @@ fun LauncherHome(
             )
         }
     }
+
+    if (showFirstRunTerms) {
+        FirstRunTermsDialog(
+            language = settings.appLanguage,
+            onAccept = {
+                settings.acceptCurrentTerms()
+                showFirstRunTerms = false
+            },
+            onDecline = { (context as? Activity)?.finish() }
+        )
+    }
+}
+
+@Composable
+private fun FirstRunTermsDialog(
+    language: String,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit
+) {
+    var checked by rememberSaveable { mutableStateOf(false) }
+    val isId = language == "id"
+    AlertDialog(
+        onDismissRequest = { /* Consent is required before entering the launcher. */ },
+        title = {
+            Column {
+                Text(
+                    if (isId) "Selamat datang di MaYlove" else "Welcome to MaYlove",
+                    color = Color(0xFFB9A0FF),
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    if (isId) "Syarat & Ketentuan" else "Terms & Conditions",
+                    color = Color(0xFFEDE5FF),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        LegalDocuments.terms(language),
+                        color = Color(0xFFC4B6D9),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = checked, onCheckedChange = { checked = it })
+                    Text(
+                        if (isId) "Saya telah membaca dan menyetujui Syarat & Ketentuan." else "I have read and agree to the Terms & Conditions.",
+                        color = Color(0xFFEDE5FF),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onAccept, enabled = checked) {
+                Text(
+                    if (isId) "Setuju & Lanjutkan" else "Agree & Continue",
+                    color = if (checked) Color(0xFFB9A0FF) else Color(0xFF766B83)
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDecline) {
+                Text(if (isId) "Tolak & Keluar" else "Decline & Exit", color = Color(0xFFE5A5C4))
+            }
+        },
+        containerColor = Color(0xFF160D25),
+        titleContentColor = Color(0xFFEDE5FF),
+        textContentColor = Color(0xFFC4B6D9)
+    )
 }
 
 internal fun launchApp(context: Context, packageName: String) {

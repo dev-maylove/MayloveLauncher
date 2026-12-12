@@ -134,6 +134,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maylove.launcher.BuildConfig
 import com.maylove.launcher.settings.LauncherSettings
+import com.maylove.launcher.ui.LegalDocuments
 
 // Dark neon palette + soft pink controls
 private val SettingsBg = Color(0xFF0B0614)          // near-black with purple neon base
@@ -1758,30 +1759,6 @@ private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
     )
 }
 
-private const val PrivacyText =
-    "MaYlove Launcher tidak memiliki izin INTERNET: tidak ada data yang dikirim ke mana pun, dan tidak ada analitik atau iklan.\n\n" +
-        "Semua pengaturan, favorit, dan tema disimpan hanya di perangkat ini.\n\n" +
-        "Izin opsional, hanya aktif setelah kamu menyalakan fiturnya:\n" +
-        "\u2022 Akses notifikasi: menghitung notifikasi per aplikasi untuk titik penanda. Isi notifikasi tidak dibaca. " +
-        "Judul/artis lagu dibaca hanya jika Media Player aktif dan hanya ditampilkan di layar.\n" +
-        "\u2022 Kalender: membaca satu acara berikutnya untuk ditampilkan; tidak disimpan.\n" +
-        "\u2022 Usage access: waktu pemakaian aplikasi untuk saran, urutan, dan Usage Breaker; tidak disimpan.\n" +
-        "\u2022 Admin perangkat: hanya kebijakan kunci layar untuk Quick Lock.\n\n" +
-        "Cadangan dibuat sebagai berkas yang kamu simpan sendiri."
-
-private const val TermsText =
-    "MaYlove Launcher disediakan gratis apa adanya, tanpa jaminan apa pun.\n\n" +
-        "Kamu bebas memakainya sebagai launcher pribadi. Pengembang tidak bertanggung jawab atas kehilangan data, " +
-        "gangguan perangkat, atau kerugian lain akibat penggunaan aplikasi ini.\n\n" +
-        "Kamu bertanggung jawab atas cadangan datamu dan atas aplikasi yang kamu sembunyikan, copot, atau buka lewat launcher ini."
-
-private const val LicensesText =
-    "MaYlove Launcher memakai pustaka open source berikut, semuanya berlisensi Apache 2.0:\n\n" +
-        "\u2022 AndroidX (Core, Activity, Lifecycle)\n" +
-        "\u2022 Jetpack Compose (UI, Foundation, Material 3, Material Icons)\n" +
-        "\u2022 Kotlin dan kotlinx.coroutines\n\n" +
-        "Teks lengkap lisensi: https://www.apache.org/licenses/LICENSE-2.0"
-
 private fun openEmail(context: android.content.Context, subject: String, body: String) {
     try {
         context.startActivity(
@@ -1920,8 +1897,8 @@ private fun AdvancedPage(
 
         Spacer(Modifier.height(28.dp))
 
-        TextLink("Privacy Policy") { dialog = "Privacy Policy" to PrivacyText }
-        TextLink("Terms of Service") { dialog = "Terms of Service" to TermsText }
+        TextLink("Privacy Policy") { dialog = (if (settings.appLanguage == "id") "Kebijakan Privasi" else "Privacy Policy") to LegalDocuments.privacy(settings.appLanguage) }
+        TextLink("Terms & Conditions") { dialog = (if (settings.appLanguage == "id") "Syarat & Ketentuan" else "Terms & Conditions") to LegalDocuments.terms(settings.appLanguage) }
         TextLink("Privacy Settings") {
             try {
                 context.startActivity(
@@ -1931,7 +1908,7 @@ private fun AdvancedPage(
                 Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Privacy settings unavailable"), Toast.LENGTH_SHORT).show()
             }
         }
-        TextLink("Open source licenses") { dialog = "Open source licenses" to LicensesText }
+        TextLink("Open source licenses") { dialog = (if (settings.appLanguage == "id") "Lisensi Open Source" else "Open Source Licenses & Notices") to LegalDocuments.licenses(settings.appLanguage) }
 
         dialog?.let { (title, body) -> InfoDialog(title, body) { dialog = null } }
 

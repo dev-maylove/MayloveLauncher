@@ -90,3 +90,11 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 
 ## App language
 MaYlove Launcher supports Indonesian and English interface languages. Open **Settings → Advanced → Language → App Language** and tap the language row to switch between **Bahasa Indonesia** and **English**. The selected language is saved on the device and applies across the launcher UI, including Home date/greeting, Settings, Themes, Productivity, app drawer guidance, widget screens, and app feedback messages. On first launch, the app follows the device language when it is Indonesian; otherwise it defaults to English.
+
+
+## Developer & legal notices
+
+- Developer: **DeV_MaYLoVE**
+- Contact: **devmayloveofficial@gmail.com**
+- In-app Terms & Conditions, Privacy Policy, and Open Source Licenses & Notices are provided in Indonesian and English.
+- Dependency/license audit procedure: [`docs/DEPENDENCY_LICENSE_AUDIT.md`](docs/DEPENDENCY_LICENSE_AUDIT.md). The release team must resolve and verify the exact transitive dependency graph for each release.
