@@ -396,9 +396,8 @@ internal fun LoveShapeDrawer(
         val foldAmt = foldDegrees
 
         // ── Pinch-to-zoom (kontrol utama drawer) ──────────────────────────────
-        // Hanya tile aplikasi (beserta garis gradiennya) yang diperbesar; tombol bunga berada di luar
-        // lapisan zoom sehingga ukuran dan posisinya tetap. Zoom 1× = tampilan ringkas semua aplikasi,
-        // zoom bawaan 2× = tile 100% lebih besar. Geser 1 jari saat diperbesar, ketuk dua kali = ganti 1×/2×.
+        // Hanya tile aplikasi yang diperbesar; tombol bunga tetap di luar lapisan zoom.
+        // Tampilan awal 1× agar semua tile terlihat ringkas seperti layout default; double-tap memperbesar ke 2×.
         var zoom by remember(widthPx, heightPx, originY) { mutableFloatStateOf(DRAWER_DEFAULT_ZOOM) }
         var panOffset by remember(widthPx, heightPx, originY) {
             mutableStateOf(drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, originX, originY, widthPx, heightPx))
@@ -438,8 +437,8 @@ internal fun LoveShapeDrawer(
                     detectTapGestures(onDoubleTap = {
                         if (zoom > 1.05f) animateZoomTo(1f, Offset.Zero)
                         else animateZoomTo(
-                            DRAWER_DEFAULT_ZOOM,
-                            drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, originX, originY, widthPx, heightPx)
+                            DRAWER_DOUBLE_TAP_ZOOM,
+                            drawerDefaultOffset(DRAWER_DOUBLE_TAP_ZOOM, originX, originY, widthPx, heightPx)
                         )
                     })
                 }
@@ -731,8 +730,10 @@ internal fun LoveShapeDrawer(
 
 private const val DRAWER_MIN_ZOOM = 1f
 private const val DRAWER_MAX_ZOOM = 4f
-/** Tile 100% lebih besar dari tampilan ringkas 1×. */
-private const val DRAWER_DEFAULT_ZOOM = 2f
+/** Default ringkas: tile tampil seperti contoh gambar pertama. */
+private const val DRAWER_DEFAULT_ZOOM = 1f
+/** Zoom opsional saat pengguna mengetuk layar dua kali. */
+private const val DRAWER_DOUBLE_TAP_ZOOM = 2f
 
 /** Batasi geseran agar kanvas yang diperbesar selalu menutupi seluruh area drawer. */
 private fun clampDrawerOffset(o: Offset, zoom: Float, w: Float, h: Float) = Offset(
