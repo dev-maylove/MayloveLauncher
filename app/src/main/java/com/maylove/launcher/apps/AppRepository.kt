@@ -60,9 +60,12 @@ class AppRepository(private val context: Context) {
     fun loadFavoriteOrder(): List<String> {
         val storedOrder = prefs.getString(KEY_ORDERED, null)
         if (storedOrder != null) {
-            return storedOrder.split('\n').filter { it.isNotBlank() }
+            // File preferences may be edited/migrated externally; never expose duplicate
+            // package names to the UI because that would render the same favorite twice.
+            return storedOrder.split('\n').filter { it.isNotBlank() }.distinct()
         }
-        return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().sorted()
+        // StringSet lama tidak memiliki urutan yang terjamin. Urutkan agar migrasi deterministik.
+        return prefs.getStringSet(KEY_LEGACY, emptySet()).orEmpty().distinct().sorted()
     }
 
     /** Favorit dalam urutan tampilan yang dipilih pengguna. */
@@ -119,7 +122,7 @@ class AppRepository(private val context: Context) {
     }
 
     private fun saveFavorites(list: List<String>) {
-        prefs.edit().putString(KEY_ORDERED, list.joinToString("\n")).apply()
+        prefs.edit().putString(KEY_ORDERED, list.filter { it.isNotBlank() }.distinct().joinToString("\n")).apply()
     }
 
     private companion object {

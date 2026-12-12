@@ -79,6 +79,16 @@ class AppListModelTest {
         val result = orderedFavorites(listOf(a, b), listOf("pkg.Bank", "pkg.Hilang", "pkg.Amazon"))
         assertEquals(listOf(b, a), result)
     }
+
+    @Test
+    fun ordered_favorites_ignore_duplicate_saved_package_names() {
+        val a = app("Amazon")
+        val b = app("Bank")
+        assertEquals(
+            listOf(b, a),
+            orderedFavorites(listOf(a, b), listOf("pkg.Bank", "pkg.Bank", "pkg.Amazon"))
+        )
+    }
     @Test
     fun empty_label_is_grouped_under_hash() {
         assertEquals('#', sectionLetter(""))

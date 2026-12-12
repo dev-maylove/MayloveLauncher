@@ -98,7 +98,8 @@ fun headerIndexes(rows: List<ListRow>): Map<Char, Int> {
 /** Aplikasi favorit sesuai urutan pengguna; paket yang sudah tidak terpasang dilewati. */
 fun orderedFavorites(apps: List<AppInfo>, order: List<String>): List<AppInfo> {
     val byPackage = apps.associateBy { it.packageName }
-    return order.mapNotNull { byPackage[it] }
+    // Defense in depth: corrupted/legacy order data must not duplicate launcher tiles.
+    return order.asSequence().distinct().mapNotNull { byPackage[it] }.toList()
 }
 
 /**
