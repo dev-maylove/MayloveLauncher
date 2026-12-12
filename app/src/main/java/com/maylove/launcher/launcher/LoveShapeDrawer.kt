@@ -369,6 +369,24 @@ internal fun LoveShapeDrawer(
             ),
             label = "idleSway"
         )
+        // Putaran kontinu untuk kipas garis dekoratif. State dibaca di draw phase
+        // agar hanya kanvas yang digambar ulang, bukan seluruh daftar ikon.
+        val rayRotationState = holo.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = when {
+                        isEfficient -> 30000
+                        isPerformance -> 14000
+                        else -> 22000
+                    },
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "decorativeRayRotation"
+        )
 
         val accent = Color(settings.themeAccent)
         val allowIconShadow = !isEfficient
@@ -506,20 +524,28 @@ internal fun LoveShapeDrawer(
                         // Setiap garis tetap memiliki panjang berbeda, tetapi semuanya menjangkau area penuh.
                         val decorativeRays = 375
                         val spread = 1.48f
+                        val rotation = Math.toRadians(rayRotationState.value.toDouble()).toFloat()
                         for (i in 0 until decorativeRays) {
                             val t = i.toFloat() / (decorativeRays - 1).coerceAtLeast(1)
-                            val angle = -Math.PI.toFloat() * 0.5f + (t - 0.5f) * spread
+                            val baseAngle = -Math.PI.toFloat() * 0.5f + (t - 0.5f) * spread
+                            val angle = baseAngle + rotation
                             val dx = cos(angle)
                             val dy = sin(angle)
 
-                            // Cari titik potong sinar dengan batas layar (atas, kiri, atau kanan).
-                            val distanceToTop = if (dy < 0f) (0f - originY) / dy else Float.POSITIVE_INFINITY
-                            val distanceToSide = when {
+                            // Cari titik potong sinar dengan keempat sisi layar agar
+                            // rotasi 360° tetap aman, termasuk saat garis mengarah ke bawah.
+                            val distanceToVerticalEdge = when {
+                                dy < -0.0001f -> (0f - originY) / dy
+                                dy > 0.0001f -> (size.height - originY) / dy
+                                else -> Float.POSITIVE_INFINITY
+                            }
+                            val distanceToHorizontalEdge = when {
                                 dx < -0.0001f -> (0f - originX) / dx
                                 dx > 0.0001f -> (size.width - originX) / dx
                                 else -> Float.POSITIVE_INFINITY
                             }
-                            val screenDistance = minOf(distanceToTop, distanceToSide).coerceAtLeast(0f)
+                            val screenDistance = minOf(distanceToVerticalEdge, distanceToHorizontalEdge)
+                                .coerceAtLeast(0f)
 
                             // Variasi panjang 84–100% dari jarak menuju tepi layar.
                             val waveA = (sin(i * 0.173f) + 1f) * 0.5f
@@ -649,16 +675,12 @@ internal fun LoveShapeDrawer(
                                 latestSlot.x * latestZoom + latestPanOffset.x,
                                 latestSlot.y * latestZoom + latestPanOffset.y
                             )
-                            var dragStartedAt = index
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     if (app.packageName in latestFavoritePackages) {
                                         tileDragging = true
                                         dragActive = true
                                         dragOffset = Offset.Zero
-                                        dragStartedAt = latestOrdered.indexOfFirst {
-                                            it.packageName == app.packageName
-                                        }.coerceAtLeast(0)
                                         dragCenter = Offset(
                                             latestSlot.x * latestZoom + latestPanOffset.x,
                                             latestSlot.y * latestZoom + latestPanOffset.y
@@ -678,21 +700,24 @@ internal fun LoveShapeDrawer(
                                         // Hanya ditahan, tidak digeser: buka menu tile.
                                         menuSignal++
                                     } else if (dragActive && favCount > 1) {
-                                        val targetIndex = (0 until favCount).minByOrNull { candidate ->
-                                            val targetSlot = latestPetalParams[candidate].slot
-                                            val target = Offset(
-                                                targetSlot.x * latestZoom + latestPanOffset.x,
-                                                targetSlot.y * latestZoom + latestPanOffset.y
-                                            )
-                                            (target - dragCenter).getDistance()
-                                        } ?: dragStartedAt
-                                        val currentIndex = latestOrdered.indexOfFirst {
-                                            it.packageName == app.packageName
-                                        }
-                                        if (currentIndex >= 0 && targetIndex in 0 until favCount &&
-                                            targetIndex != currentIndex
-                                        ) {
-                                            latestMoveFavorite(app.packageName, targetIndex - currentIndex)
+                                        // Batasi ke slot yang benar-benar tersedia. Jumlah favorit
+                                        // dan geometri kelopak dapat berubah di antara frame drag.
+                                        val targetCount = minOf(favCount, latestPetalParams.size)
+                                        if (targetCount > 0) {
+                                            val targetIndex = (0 until targetCount).minBy { candidate ->
+                                                val targetSlot = latestPetalParams[candidate].slot
+                                                val target = Offset(
+                                                    targetSlot.x * latestZoom + latestPanOffset.x,
+                                                    targetSlot.y * latestZoom + latestPanOffset.y
+                                                )
+                                                (target - dragCenter).getDistance()
+                                            }
+                                            val currentIndex = latestOrdered.indexOfFirst {
+                                                it.packageName == app.packageName
+                                            }
+                                            if (currentIndex >= 0 && targetIndex != currentIndex) {
+                                                latestMoveFavorite(app.packageName, targetIndex - currentIndex)
+                                            }
                                         }
                                     }
                                     dragActive = false
