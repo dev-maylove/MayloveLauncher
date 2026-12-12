@@ -573,26 +573,19 @@ internal fun LoveShapeDrawer(
                 // agar drag berikutnya memakai slot baru setelah urutan Favorit berubah.
                 val latestSlot by rememberUpdatedState(slot)
                 val latestPetalParams by rememberUpdatedState(petalParams)
-                val latestPanOffset by rememberUpdatedState(panOffset)
-                val latestZoom by rememberUpdatedState(zoom)
                 val latestFavoritePackages by rememberUpdatedState(favoritePackages)
                 val favoriteDragModifier = Modifier.pointerInput(app.packageName, favCount, zoom) {
-                                            // Posisi tile tidak diubah selama jari bergerak. Urutan disimpan
-                                            // sekali saat dilepas agar tidak terjadi lompatan akibat re-layout.
-                                            var dragCenter = Offset(
-                                                latestSlot.x * latestZoom + latestPanOffset.x,
-                                                latestSlot.y * latestZoom + latestPanOffset.y
-                                            )
+                                            // Posisi tile tidak diubah selama jari bergerak. Pusat drag,
+                                            // slot target, dan offset memakai koordinat kanvas lokal yang sama.
+                                            // Mencampur koordinat layar (zoom/pan) membuat target drop meleset.
+                                            var dragCenter = Offset(latestSlot.x, latestSlot.y)
                                             detectDragGesturesAfterLongPress(
                                                 onDragStart = {
                                                     if (app.packageName in latestFavoritePackages) {
                                                         tileDragging = true
                                                         dragActive = true
                                                         dragOffset = Offset.Zero
-                                                        dragCenter = Offset(
-                                                            latestSlot.x * latestZoom + latestPanOffset.x,
-                                                            latestSlot.y * latestZoom + latestPanOffset.y
-                                                        )
+                                                        dragCenter = Offset(latestSlot.x, latestSlot.y)
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     }
                                                 },
@@ -600,7 +593,7 @@ internal fun LoveShapeDrawer(
                                                     if (app.packageName in latestFavoritePackages && dragActive) {
                                                         change.consume()
                                                         dragOffset += amount
-                                                        dragCenter += amount * latestZoom
+                                                        dragCenter += amount
                                                     }
                                                 },
                                                 onDragEnd = {
@@ -614,10 +607,7 @@ internal fun LoveShapeDrawer(
                                                         if (targetCount > 0) {
                                                             val targetIndex = (0 until targetCount).minBy { candidate ->
                                                                 val targetSlot = latestPetalParams[candidate].slot
-                                                                val target = Offset(
-                                                                    targetSlot.x * latestZoom + latestPanOffset.x,
-                                                                    targetSlot.y * latestZoom + latestPanOffset.y
-                                                                )
+                                                                val target = Offset(targetSlot.x, targetSlot.y)
                                                                 (target - dragCenter).getDistance()
                                                             }
                                                             val currentIndex = latestOrdered.indexOfFirst {
