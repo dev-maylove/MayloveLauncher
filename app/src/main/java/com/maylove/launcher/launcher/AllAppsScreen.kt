@@ -173,30 +173,34 @@ internal fun AllAppsScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "Favorit",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    // Kontrol Home dipindahkan ke App Drawer dan hanya tampil setelah bunga dibuka.
+                    Spacer(Modifier.weight(1f))
+                    // Tombol memakai material kaca dan warna ikon yang sama dengan kotak pencarian.
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.16f))
+                        Modifier.size(44.dp).clip(RoundedCornerShape(16.dp))
+                            .glassPill()
                             .clickable { scope.launch { focusSearchField() } },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Search, contentDescription = "Cari aplikasi", tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = "Cari aplikasi",
+                            tint = Color(0xFFBFE4FF),
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.16f))
+                        Modifier.size(44.dp).clip(RoundedCornerShape(16.dp))
+                            .glassPill()
                             .clickable(onClick = onOpenSettings),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan", tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = "Pengaturan",
+                            tint = Color(0xFFBFE4FF),
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             }
