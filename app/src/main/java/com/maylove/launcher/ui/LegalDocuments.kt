@@ -45,7 +45,12 @@ You may stop using the application at any time by uninstalling it. Rights to use
 We may revise these Terms to reflect application changes or legal requirements. The current version will be made available in the application or through its official distribution channel. Where required by law, material changes will be presented for renewed acceptance.
 
 12. GOVERNING LAW & CONTACT
-These Terms are subject to applicable laws, including mandatory consumer-protection rights in your jurisdiction. For questions, use the developer contact channel published with the official application distribution. No contact address is stated here because a verified support address has not been supplied.
+These Terms are subject to applicable laws, including mandatory consumer-protection rights in your jurisdiction.
+
+Developer: DeV_MaYLoVE
+Contact: devmayloveofficial@gmail.com
+
+For questions about these Terms, contact the developer using the address above.
 
 By continuing, you acknowledge that you have read and agree to these Terms & Conditions."""
 
@@ -88,7 +93,12 @@ Anda dapat berhenti menggunakan aplikasi kapan saja dengan menghapusnya dari per
 Kami dapat memperbarui ketentuan ini untuk menyesuaikan perubahan aplikasi atau persyaratan hukum. Versi terkini akan tersedia di aplikasi atau saluran distribusi resminya. Jika diwajibkan hukum, perubahan material akan ditampilkan untuk memperoleh persetujuan ulang.
 
 12. HUKUM & KONTAK
-Ketentuan ini tunduk pada hukum yang berlaku, termasuk hak perlindungan konsumen yang wajib di wilayah Anda. Untuk pertanyaan, gunakan saluran kontak pengembang yang dipublikasikan bersama distribusi resmi aplikasi. Alamat kontak tidak dicantumkan di sini karena alamat dukungan resmi belum diberikan.
+Ketentuan ini tunduk pada hukum yang berlaku, termasuk hak perlindungan konsumen yang wajib di wilayah Anda.
+
+Pengembang: DeV_MaYLoVE
+Kontak: devmayloveofficial@gmail.com
+
+Untuk pertanyaan mengenai Syarat & Ketentuan ini, hubungi pengembang melalui alamat di atas.
 
 Dengan melanjutkan, Anda menyatakan telah membaca dan menyetujui Syarat & Ketentuan ini."""
 
@@ -113,7 +123,10 @@ The application configuration currently contains no INTERNET permission and does
 You can manage or revoke optional permissions through Android settings. Disabling a permission may affect the related feature.
 
 5. CONTACT
-For privacy questions, use the developer contact channel published with the official application distribution."""
+Developer: DeV_MaYLoVE
+Email: devmayloveofficial@gmail.com
+
+For privacy questions or requests, contact the developer using the email address above."""
 
     private const val privacyId = """KEBIJAKAN PRIVASI
 Privasi Anda. Perangkat Anda. Kendali Anda.
@@ -136,7 +149,10 @@ Konfigurasi aplikasi saat ini tidak memiliki izin INTERNET dan tidak mengintegra
 Anda dapat mengelola atau mencabut izin opsional melalui pengaturan Android. Menonaktifkan izin dapat memengaruhi fitur terkait.
 
 5. KONTAK
-Untuk pertanyaan privasi, gunakan saluran kontak pengembang yang dipublikasikan bersama distribusi resmi aplikasi."""
+Pengembang: DeV_MaYLoVE
+Email: devmayloveofficial@gmail.com
+
+Untuk pertanyaan atau permintaan terkait privasi, hubungi pengembang melalui alamat email di atas."""
 
     private const val licensesEn = """OPEN SOURCE LICENSES & NOTICES
 Built with Open Source. Powered by Collaboration.
@@ -149,8 +165,23 @@ COMPONENTS IDENTIFIED IN THE PROJECT
 • Kotlin and kotlinx.coroutines
 
 LICENSE INFORMATION
-The project's existing license notice identifies the components above under Apache License 2.0. Each dependency remains governed by the license applicable to its exact artifact and version. The complete Apache License 2.0 text is available at:
+The project includes dependencies and tooling that are subject to different license terms. Keep these categories distinct:
+
+• Apache License 2.0 — applies to the relevant AndroidX and Jetpack Compose components.
+• EPL-1.0 — applies only to components whose published license metadata identifies the Eclipse Public License 1.0.
+• JSON License — applies to the JSON implementation where that license is declared.
+
+Each dependency remains governed by the license applicable to its exact artifact and version. Review the dependency's own license notice before redistribution.
+
+REFERENCE BUILD TOOLCHAIN
+• Android Gradle Plugin: 9.5.3
+• Kotlin: 2.5.0
+• Jetpack Compose BOM: 2026.06.01
+
+License references:
 https://www.apache.org/licenses/LICENSE-2.0
+https://www.eclipse.org/legal/epl-1.0/
+https://www.json.org/license.html
 
 COPYRIGHT & ATTRIBUTION
 Copyright and attribution rights remain with the respective authors and copyright holders. Required notices and license conditions must be preserved when redistributing the applicable components.
@@ -171,8 +202,23 @@ KOMPONEN YANG TERIDENTIFIKASI DALAM PROYEK
 • Kotlin dan kotlinx.coroutines
 
 INFORMASI LISENSI
-Pemberitahuan lisensi yang sudah ada pada proyek mengidentifikasi komponen di atas menggunakan Apache License 2.0. Setiap dependency tetap tunduk pada lisensi yang berlaku untuk artefak dan versi spesifiknya. Teks lengkap Apache License 2.0 tersedia di:
+Proyek ini menggunakan dependency dan toolchain yang tunduk pada ketentuan lisensi berbeda. Kategori berikut harus dibedakan:
+
+• Apache License 2.0 — berlaku untuk komponen AndroidX dan Jetpack Compose terkait.
+• EPL-1.0 — hanya berlaku untuk komponen yang metadata lisensi terbitannya menyatakan Eclipse Public License 1.0.
+• JSON License — berlaku untuk implementasi JSON apabila lisensi tersebut dinyatakan.
+
+Setiap dependency tetap tunduk pada lisensi yang berlaku untuk artefak dan versi spesifiknya. Periksa pemberitahuan lisensi masing-masing dependency sebelum distribusi ulang.
+
+REFERENSI TOOLCHAIN BUILD
+• Android Gradle Plugin: 9.5.3
+• Kotlin: 2.5.0
+• Jetpack Compose BOM: 2026.06.01
+
+Referensi lisensi:
 https://www.apache.org/licenses/LICENSE-2.0
+https://www.eclipse.org/legal/epl-1.0/
+https://www.json.org/license.html
 
 HAK CIPTA & ATRIBUSI
 Hak cipta dan atribusi tetap dimiliki penulis serta pemegang hak cipta masing-masing. Pemberitahuan dan ketentuan lisensi yang diwajibkan harus tetap disertakan ketika komponen terkait didistribusikan ulang.
