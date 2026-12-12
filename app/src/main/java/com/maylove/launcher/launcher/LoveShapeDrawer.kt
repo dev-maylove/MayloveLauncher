@@ -44,6 +44,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -94,7 +96,6 @@ import kotlinx.coroutines.Job
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.random.Random
 
 /** Easing global timeline — linear agar stagger kiri→kanan terbaca jelas. */
 private val BloomTimelineEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
@@ -164,19 +165,6 @@ private val HoloGold = Color(0xFFFFD56A)
 private val HoloViolet = Color(0xFFB794FF)
 private val HoloSoftWhite = Color(0xFFF5FBFF)
 private val HoloCoreDark = Color(0xFF1A0A2E)
-
-/** Satu garis hologram berputar pada poros lokalnya sendiri, bukan mengorbit tombol bunga. */
-private data class HologramRay(
-    val x: Float,
-    val y: Float,
-    val angle: Float,
-    val length: Float,
-    val speed: Float,
-    val phase: Float,
-    val color: Color
-)
-
-
 
 /**
  * Flower Petal Interface — GPU-optimized.
@@ -290,6 +278,14 @@ internal fun LoveShapeDrawer(
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
+        // Foto potongan transparan menjadi latar visual area Favorit.
+        Image(
+            painter = painterResource(id = com.maylove.launcher.R.drawable.favorite_portrait),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f },
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.Center
+        )
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -382,23 +378,7 @@ internal fun LoveShapeDrawer(
             ),
             label = "idleSway"
         )
-        // 375 pancaran tersebar di seluruh kanvas. Setiap garis punya warna, poros,
-        // kecepatan, dan fase acak yang stabil selama ukuran kanvas tidak berubah.
-        // Garis berputar di tempat (local pivot), tidak mengorbit tombol bunga.
-        val hologramRays = remember(widthPx, heightPx) {
-            val random = Random(375)
-            List(375) {
-                HologramRay(
-                    x = random.nextFloat(),
-                    y = random.nextFloat(),
-                    angle = random.nextFloat() * (2f * PI.toFloat()),
-                    length = 16f + random.nextFloat() * 76f,
-                    speed = (1 + random.nextInt(4)).toFloat() * if (random.nextBoolean()) 1f else -1f,
-                    phase = random.nextFloat() * (2f * PI.toFloat()),
-                    color = Color.hsv(random.nextFloat() * 360f, 0.62f + random.nextFloat() * 0.34f, 0.92f + random.nextFloat() * 0.08f)
-                )
-            }
-        }
+
 
         val accent = Color(settings.themeAccent)
         val allowIconShadow = !isEfficient
@@ -528,37 +508,7 @@ internal fun LoveShapeDrawer(
                         )
                     }
 
-                    // Tepat 375 garis hologram warna-warni. Tiap garis berputar acak
-                    // pada poros lokal yang tersebar di kanvas; tidak membentuk orbit
-                    // atau lingkaran yang mengitari tombol bunga.
-                    if (progress > 0.02f) {
-                        val phase = phaseState.value * (2f * PI.toFloat())
-                        for (ray in hologramRays) {
-                            val angle = ray.angle + phase * ray.speed + ray.phase
-                            val dx = cos(angle)
-                            val dy = sin(angle)
-                            val center = Offset(ray.x * size.width, ray.y * size.height)
-                            val halfLength = ray.length * (0.72f + 0.28f * progress) * 0.5f
-                            val start = Offset(center.x - dx * halfLength, center.y - dy * halfLength)
-                            val end = Offset(center.x + dx * halfLength, center.y + dy * halfLength)
-                            val shimmer = 0.62f + 0.38f * ((sin(phase * ray.speed + ray.phase + 1.1f) + 1f) * 0.5f)
-                            val alpha = (0.16f + 0.20f * progress) * shimmer * softGlow
-                            drawLine(
-                                color = ray.color.copy(alpha = alpha * 0.28f),
-                                start = start,
-                                end = end,
-                                strokeWidth = 3.8f,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = ray.color.copy(alpha = alpha),
-                                start = start,
-                                end = end,
-                                strokeWidth = 1.05f,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
+
 
                     // Garis gradien dari tombol ke tiap ikon — muncul kiri→kanan mengikuti stagger yang sama
                     if (progress > 0.02f && petalParams.isNotEmpty()) {
