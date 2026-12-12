@@ -153,28 +153,34 @@ internal fun HomeScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp),
-            horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Widget Home ditempatkan di area atas layar, tepat di atas logo wallpaper.
-            // Spacer berbobot sebelumnya mendorong jam ke tengah-bawah sehingga menutupi artwork.
-            Spacer(Modifier.height(12.dp))
+            // Posisikan kelompok widget di tengah secara horizontal dan turun dari status bar,
+            // pada ruang kosong tepat di atas simbol love pada wallpaper.
+            Spacer(Modifier.height(48.dp))
 
             Column(
-                Modifier.entrance(entering, 0),
-                horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
+                Modifier
+                    .fillMaxWidth()
+                    .entrance(entering, 0),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = localizedGreeting.uppercase(),
                     color = accent,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 2.sp
                 )
-                AnimatedClock(text = timeText, modifier = Modifier.padding(top = 2.dp))
+                AnimatedClock(
+                    text = timeText,
+                    modifier = Modifier.padding(top = 3.dp),
+                    fontSize = 76.sp
+                )
                 Text(
                     text = dateText,
                     color = Color(0xCCFFFFFF),
-                    fontSize = 14.sp,
+                    fontSize = 17.sp,
                     letterSpacing = 0.3.sp,
                     style = dateStyle,
                     modifier = Modifier.padding(top = 2.dp)
