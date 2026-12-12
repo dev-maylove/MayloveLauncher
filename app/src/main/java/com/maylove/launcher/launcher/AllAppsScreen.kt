@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -472,6 +473,18 @@ internal fun AllAppsScreen(
                             onMoveFavorite = onMoveFavorite,
                             modifier = Modifier.fillMaxSize()
                         )
+                        if (petalApps.isEmpty()) {
+                            // Petunjuk saat belum ada favorit: satu-satunya cara menambah favorit adalah lewat pencarian.
+                            Text(
+                                "Belum ada favorit.\nCari aplikasi, tekan lama ikonnya, lalu pilih “Tambah ke favorit”.",
+                                color = Color(0xB3FFFFFF),
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(start = 32.dp, end = 32.dp, top = 72.dp)
+                            )
+                        }
                     }
                     }
                 }

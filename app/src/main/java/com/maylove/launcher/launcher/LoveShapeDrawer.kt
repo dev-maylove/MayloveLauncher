@@ -34,6 +34,7 @@ import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -212,18 +213,6 @@ internal fun LoveShapeDrawer(
     val enableRipple = settings.petalRipple && !isEfficient
     val enableSwayUser = settings.petalSway
 
-    // Animasi napas dan kilau yang mengalir sepanjang 375 garis dekoratif.
-    val rayTransition = rememberInfiniteTransition(label = "decorativeRayFlow")
-    val rayPhase by rayTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI.toFloat()),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "decorativeRayPhase"
-    )
-
     // ── Bloom state (Animatable → dibaca di layer/draw, minim recomposition) ──
     var bloomed by remember { mutableStateOf(false) }
     val bloomProgress = remember { Animatable(0f) }
@@ -395,6 +384,8 @@ internal fun LoveShapeDrawer(
             mutableStateOf(drawerDefaultOffset(DRAWER_DEFAULT_ZOOM, originX, originY, widthPx, heightPx))
         }
         val zoomAnimJob = remember { mutableStateOf<Job?>(null) }
+        // True saat tile favorit sedang diseret: geser 1 jari untuk pan kanvas tidak boleh merebut gestur ini.
+        var tileDragging by remember { mutableStateOf(false) }
 
         fun transformBy(centroid: Offset, zoomChange: Float, pan: Offset) {
             val newZoom = (zoom * zoomChange).coerceIn(DRAWER_MIN_ZOOM, DRAWER_MAX_ZOOM)
@@ -451,7 +442,7 @@ internal fun LoveShapeDrawer(
                                     transformBy(event.calculateCentroid(useCurrent = true), zoomChange, pan)
                                 }
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
-                            } else if (pressed == 1 && zoom > 1.02f) {
+                            } else if (pressed == 1 && zoom > 1.02f && !tileDragging) {
                                 // Satu jari: geser kanvas hanya saat diperbesar, dan hanya setelah melewati touch slop
                                 // supaya ketukan/tekan-lama pada tile tetap berfungsi.
                                 val change = event.changes.first { it.pressed }
@@ -622,6 +613,9 @@ internal fun LoveShapeDrawer(
 
                 var dragActive by remember(app.packageName) { mutableStateOf(false) }
                 var dragOffset by remember(app.packageName) { mutableStateOf(Offset.Zero) }
+                // Tekan-lama tanpa geser pada favorit membuka menu (hapus favorit, pindah, info).
+                var menuSignal by remember(app.packageName) { mutableIntStateOf(0) }
+                val isFav = app.packageName in favoritePackages
                 FlowerAppIcon(
                     app = app,
                     isFavorite = app.packageName in favoritePackages,
@@ -633,6 +627,11 @@ internal fun LoveShapeDrawer(
                     onLaunch = { if (!dragActive) onLaunch(app.packageName) },
                     onToggleFavorite = { onToggleFavorite(app.packageName) },
                     onHide = { onHide(app.packageName) },
+                    onMove = if (isFav && favCount > 1) {
+                        { delta -> latestMoveFavorite(app.packageName, delta) }
+                    } else null,
+                    dragReorder = isFav,
+                    menuSignal = menuSignal,
                     modifier = Modifier
                         .pointerInput(app.packageName, favCount, zoom) {
                             // Posisi tile tidak diubah selama jari bergerak. Urutan disimpan
@@ -642,6 +641,7 @@ internal fun LoveShapeDrawer(
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     if (app.packageName in favoritePackages) {
+                                        tileDragging = true
                                         dragActive = true
                                         dragOffset = Offset.Zero
                                         dragStartedAt = latestOrdered.indexOfFirst {
@@ -662,7 +662,10 @@ internal fun LoveShapeDrawer(
                                     }
                                 },
                                 onDragEnd = {
-                                    if (dragActive && favCount > 1) {
+                                    if (dragActive && dragOffset.getDistance() < 10f) {
+                                        // Hanya ditahan, tidak digeser: buka menu tile.
+                                        menuSignal++
+                                    } else if (dragActive && favCount > 1) {
                                         val targetIndex = (0 until favCount).minByOrNull { candidate ->
                                             val targetSlot = petalParams[candidate].slot
                                             val target = Offset(
@@ -681,10 +684,12 @@ internal fun LoveShapeDrawer(
                                         }
                                     }
                                     dragActive = false
+                                    tileDragging = false
                                     dragOffset = Offset.Zero
                                 },
                                 onDragCancel = {
                                     dragActive = false
+                                    tileDragging = false
                                     dragOffset = Offset.Zero
                                 }
                             )
@@ -881,11 +886,18 @@ internal fun FlowerAppIcon(
     onToggleFavorite: () -> Unit,
     onHide: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    onMove: ((Int) -> Unit)? = null
+    onMove: ((Int) -> Unit)? = null,
+    /** True bila induk menangani tekan-lama untuk menyeret (urutan favorit); menu dibuka lewat [menuSignal]. */
+    dragReorder: Boolean = false,
+    /** Naikkan nilainya untuk membuka menu dari luar. */
+    menuSignal: Int = 0
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(menuSignal) {
+        if (menuSignal > 0) menuOpen = true
+    }
     val interaction = remember { MutableInteractionSource() }
     val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, IconCache.styleVersion) {
         value = withContext(Dispatchers.IO) { IconCache.get(context, app.packageName, app.activityName) }
@@ -936,7 +948,7 @@ internal fun FlowerAppIcon(
                         }
                         onLaunch()
                     },
-                    onLongClick = if (isFavorite) null else {
+                    onLongClick = if (isFavorite && dragReorder) null else {
                         {
                             if (settings.allowHaptic) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)

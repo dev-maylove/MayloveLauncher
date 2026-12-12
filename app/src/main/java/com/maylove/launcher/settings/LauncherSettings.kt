@@ -80,7 +80,7 @@ class LauncherSettings(context: Context) {
         private set
 
     // Shortcuts & Gestures
-    var mayloveButton by mutableStateOf(prefs.getBoolean(KEY_MAYLOVE_BUTTON, false))
+    var mayloveButton by mutableStateOf(prefs.getBoolean(KEY_MAYLOVE_BUTTON, true))
         private set
     var quickLock by mutableStateOf(prefs.getBoolean(KEY_QUICK_LOCK, false))
         private set
@@ -252,7 +252,8 @@ class LauncherSettings(context: Context) {
         const val KEY_NOTIF_SUMMARY = "notif_summary"
         const val KEY_SUGGEST_OFTEN = "suggest_often"
         const val KEY_SORT_USAGE = "sort_usage"
-        const val KEY_MAYLOVE_BUTTON = "maylove_button"
+        // Kunci baru (v2) agar nilai lama "false" tidak menyembunyikan tombol bunga setelah pembaruan.
+        const val KEY_MAYLOVE_BUTTON = "maylove_button_v2"
         const val KEY_QUICK_LOCK = "quick_lock"
         const val KEY_BATTERY_PCT = "battery_pct"
         const val KEY_HOME_ROTATION = "home_rotation"
