@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -278,12 +279,20 @@ internal fun LoveShapeDrawer(
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // Foto potongan transparan menjadi latar visual area Favorit.
+        // Potret tampil memenuhi seluruh layar hanya ketika tombol bunga dibuka.
+        // Ikon Favorit tetap dirender di atas foto; saat bunga ditutup foto memudar.
+        val portraitAlpha by animateFloatAsState(
+            targetValue = if (bloomed) 0.42f else 0f,
+            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+            label = "favoritePortraitFade"
+        )
         Image(
             painter = painterResource(id = com.maylove.launcher.R.drawable.favorite_portrait),
             contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f },
-            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = portraitAlpha },
+            contentScale = ContentScale.Crop,
             alignment = Alignment.Center
         )
         val density = LocalDensity.current
