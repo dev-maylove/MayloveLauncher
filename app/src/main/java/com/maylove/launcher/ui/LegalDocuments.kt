@@ -45,7 +45,7 @@ You may stop using the application at any time by uninstalling it. Rights to use
 We may revise these Terms to reflect application changes or legal requirements. The current version will be made available in the application or through its official distribution channel. Where required by law, material changes will be presented for renewed acceptance.
 
 12. GOVERNING LAW & CONTACT
-These Terms are subject to applicable laws, including mandatory consumer-protection rights in your jurisdiction. Developer: DeV_MaYLoVE\nEmail: devmayloveofficial@gmail.com\nFor support and legal questions, contact the developer at the email address above.
+These Terms are subject to applicable laws, including mandatory consumer-protection rights in your jurisdiction. For questions, use the developer contact channel published with the official application distribution. No contact address is stated here because a verified support address has not been supplied.
 
 By continuing, you acknowledge that you have read and agree to these Terms & Conditions."""
 
@@ -88,7 +88,7 @@ Anda dapat berhenti menggunakan aplikasi kapan saja dengan menghapusnya dari per
 Kami dapat memperbarui ketentuan ini untuk menyesuaikan perubahan aplikasi atau persyaratan hukum. Versi terkini akan tersedia di aplikasi atau saluran distribusi resminya. Jika diwajibkan hukum, perubahan material akan ditampilkan untuk memperoleh persetujuan ulang.
 
 12. HUKUM & KONTAK
-Ketentuan ini tunduk pada hukum yang berlaku, termasuk hak perlindungan konsumen yang wajib di wilayah Anda. Pengembang: DeV_MaYLoVE\nEmail: devmayloveofficial@gmail.com\nUntuk dukungan dan pertanyaan hukum, hubungi pengembang melalui alamat email tersebut.
+Ketentuan ini tunduk pada hukum yang berlaku, termasuk hak perlindungan konsumen yang wajib di wilayah Anda. Untuk pertanyaan, gunakan saluran kontak pengembang yang dipublikasikan bersama distribusi resmi aplikasi. Alamat kontak tidak dicantumkan di sini karena alamat dukungan resmi belum diberikan.
 
 Dengan melanjutkan, Anda menyatakan telah membaca dan menyetujui Syarat & Ketentuan ini."""
 
@@ -113,7 +113,7 @@ The application configuration currently contains no INTERNET permission and does
 You can manage or revoke optional permissions through Android settings. Disabling a permission may affect the related feature.
 
 5. CONTACT
-Developer: DeV_MaYLoVE\nEmail: devmayloveofficial@gmail.com\nFor privacy questions, contact the developer at the email address above."""
+For privacy questions, use the developer contact channel published with the official application distribution."""
 
     private const val privacyId = """KEBIJAKAN PRIVASI
 Privasi Anda. Perangkat Anda. Kendali Anda.
@@ -136,7 +136,7 @@ Konfigurasi aplikasi saat ini tidak memiliki izin INTERNET dan tidak mengintegra
 Anda dapat mengelola atau mencabut izin opsional melalui pengaturan Android. Menonaktifkan izin dapat memengaruhi fitur terkait.
 
 5. KONTAK
-Pengembang: DeV_MaYLoVE\nEmail: devmayloveofficial@gmail.com\nUntuk pertanyaan privasi, hubungi pengembang melalui alamat email tersebut."""
+Untuk pertanyaan privasi, gunakan saluran kontak pengembang yang dipublikasikan bersama distribusi resmi aplikasi."""
 
     private const val licensesEn = """OPEN SOURCE LICENSES & NOTICES
 Built with Open Source. Powered by Collaboration.
@@ -148,31 +148,9 @@ COMPONENTS IDENTIFIED IN THE PROJECT
 • Jetpack Compose: UI, Foundation, Material 3, Material Icons
 • Kotlin and kotlinx.coroutines
 
-LICENSE INFORMATION — LICENSES ARE COMPONENT-SPECIFIC
-
-APPLICATION RUNTIME DEPENDENCIES
-• AndroidX Core KTX 1.17.0, Activity Compose 1.12.4, Lifecycle Runtime KTX 2.9.4
-• Jetpack Compose UI, UI Tooling Preview, Animation, Material 3, Material Icons Extended — versions selected by Compose BOM 2026.06.01
-• Kotlin standard library and kotlinx.coroutines, where brought in transitively by the declared AndroidX/Compose artifacts
-These project components are generally distributed under Apache License 2.0. Verify the exact artifact notices in the resolved release dependency report.
-
-TEST DEPENDENCIES (NOT PACKAGED AS APP RUNTIME)
-• JUnit 4.13.2 — Eclipse Public License 1.0 (EPL-1.0)
-• org.json:json 20260814 — JSON License (the JSON.org license; not Apache 2.0)
-
-BUILD TOOLS (NOT APP RUNTIME DEPENDENCIES)
-• Android Gradle Plugin 9.5.3
-• Kotlin Compose Gradle Plugin 2.5.0
-• Gradle 9.9.4 in the supplied CI workflow
-Consult each tool's own distribution and license notices. Build tools and test-only dependencies are listed separately because they are not runtime components shipped as part of the launcher APK.
-
-LICENSE TEXTS
-Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
-Eclipse Public License 1.0: https://www.eclipse.org/legal/epl-v10.html
-JSON License: https://www.json.org/license.html
-
-TRANSITIVE DEPENDENCIES
-The lists above identify declared direct dependencies and known license families; they are not a claim that every transitive artifact has been enumerated. Gradle resolves transitive artifacts according to the repositories, metadata, constraints, and resolution rules used for a particular build. Generate and review the release runtime and test dependency reports before every distribution. See docs/DEPENDENCY_LICENSE_AUDIT.md.
+LICENSE INFORMATION
+The project's existing license notice identifies the components above under Apache License 2.0. Each dependency remains governed by the license applicable to its exact artifact and version. The complete Apache License 2.0 text is available at:
+https://www.apache.org/licenses/LICENSE-2.0
 
 COPYRIGHT & ATTRIBUTION
 Copyright and attribution rights remain with the respective authors and copyright holders. Required notices and license conditions must be preserved when redistributing the applicable components.
@@ -192,31 +170,9 @@ KOMPONEN YANG TERIDENTIFIKASI DALAM PROYEK
 • Jetpack Compose: UI, Foundation, Material 3, Material Icons
 • Kotlin dan kotlinx.coroutines
 
-INFORMASI LISENSI — LISENSI BERLAKU PER KOMPONEN
-
-DEPENDENCY RUNTIME APLIKASI
-• AndroidX Core KTX 1.17.0, Activity Compose 1.12.4, Lifecycle Runtime KTX 2.9.4
-• Jetpack Compose UI, UI Tooling Preview, Animation, Material 3, Material Icons Extended — versinya dipilih oleh Compose BOM 2026.06.01
-• Kotlin standard library dan kotlinx.coroutines, jika dibawa secara transitif oleh artefak AndroidX/Compose yang dideklarasikan
-Komponen proyek tersebut pada umumnya didistribusikan dengan Apache License 2.0. Verifikasi pemberitahuan artefak yang tepat melalui laporan dependency rilis yang telah di-resolve.
-
-DEPENDENCY PENGUJIAN (BUKAN RUNTIME APK)
-• JUnit 4.13.2 — Eclipse Public License 1.0 (EPL-1.0)
-• org.json:json 20260814 — JSON License (lisensi JSON.org; bukan Apache 2.0)
-
-BUILD TOOLS (BUKAN DEPENDENCY RUNTIME APLIKASI)
-• Android Gradle Plugin 9.5.3
-• Kotlin Compose Gradle Plugin 2.5.0
-• Gradle 9.9.4 pada workflow CI yang disertakan
-Periksa pemberitahuan distribusi dan lisensi masing-masing tool. Build tools dan dependency pengujian dicantumkan terpisah karena bukan komponen runtime launcher yang dikemas ke APK.
-
-TEKS LISENSI
-Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
-Eclipse Public License 1.0: https://www.eclipse.org/legal/epl-v10.html
-JSON License: https://www.json.org/license.html
-
-DEPENDENCY TRANSITIF
-Daftar di atas mengidentifikasi dependency langsung yang dideklarasikan dan keluarga lisensi yang diketahui; daftar ini bukan klaim bahwa seluruh artefak transitif telah terinventarisasi. Gradle menyelesaikan artefak transitif berdasarkan repository, metadata, constraint, dan aturan resolusi pada build tertentu. Buat dan tinjau laporan dependency runtime rilis serta pengujian sebelum setiap distribusi. Lihat docs/DEPENDENCY_LICENSE_AUDIT.md.
+INFORMASI LISENSI
+Pemberitahuan lisensi yang sudah ada pada proyek mengidentifikasi komponen di atas menggunakan Apache License 2.0. Setiap dependency tetap tunduk pada lisensi yang berlaku untuk artefak dan versi spesifiknya. Teks lengkap Apache License 2.0 tersedia di:
+https://www.apache.org/licenses/LICENSE-2.0
 
 HAK CIPTA & ATRIBUSI
 Hak cipta dan atribusi tetap dimiliki penulis serta pemegang hak cipta masing-masing. Pemberitahuan dan ketentuan lisensi yang diwajibkan harus tetap disertakan ketika komponen terkait didistribusikan ulang.
