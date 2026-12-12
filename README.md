@@ -9,7 +9,7 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 ## Fitur utama
 
 - **Home**: wallpaper + scrim, jam/tanggal, tombol bunga (membuka App Drawer; dapat disembunyikan di Pengaturan → MaYlove Button), titik notifikasi, kartu media (opsional), acara kalender berikutnya (opsional), saran aplikasi sering dipakai, ringkasan notifikasi, banner Usage Breaker.
-- **App Drawer**: favorit ditampilkan sebagai tile kelopak bunga; cubit dua jari untuk zoom. Tekan lama tile favorit lalu seret untuk mengubah urutan. Pencarian menampilkan seluruh aplikasi yang cocok dalam grid adaptif; tekan lama hasil untuk menambah favorit atau membuka menu aplikasi.
+- **App Drawer**: tampilan kelopak bunga; mode Edit menyediakan grid drag-and-drop — tekan lama ikon, seret ke slot tujuan, lalu lepaskan. Urutan tersimpan lokal dan bertahan setelah aplikasi dibuka ulang; pencarian tetap memakai daftar vertikal.
 - **Indeks alfabet**: dipakai di Home dan All Apps; sentuh/geser langsung, tanpa touch-slop; pemetaan jari akurat.
 - **App Drawer**: menampilkan aplikasi favorit sebagai tile bunga; cubit dua jari untuk zoom (lihat `docs/reference/DRAWER_ZOOM.md`); tekan-lama favorit lalu seret untuk mengatur urutan, atau tahan tanpa menggeser untuk membuka menu. Cari aplikasi untuk menampilkan semua aplikasi; tekan lama hasilnya lalu pilih "Tambah ke favorit".
 - **Menu konteks aplikasi**: favorit (+ urutan), sembunyikan, info, copot pemasangan.
@@ -32,7 +32,7 @@ Launcher Android minimalis yang terinspirasi pola penggunaan Niagara Launcher: h
 - Gradle Wrapper **belum** disertakan di arsip. Buat sekali:
 
 ```bash
-gradle wrapper --gradle-version 9.9.4
+gradle wrapper --gradle-version 9.9.3
 ```
 
 Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.

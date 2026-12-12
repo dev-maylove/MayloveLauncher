@@ -1,5 +1,13 @@
 <resources>
     <string name="app_name">MaYlove Launcher</string>
-    <string name="notification_listener_label">MaYlove Launcher notifications</string>
-    <string name="live_wallpaper_description">MaYLove Aurora animated live wallpaper</string>
+    <string name="notification_listener_label">MaYlove Launcher notification access</string>
+    <string name="live_wallpaper_description">MaYlove Aurora live wallpaper</string>
+    <string name="home_notifications_title">Notifications</string>
+    <string name="home_notifications_empty">No new notifications</string>
+    <string name="notification_swipe_hint">Swipe left or right to dismiss</string>
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_night">Good evening</string>
+    <string name="notification_count_summary">%1$d notifications from %2$d apps</string>
 </resources>

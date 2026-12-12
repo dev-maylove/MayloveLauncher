@@ -9,20 +9,11 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.maylove.launcher.media.NowPlaying
 
-/**
- * Menghitung notifikasi aktif per aplikasi untuk titik penanda di launcher, dan (opsional, hanya
- * jika Media Player diaktifkan) mengikuti sesi media untuk kartu "sedang diputar".
- * Judul/isi notifikasi tidak dibaca, disimpan, atau dikirim ke mana pun.
- * Aktif hanya setelah pengguna memberi akses di Settings Android.
- */
+/** Menampilkan notifikasi aktif aplikasi di Home; isi hanya disimpan sementara di perangkat. */
 class LauncherNotificationListener : NotificationListenerService() {
     private var sessionManager: MediaSessionManager? = null
     private var current: MediaController? = null
-
-    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-        bind(controllers)
-    }
-
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers -> bind(controllers) }
     private val callback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = NowPlaying.refresh()
         override fun onMetadataChanged(metadata: MediaMetadata?) = NowPlaying.refresh()
@@ -30,34 +21,57 @@ class LauncherNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
+        serviceInstance = this
         refresh()
         startMedia()
     }
-
     override fun onListenerDisconnected() {
+        if (serviceInstance === this) serviceInstance = null
         NotificationCounts.update(emptyMap())
+        HomeNotifications.update(emptyList())
         stopMedia()
     }
-
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
-
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
-
     override fun onDestroy() {
+        if (serviceInstance === this) serviceInstance = null
         stopMedia()
         super.onDestroy()
     }
 
     private fun refresh() {
-        val active: Array<StatusBarNotification>? = try {
-            activeNotifications
-        } catch (e: SecurityException) {
-            null
+        val active = try { activeNotifications } catch (_: SecurityException) { null } ?: return
+        val visible = active.filter { !it.isOngoing && it.packageName != packageName }
+        NotificationCounts.update(visible.groupingBy { it.packageName }.eachCount())
+        val entries = visible.mapNotNull { sbn ->
+            try {
+                val extras = sbn.notification.extras
+                val title = extras.getCharSequence("android.title")?.toString()?.trim().orEmpty()
+                val message = extras.getCharSequence("android.bigText")?.toString()?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: extras.getCharSequence("android.text")?.toString()?.trim().orEmpty()
+                val appName = try {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+                } catch (_: Exception) { sbn.packageName }
+                if (title.isBlank() && message.isBlank()) null else HomeNotification(
+                    key = sbn.key, packageName = sbn.packageName, appName = appName,
+                    title = title.ifBlank { appName }, message = message,
+                    postedAt = sbn.postTime, contentIntent = sbn.notification.contentIntent
+                )
+            } catch (_: Exception) { null }
         }
-        if (active == null) return
-        NotificationCounts.update(
-            active.filter { !it.isOngoing }.groupingBy { it.packageName }.eachCount()
-        )
+        HomeNotifications.update(entries)
+    }
+
+    /** Ketuk notifikasi: buka tujuan aplikasi, lalu hapus sebagai notifikasi yang telah dibaca. */
+    fun openNotification(key: String) {
+        val item = HomeNotifications.items.value.firstOrNull { it.key == key }
+        try { item?.contentIntent?.send() } catch (_: Exception) { }
+        dismissNotification(key)
+    }
+    fun dismissNotification(key: String) {
+        HomeNotifications.remove(key)
+        try { cancelNotification(key) } catch (_: Exception) { }
     }
 
     private fun startMedia() {
@@ -67,11 +81,8 @@ class LauncherNotificationListener : NotificationListenerService() {
             val component = ComponentName(this, LauncherNotificationListener::class.java)
             manager.addOnActiveSessionsChangedListener(sessionsListener, component)
             bind(manager.getActiveSessions(component))
-        } catch (_: SecurityException) {
-            // Akses notifikasi belum diberikan.
-        }
+        } catch (_: SecurityException) { }
     }
-
     private fun stopMedia() {
         try { sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener) } catch (_: Exception) { }
         current?.unregisterCallback(callback)
@@ -79,7 +90,6 @@ class LauncherNotificationListener : NotificationListenerService() {
         sessionManager = null
         NowPlaying.setController(null)
     }
-
     private fun bind(controllers: List<MediaController>?) {
         current?.unregisterCallback(callback)
         val pick = controllers?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
@@ -87,5 +97,11 @@ class LauncherNotificationListener : NotificationListenerService() {
         current = pick
         pick?.registerCallback(callback)
         NowPlaying.setController(pick)
+    }
+
+    companion object {
+        @Volatile private var serviceInstance: LauncherNotificationListener? = null
+        fun openFromHome(key: String) { serviceInstance?.openNotification(key) }
+        fun dismissFromHome(key: String) { serviceInstance?.dismissNotification(key) }
     }
 }

@@ -1,14 +1,30 @@
 package com.maylove.launcher.notifications
 
+import android.app.PendingIntent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Jumlah notifikasi aktif per paket. Hanya angka; isi notifikasi tidak pernah dibaca atau disimpan. */
+/** Ringkasan jumlah notifikasi aktif per aplikasi. */
 object NotificationCounts {
     private val _counts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val counts: StateFlow<Map<String, Int>> = _counts
+    fun update(newCounts: Map<String, Int>) { _counts.value = newCounts }
+}
 
-    fun update(newCounts: Map<String, Int>) {
-        _counts.value = newCounts
-    }
+data class HomeNotification(
+    val key: String,
+    val packageName: String,
+    val appName: String,
+    val title: String,
+    val message: String,
+    val postedAt: Long,
+    val contentIntent: PendingIntent?
+)
+
+/** Notifikasi aktif untuk Home; hanya disimpan sementara di memori perangkat. */
+object HomeNotifications {
+    private val _items = MutableStateFlow<List<HomeNotification>>(emptyList())
+    val items: StateFlow<List<HomeNotification>> = _items
+    fun update(items: List<HomeNotification>) { _items.value = items.sortedByDescending { it.postedAt } }
+    fun remove(key: String) { _items.value = _items.value.filterNot { it.key == key } }
 }

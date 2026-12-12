@@ -42,6 +42,8 @@ import com.maylove.launcher.apps.buildRows
 import com.maylove.launcher.apps.orderedFavorites
 
 import com.maylove.launcher.notifications.NotificationCounts
+import com.maylove.launcher.notifications.HomeNotifications
+import com.maylove.launcher.notifications.LauncherNotificationListener
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.widgets.LauncherWidgetHost
 
@@ -75,8 +77,10 @@ fun LauncherHome(
 
     val listState = rememberLazyListState()
     val rawCounts by NotificationCounts.counts.collectAsState()
-    // Titik notifikasi mengikuti pengaturan Home Screen Notifications.
+    val rawNotifications by HomeNotifications.items.collectAsState()
+    // Feed notifikasi mengikuti pengaturan Home Screen Notifications.
     val counts = if (settings.homeScreenNotifications) rawCounts else emptyMap()
+    val notifications = if (settings.homeScreenNotifications) rawNotifications else emptyList()
 
     // Statistik pemakaian 7 hari, dipakai untuk urutan, saran, dan hanya jika aksesnya diberikan.
     val needsUsage = settings.sortByUsage || settings.suggestOftenUsed
@@ -197,6 +201,9 @@ fun LauncherHome(
                 usage = usage,
                 settings = settings,
                 counts = counts,
+                notifications = notifications,
+                onOpenNotification = LauncherNotificationListener::openFromHome,
+                onDismissNotification = LauncherNotificationListener::dismissFromHome,
                 onLaunch = { launchApp(context, it) },
                 onOpenAllApps = {
                     focusSearch = false

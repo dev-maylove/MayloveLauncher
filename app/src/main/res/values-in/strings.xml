@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">MaYlove Launcher</string>
+    <string name="notification_listener_label">Akses notifikasi MaYlove Launcher</string>
+    <string name="live_wallpaper_description">Wallpaper hidup MaYlove Aurora</string>
+    <string name="home_notifications_title">Notifikasi</string>
+    <string name="home_notifications_empty">Tidak ada notifikasi baru</string>
+    <string name="notification_swipe_hint">Geser ke kiri atau kanan untuk menghapus</string>
+    <string name="greeting_morning">Selamat pagi</string>
+    <string name="greeting_afternoon">Selamat siang</string>
+    <string name="greeting_evening">Selamat sore</string>
+    <string name="greeting_night">Selamat malam</string>
+    <string name="notification_count_summary">%1$d notifikasi dari %2$d aplikasi</string>
+</resources>

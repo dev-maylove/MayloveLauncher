@@ -12,6 +12,8 @@ import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +47,7 @@ import androidx.core.content.ContextCompat
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.RecentAppsStore
 import com.maylove.launcher.media.NowPlaying
+import com.maylove.launcher.notifications.HomeNotification
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.usage.UsageRepository
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +132,9 @@ internal fun HomeExtras(
     apps: List<AppInfo>,
     favoritePackages: Set<String>,
     counts: Map<String, Int>,
+    notifications: List<HomeNotification>,
+    onOpenNotification: (String) -> Unit,
+    onDismissNotification: (String) -> Unit,
     usage: Map<String, Long>,
     now: Long,
     onLaunch: (String) -> Unit,
@@ -225,13 +231,45 @@ internal fun HomeExtras(
             }
         }
 
-        // --- Ringkasan notifikasi ---
+        // --- Notifikasi langsung dari semua aplikasi ---
+        if (notifications.isNotEmpty()) {
+            notifications.forEach { notification ->
+                var dragDistance = 0f
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .glass(RoundedCornerShape(18.dp))
+                        .pointerInput(notification.key) {
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { _, amount -> dragDistance += amount },
+                                onDragEnd = {
+                                    if (kotlin.math.abs(dragDistance) > 55f) onDismissNotification(notification.key)
+                                    dragDistance = 0f
+                                }
+                            )
+                        }
+                        .clickable { onOpenNotification(notification.key) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Text(notification.appName, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(notification.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (notification.message.isNotBlank()) {
+                        Text(notification.message, color = Color(0xCCFFFFFF), fontSize = 12.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
+        // --- Ringkasan jumlah notifikasi (opsional) ---
         if (settings.notificationSummary) {
             val total = counts.values.sum()
             if (total > 0) {
                 val top = counts.maxByOrNull { it.value }?.key
                 Text(
-                    text = "$total notifikasi dari ${counts.size} aplikasi",
+                    text = context.getString(com.maylove.launcher.R.string.notification_count_summary, total, counts.size),
                     color = accent,
                     fontSize = 13.sp,
                     textAlign = textAlign,

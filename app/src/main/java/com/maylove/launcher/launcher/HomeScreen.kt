@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.maylove.launcher.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.settings.LauncherSettings
+import com.maylove.launcher.notifications.HomeNotification
 import com.maylove.launcher.system.QuickLock
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -63,6 +65,9 @@ internal fun HomeScreen(
     usage: Map<String, Long>,
     settings: LauncherSettings,
     counts: Map<String, Int>,
+    notifications: List<HomeNotification>,
+    onOpenNotification: (String) -> Unit,
+    onDismissNotification: (String) -> Unit,
     onLaunch: (String) -> Unit,
     onOpenAllApps: () -> Unit
 ) {
@@ -79,8 +84,11 @@ internal fun HomeScreen(
         val date = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now))
         if (battery != null) "$date  \u00B7  $battery%" else date
     }
-    val greeting = remember(now / 60_000L) {
-        greetingFor(Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY))
+    val greeting = when (Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)) {
+        in 4..10 -> stringResource(R.string.greeting_morning)
+        in 11..14 -> stringResource(R.string.greeting_afternoon)
+        in 15..17 -> stringResource(R.string.greeting_evening)
+        else -> stringResource(R.string.greeting_night)
     }
     val accent = Color(settings.themeAccent)
     val alignEnd = settings.alignEnd
@@ -146,6 +154,8 @@ internal fun HomeScreen(
                 .padding(start = 20.dp, end = 20.dp),
             horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
         ) {
+            Spacer(Modifier.weight(0.90f))
+
             Column(
                 Modifier.entrance(entering, 0),
                 horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
@@ -183,6 +193,9 @@ internal fun HomeScreen(
                         apps = apps,
                         favoritePackages = favoriteApps.map { it.packageName }.toSet(),
                         counts = counts,
+                        notifications = notifications,
+                        onOpenNotification = onOpenNotification,
+                        onDismissNotification = onDismissNotification,
                         usage = usage,
                         now = now,
                         onLaunch = onLaunch,
