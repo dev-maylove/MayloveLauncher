@@ -282,7 +282,7 @@ internal fun LoveShapeDrawer(
         // Potret tampil memenuhi seluruh layar hanya ketika tombol bunga dibuka.
         // Ikon Favorit tetap dirender di atas foto; saat bunga ditutup foto memudar.
         val portraitAlpha by animateFloatAsState(
-            targetValue = if (bloomed) 0.42f else 0f,
+            targetValue = if (bloomed) 1f else 0f,
             animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
             label = "favoritePortraitFade"
         )
