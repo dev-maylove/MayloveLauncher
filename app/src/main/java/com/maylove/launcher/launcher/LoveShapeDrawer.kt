@@ -577,6 +577,69 @@ internal fun LoveShapeDrawer(
                 val latestPanOffset by rememberUpdatedState(panOffset)
                 val latestZoom by rememberUpdatedState(zoom)
                 val latestFavoritePackages by rememberUpdatedState(favoritePackages)
+                val favoriteDragModifier = Modifier.pointerInput(app.packageName, favCount, zoom) {
+                                            // Posisi tile tidak diubah selama jari bergerak. Urutan disimpan
+                                            // sekali saat dilepas agar tidak terjadi lompatan akibat re-layout.
+                                            var dragCenter = Offset(
+                                                latestSlot.x * latestZoom + latestPanOffset.x,
+                                                latestSlot.y * latestZoom + latestPanOffset.y
+                                            )
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = {
+                                                    if (app.packageName in latestFavoritePackages) {
+                                                        tileDragging = true
+                                                        dragActive = true
+                                                        dragOffset = Offset.Zero
+                                                        dragCenter = Offset(
+                                                            latestSlot.x * latestZoom + latestPanOffset.x,
+                                                            latestSlot.y * latestZoom + latestPanOffset.y
+                                                        )
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    }
+                                                },
+                                                onDrag = { change, amount ->
+                                                    if (app.packageName in latestFavoritePackages && dragActive) {
+                                                        change.consume()
+                                                        dragOffset += amount
+                                                        dragCenter += amount * latestZoom
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    if (dragActive && dragOffset.getDistance() < 10f) {
+                                                        // Hanya ditahan, tidak digeser: buka menu tile.
+                                                        menuSignal++
+                                                    } else if (dragActive && favCount > 1) {
+                                                        // Batasi ke slot yang benar-benar tersedia. Jumlah favorit
+                                                        // dan geometri kelopak dapat berubah di antara frame drag.
+                                                        val targetCount = minOf(favCount, latestPetalParams.size)
+                                                        if (targetCount > 0) {
+                                                            val targetIndex = (0 until targetCount).minBy { candidate ->
+                                                                val targetSlot = latestPetalParams[candidate].slot
+                                                                val target = Offset(
+                                                                    targetSlot.x * latestZoom + latestPanOffset.x,
+                                                                    targetSlot.y * latestZoom + latestPanOffset.y
+                                                                )
+                                                                (target - dragCenter).getDistance()
+                                                            }
+                                                            val currentIndex = latestOrdered.indexOfFirst {
+                                                                it.packageName == app.packageName
+                                                            }
+                                                            if (currentIndex >= 0 && targetIndex != currentIndex) {
+                                                                latestMoveFavorite(app.packageName, targetIndex - currentIndex)
+                                                            }
+                                                        }
+                                                    }
+                                                    dragActive = false
+                                                    tileDragging = false
+                                                    dragOffset = Offset.Zero
+                                                },
+                                                onDragCancel = {
+                                                    dragActive = false
+                                                    tileDragging = false
+                                                    dragOffset = Offset.Zero
+                                                }
+                                            )
+                                        }
                 FlowerAppIcon(
                     app = app,
                     isFavorite = app.packageName in favoritePackages,
@@ -592,71 +655,9 @@ internal fun LoveShapeDrawer(
                         { delta -> latestMoveFavorite(app.packageName, delta) }
                     } else null,
                     dragReorder = isFav,
+                    dragModifier = if (isFav) favoriteDragModifier else Modifier,
                     menuSignal = menuSignal,
                     modifier = Modifier
-                        .pointerInput(app.packageName, favCount, zoom) {
-                            // Posisi tile tidak diubah selama jari bergerak. Urutan disimpan
-                            // sekali saat dilepas agar tidak terjadi lompatan akibat re-layout.
-                            var dragCenter = Offset(
-                                latestSlot.x * latestZoom + latestPanOffset.x,
-                                latestSlot.y * latestZoom + latestPanOffset.y
-                            )
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    if (app.packageName in latestFavoritePackages) {
-                                        tileDragging = true
-                                        dragActive = true
-                                        dragOffset = Offset.Zero
-                                        dragCenter = Offset(
-                                            latestSlot.x * latestZoom + latestPanOffset.x,
-                                            latestSlot.y * latestZoom + latestPanOffset.y
-                                        )
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                },
-                                onDrag = { change, amount ->
-                                    if (app.packageName in latestFavoritePackages && dragActive) {
-                                        change.consume()
-                                        dragOffset += amount
-                                        dragCenter += amount * latestZoom
-                                    }
-                                },
-                                onDragEnd = {
-                                    if (dragActive && dragOffset.getDistance() < 10f) {
-                                        // Hanya ditahan, tidak digeser: buka menu tile.
-                                        menuSignal++
-                                    } else if (dragActive && favCount > 1) {
-                                        // Batasi ke slot yang benar-benar tersedia. Jumlah favorit
-                                        // dan geometri kelopak dapat berubah di antara frame drag.
-                                        val targetCount = minOf(favCount, latestPetalParams.size)
-                                        if (targetCount > 0) {
-                                            val targetIndex = (0 until targetCount).minBy { candidate ->
-                                                val targetSlot = latestPetalParams[candidate].slot
-                                                val target = Offset(
-                                                    targetSlot.x * latestZoom + latestPanOffset.x,
-                                                    targetSlot.y * latestZoom + latestPanOffset.y
-                                                )
-                                                (target - dragCenter).getDistance()
-                                            }
-                                            val currentIndex = latestOrdered.indexOfFirst {
-                                                it.packageName == app.packageName
-                                            }
-                                            if (currentIndex >= 0 && targetIndex != currentIndex) {
-                                                latestMoveFavorite(app.packageName, targetIndex - currentIndex)
-                                            }
-                                        }
-                                    }
-                                    dragActive = false
-                                    tileDragging = false
-                                    dragOffset = Offset.Zero
-                                },
-                                onDragCancel = {
-                                    dragActive = false
-                                    tileDragging = false
-                                    dragOffset = Offset.Zero
-                                }
-                            )
-                        }
                         .graphicsLayer {
                         val progress = bloomProgress.value
                         val localT = ((progress - param.staggerStart) / param.denom).coerceIn(0f, 1f)
@@ -850,8 +851,10 @@ internal fun FlowerAppIcon(
     onHide: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onMove: ((Int) -> Unit)? = null,
-    /** True bila induk menangani tekan-lama untuk menyeret (urutan favorit); menu dibuka lewat [menuSignal]. */
+    /** True bila tile Favorit dapat dipindahkan dengan tekan-lama. */
     dragReorder: Boolean = false,
+    /** Gesture drag dipasang pada node interaktif yang sama agar tidak kalah dari clickable anak. */
+    dragModifier: Modifier = Modifier,
     /** Naikkan nilainya untuk membuka menu dari luar. */
     menuSignal: Int = 0
 ) {
@@ -904,9 +907,8 @@ internal fun FlowerAppIcon(
                 )
                 .then(
                     if (isFavorite && dragReorder) {
-                        // Favorit: jangan pasang long-click recognizer kedua di atas
-                        // detectDragGesturesAfterLongPress milik parent. Dua recognizer
-                        // long-press pada node bersarang dapat saling membatalkan drag.
+                        // Tap tetap ditangani node ini; recognizer drag dipasang pada node
+                        // interaktif yang sama dan berjalan lebih dahulu pada event pass.
                         Modifier.clickable(
                             interactionSource = interaction,
                             indication = null,
@@ -935,7 +937,8 @@ internal fun FlowerAppIcon(
                             }
                         )
                     }
-                ),
+                )
+                .then(dragModifier),
             contentAlignment = Alignment.Center
         ) {
             icon?.let { bmp ->
@@ -945,17 +948,6 @@ internal fun FlowerAppIcon(
                     modifier = Modifier.size(size * 0.66f).graphicsLayer { alpha = settings.iconOpacity }
                 )
             }
-        }
-        // Bintang favorit di pojok kiri atas
-        if (isFavorite) {
-            Text(
-                text = "★",
-                color = HoloGold,
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .graphicsLayer { shadowElevation = 6f }
-            )
         }
         if (notificationCount > 0) {
             Box(
