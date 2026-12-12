@@ -116,7 +116,11 @@ class LauncherSettings(context: Context) {
 
     fun updateWallpaperUri(uri: String?) {
         customWallpaperUri = uri
-        prefs.edit().putString(KEY_WALLPAPER_URI, uri).apply()
+        if (uri != null) wallpaperPreset = -1
+        prefs.edit().apply {
+            putString(KEY_WALLPAPER_URI, uri)
+            if (uri != null) putInt(KEY_WALLPAPER_PRESET, -1)
+        }.apply()
     }
     fun updateWallpaperPreset(v: Int) { wallpaperPreset = v.coerceAtLeast(-1); customWallpaperUri = null; prefs.edit().putInt(KEY_WALLPAPER_PRESET, wallpaperPreset).remove(KEY_WALLPAPER_URI).apply() }
     fun updateWallpaperBlur(v: Float) { wallpaperBlur = v.coerceIn(0f, 24f); prefs.edit().putFloat(KEY_WALLPAPER_BLUR, wallpaperBlur).apply() }

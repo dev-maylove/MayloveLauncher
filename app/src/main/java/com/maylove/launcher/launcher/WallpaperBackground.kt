@@ -80,7 +80,8 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
         if (bitmap != null) {
             Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Wallpaper pilihan", contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorOffset.first; translationY = sensorOffset.second }.blur(settings.wallpaperBlur.dp))
-        } else if (settings.wallpaperPreset < 0 && settings.wallpaperMotion.not()) {
+        } else if (settings.wallpaperPreset < 0) {
+            // Preset -1 berarti artwork bawaan; animasi tidak boleh menggantinya dengan gradient.
             Image(painter = painterResource(R.drawable.maylove_default_wallpaper), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorOffset.first; translationY = sensorOffset.second }.blur(settings.wallpaperBlur.dp))
         } else {
@@ -98,7 +99,7 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
         } else if (settings.wallpaperBrightness > 1f) {
             Canvas(Modifier.fillMaxSize()) { drawRect(Color.White.copy(alpha = (settings.wallpaperBrightness - 1f) * 0.35f)) }
         }
-        if (settings.wallpaperMotion && bitmap != null) {
+        if (settings.wallpaperMotion && (bitmap != null || settings.wallpaperPreset < 0)) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension * 0.22f
                 drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.13f), Color.Transparent), Offset(size.width * drift, size.height * (1f - drift)), r), r, Offset(size.width * drift, size.height * (1f - drift)))

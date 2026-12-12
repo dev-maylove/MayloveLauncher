@@ -1331,9 +1331,11 @@ private fun ProductivityPage(
             Icons.Outlined.Timer, "Usage Breaker",
             "Pengingat istirahat setelah 2 jam memakai aplikasi dalam sehari (butuh Usage access)",
             checked = settings.usageBreaker
-        ) {
-            settings.updateUsageBreaker(it)
-            if (it) needUsageAccess()
+        ) { enabled ->
+            if (enabled) {
+                // Jangan tampilkan fitur sebagai aktif jika akses khusus belum diberikan.
+                settings.updateUsageBreaker(!needUsageAccess())
+            } else settings.updateUsageBreaker(false)
         }
         ToggleRow(
             Icons.Outlined.Notifications, "Notification Summary",
@@ -1357,17 +1359,19 @@ private fun ProductivityPage(
             Icons.Outlined.StarOutline, "Suggest Often-Used Apps",
             "Tampilkan 3 aplikasi yang paling sering dipakai di Home (butuh Usage access)",
             checked = settings.suggestOftenUsed
-        ) {
-            settings.updateSuggestOftenUsed(it)
-            if (it) needUsageAccess()
+        ) { enabled ->
+            if (enabled) {
+                settings.updateSuggestOftenUsed(!needUsageAccess())
+            } else settings.updateSuggestOftenUsed(false)
         }
         ToggleRow(
             Icons.Outlined.Timer, "Sort App List by Usage",
             "Di tiap huruf, aplikasi yang paling sering dipakai tampil lebih dulu (butuh Usage access)",
             checked = settings.sortByUsage
-        ) {
-            settings.updateSortByUsage(it)
-            if (it) needUsageAccess()
+        ) { enabled ->
+            if (enabled) {
+                settings.updateSortByUsage(!needUsageAccess())
+            } else settings.updateSortByUsage(false)
         }
 
         SectionHeader("Smart Search")
@@ -1696,7 +1700,7 @@ private fun BackupPage(onBack: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = try {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                context.contentResolver.openInputStream(uri)?.use { BackupManager.readBackupText(it) }
             } catch (_: Exception) {
                 null
             }

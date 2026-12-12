@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
@@ -54,8 +53,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Home: sapaan + jam bergulir + tanggal, lalu blok info opsional dan favorit (ikon + nama).
- * Entrance bertahap saat Home tampil; item favorit berpindah dengan animasi.
+ * Home: sapaan + jam bergulir + tanggal, lalu blok informasi opsional.
+ * Favorit dikelola di App Drawer; Home tetap berfokus pada jam dan informasi ringkas.
  */
 @Composable
 internal fun HomeScreen(
@@ -120,17 +119,19 @@ internal fun HomeScreen(
     }
 
     Box(
-        Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
+        Modifier.fillMaxSize()
+    ) {
+        // Wallpaper bawaan MaYLove: ditanam di APK, sehingga langsung tampil pada instalasi baru.
+        LauncherWallpaperBackground(
+            settings,
+            Modifier.fillMaxSize().pointerInput(settings.quickLock) {
+                // Gestur hanya dipasang pada wallpaper, bukan container seluruh layar,
+                // agar tidak mengganggu klik ikon, tombol, dan widget di atasnya.
                 detectTapGestures(onDoubleTap = {
-                    // Quick Lock mengganti aksi ketuk-dua-kali, tetapi hanya jika izin admin sudah diberikan.
                     if (!(settings.quickLock && QuickLock.lock(context))) onOpenAllApps()
                 })
             }
-    ) {
-        // Wallpaper bawaan MaYLove: ditanam di APK, sehingga langsung tampil pada instalasi baru.
-        LauncherWallpaperBackground(settings, Modifier.fillMaxSize())
+        )
         // Scrim tema menjaga keterbacaan teks tanpa menutupi artwork wallpaper.
         Box(
             Modifier
@@ -197,15 +198,17 @@ internal fun HomeScreen(
             }
         }
 
-        // Tombol bunga selalu tampil — membuka Flower Petal (semua aplikasi)
-        MayloveButton(
-            accent = accent,
-            onClick = onOpenAllApps,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp)
-        )
+        // Tombol bunga opsional; pengaturan MaYlove Button harus benar-benar mengontrol visibilitasnya.
+        if (settings.mayloveButton) {
+            MayloveButton(
+                accent = accent,
+                onClick = onOpenAllApps,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp)
+            )
+        }
     }
 }
 

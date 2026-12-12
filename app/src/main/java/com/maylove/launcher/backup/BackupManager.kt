@@ -2,6 +2,8 @@ package com.maylove.launcher.backup
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,7 +24,8 @@ object BackupManager {
 
     /** Tipe SharedPreferences yang aman diekspor dan dapat dipulihkan. */
     fun supportsEntry(value: Any?): Boolean = when (value) {
-        is Boolean, is Int, is Long, is String -> true
+        is Boolean, is Int, is Long -> true
+        is String -> value.length <= MAX_STRING_LENGTH
         is Float -> value.isFinite() && kotlin.math.abs(value) <= MAX_FLOAT_ABS
         is Set<*> -> value.size <= MAX_SET_ITEMS && value.all { it is String && it.length <= MAX_STRING_LENGTH }
         else -> false
@@ -30,11 +33,16 @@ object BackupManager {
 
     fun export(context: Context): String {
         val data = JSONObject()
+        var entryCount = 0
+        var estimatedBytes = 128
         for (name in FILES) {
             val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
             val file = JSONObject()
             for ((key, value) in prefs.all) {
                 if (key.length > MAX_KEY_LENGTH || !supportsEntry(value)) continue
+                if (entryCount >= MAX_ENTRIES) {
+                    throw IllegalStateException("Jumlah pengaturan melebihi batas cadangan")
+                }
                 val entry = JSONObject()
                 when (value) {
                     is Boolean -> entry.put("t", "b").put("v", value)
@@ -44,15 +52,49 @@ object BackupManager {
                     is String -> entry.put("t", "s").put("v", value)
                     is Set<*> -> entry.put("t", "set").put("v", JSONArray(value.toList()))
                 }
+                // Batasi pertumbuhan sebelum membangun seluruh JSON di memori.
+                estimatedBytes += JSONObject.quote(key).toByteArray(Charsets.UTF_8).size +
+                    entry.toString().toByteArray(Charsets.UTF_8).size + 16
+                if (estimatedBytes > MAX_BACKUP_BYTES) {
+                    throw IllegalStateException("Ukuran cadangan melebihi batas 4 MB")
+                }
                 file.put(key, entry)
+                entryCount++
             }
             data.put(name, file)
         }
-        return JSONObject()
+        val result = JSONObject()
             .put("app", APP_ID)
             .put("version", FORMAT_VERSION)
             .put("data", data)
             .toString(2)
+        if (result.toByteArray(Charsets.UTF_8).size > MAX_BACKUP_BYTES) {
+            throw IllegalStateException("Ukuran cadangan melebihi batas 4 MB")
+        }
+        return result
+    }
+
+    /** Membaca file cadangan dengan batas ukuran sebelum mengalokasikan seluruh isinya. */
+    fun readBackupText(input: InputStream): String? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count == 0) {
+                val single = input.read()
+                if (single < 0) break
+                total++
+                if (total > MAX_BACKUP_BYTES) return null
+                output.write(single)
+                continue
+            }
+            total += count
+            if (total > MAX_BACKUP_BYTES) return null
+            output.write(buffer, 0, count)
+        }
+        return output.toString(Charsets.UTF_8.name())
     }
 
     private data class Op(val file: String, val key: String, val value: Any)
@@ -133,16 +175,30 @@ object BackupManager {
             }
             return true
         } catch (_: Exception) {
-            // Best-effort rollback agar restore parsial tidak meninggalkan konfigurasi campuran.
+            // Pulihkan hanya key yang disentuh. Jangan clear() seluruh file karena itu
+            // dapat menghapus preferensi lain/versi baru yang tidak ada di backup.
             for ((name, prefs) in preferences) {
-                val edit = prefs.edit().clear()
-                snapshots[name].orEmpty().forEach { (key, value) ->
-                    if (supportsEntry(value)) putValue(edit, key, value!!)
+                val edit = prefs.edit()
+                val before = snapshots[name].orEmpty()
+                for (op in ops) {
+                    if (op.file != name) continue
+                    val oldValue = before[op.key]
+                    if (before.containsKey(op.key) && isRestorablePreference(oldValue)) {
+                        putValue(edit, op.key, oldValue!!)
+                    } else {
+                        edit.remove(op.key)
+                    }
                 }
                 edit.commit()
             }
             return false
         }
+    }
+
+    private fun isRestorablePreference(value: Any?): Boolean = when (value) {
+        is Boolean, is Int, is Long, is Float, is String -> true
+        is Set<*> -> value.all { it is String }
+        else -> false
     }
 
     private fun putValue(edit: SharedPreferences.Editor, key: String, value: Any) {
