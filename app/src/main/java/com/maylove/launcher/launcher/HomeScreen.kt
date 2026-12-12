@@ -155,7 +155,9 @@ internal fun HomeScreen(
                 .padding(start = 20.dp, end = 20.dp),
             horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
         ) {
-            Spacer(Modifier.weight(0.90f))
+            // Widget Home ditempatkan di area atas layar, tepat di atas logo wallpaper.
+            // Spacer berbobot sebelumnya mendorong jam ke tengah-bawah sehingga menutupi artwork.
+            Spacer(Modifier.height(12.dp))
 
             Column(
                 Modifier.entrance(entering, 0),
@@ -179,14 +181,14 @@ internal fun HomeScreen(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
 
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .fadingEdges(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp)
+                contentPadding = PaddingValues(top = 0.dp, bottom = 104.dp)
             ) {
                 item(key = "extras") {
                     HomeExtras(
