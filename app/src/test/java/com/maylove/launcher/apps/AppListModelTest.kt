@@ -176,6 +176,24 @@ class AppListModelTest {
     }
 
     @Test
+    fun favorite_drag_reorder_preserves_uninstalled_package_slots() {
+        val stored = listOf("pkg.A", "pkg.Uninstalled", "pkg.B", "pkg.C")
+        val visible = listOf("pkg.A", "pkg.B", "pkg.C")
+        val moved = movePackageInOrder(visible, "pkg.C", -2)
+        assertEquals(listOf("pkg.C", "pkg.A", "pkg.B"), moved)
+        assertEquals(
+            listOf("pkg.C", "pkg.Uninstalled", "pkg.A", "pkg.B"),
+            replaceVisibleOrder(stored, moved)
+        )
+    }
+
+    @Test
+    fun favorite_drag_reorder_does_not_change_order_when_package_is_missing() {
+        val visible = listOf("pkg.A", "pkg.B")
+        assertEquals(visible, movePackageInOrder(visible, "pkg.Missing", 1))
+    }
+
+    @Test
     fun drag_reorder_preserves_hidden_app_slots() {
         assertEquals(
             listOf("c", "hidden-1", "a", "hidden-2", "b"),

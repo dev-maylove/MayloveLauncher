@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -617,6 +618,13 @@ internal fun LoveShapeDrawer(
                 // Tekan-lama tanpa geser pada favorit membuka menu (hapus favorit, pindah, info).
                 var menuSignal by remember(app.packageName) { mutableIntStateOf(0) }
                 val isFav = app.packageName in favoritePackages
+                // Pointer input dapat bertahan melewati recomposition. Ambil geometri terbaru
+                // agar drag berikutnya memakai slot baru setelah urutan Favorit berubah.
+                val latestSlot by rememberUpdatedState(slot)
+                val latestPetalParams by rememberUpdatedState(petalParams)
+                val latestPanOffset by rememberUpdatedState(panOffset)
+                val latestZoom by rememberUpdatedState(zoom)
+                val latestFavoritePackages by rememberUpdatedState(favoritePackages)
                 FlowerAppIcon(
                     app = app,
                     isFavorite = app.packageName in favoritePackages,
@@ -637,11 +645,14 @@ internal fun LoveShapeDrawer(
                         .pointerInput(app.packageName, favCount, zoom) {
                             // Posisi tile tidak diubah selama jari bergerak. Urutan disimpan
                             // sekali saat dilepas agar tidak terjadi lompatan akibat re-layout.
-                            var dragCenter = Offset(slot.x * zoom + panOffset.x, slot.y * zoom + panOffset.y)
+                            var dragCenter = Offset(
+                                latestSlot.x * latestZoom + latestPanOffset.x,
+                                latestSlot.y * latestZoom + latestPanOffset.y
+                            )
                             var dragStartedAt = index
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
-                                    if (app.packageName in favoritePackages) {
+                                    if (app.packageName in latestFavoritePackages) {
                                         tileDragging = true
                                         dragActive = true
                                         dragOffset = Offset.Zero
@@ -649,17 +660,17 @@ internal fun LoveShapeDrawer(
                                             it.packageName == app.packageName
                                         }.coerceAtLeast(0)
                                         dragCenter = Offset(
-                                            slot.x * zoom + panOffset.x,
-                                            slot.y * zoom + panOffset.y
+                                            latestSlot.x * latestZoom + latestPanOffset.x,
+                                            latestSlot.y * latestZoom + latestPanOffset.y
                                         )
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
                                 },
                                 onDrag = { change, amount ->
-                                    if (app.packageName in favoritePackages && dragActive) {
+                                    if (app.packageName in latestFavoritePackages && dragActive) {
                                         change.consume()
                                         dragOffset += amount
-                                        dragCenter += amount * zoom
+                                        dragCenter += amount * latestZoom
                                     }
                                 },
                                 onDragEnd = {
@@ -668,10 +679,10 @@ internal fun LoveShapeDrawer(
                                         menuSignal++
                                     } else if (dragActive && favCount > 1) {
                                         val targetIndex = (0 until favCount).minByOrNull { candidate ->
-                                            val targetSlot = petalParams[candidate].slot
+                                            val targetSlot = latestPetalParams[candidate].slot
                                             val target = Offset(
-                                                targetSlot.x * zoom + panOffset.x,
-                                                targetSlot.y * zoom + panOffset.y
+                                                targetSlot.x * latestZoom + latestPanOffset.x,
+                                                targetSlot.y * latestZoom + latestPanOffset.y
                                             )
                                             (target - dragCenter).getDistance()
                                         } ?: dragStartedAt
@@ -940,22 +951,38 @@ internal fun FlowerAppIcon(
                     rim = if (isFavorite) favBorder else BubbleRim,
                     rimWidth = if (isFavorite) 2.dp else 1.4.dp
                 )
-                .combinedClickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = {
-                        if (settings.allowHaptic) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onLaunch()
-                    },
-                    onLongClick = if (isFavorite && dragReorder) null else {
-                        {
-                            if (settings.allowHaptic) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                .then(
+                    if (isFavorite && dragReorder) {
+                        // Favorit: jangan pasang long-click recognizer kedua di atas
+                        // detectDragGesturesAfterLongPress milik parent. Dua recognizer
+                        // long-press pada node bersarang dapat saling membatalkan drag.
+                        Modifier.clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = {
+                                if (settings.allowHaptic) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onLaunch()
                             }
-                            menuOpen = true
-                        }
+                        )
+                    } else {
+                        Modifier.combinedClickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = {
+                                if (settings.allowHaptic) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onLaunch()
+                            },
+                            onLongClick = {
+                                if (settings.allowHaptic) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                                menuOpen = true
+                            }
+                        )
                     }
                 ),
             contentAlignment = Alignment.Center

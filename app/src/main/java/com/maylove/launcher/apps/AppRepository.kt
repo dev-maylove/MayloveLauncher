@@ -74,13 +74,16 @@ class AppRepository(private val context: Context) {
     }
 
     fun moveFavorite(packageName: String, delta: Int) {
-        val list = loadFavorites().toMutableList()
-        val from = list.indexOf(packageName)
-        val to = from + delta
-        if (from < 0 || to !in list.indices) return
-        list.removeAt(from)
-        list.add(to, packageName)
-        saveFavorites(list)
+        val stored = loadFavorites()
+        // Posisi drag dihitung dari Favorit yang benar-benar tampil. Paket yang sudah
+        // dihapus/uninstall tidak boleh menggeser indeks visual dan merusak target drop.
+        val installedPackages = loadApps().mapTo(HashSet()) { it.packageName }
+        val visible = stored.filter { it in installedPackages }
+        val moved = movePackageInOrder(visible, packageName, delta)
+        if (moved == visible) return
+        // Pertahankan slot paket lama yang tidak sedang tampil, sambil mengurutkan
+        // ulang hanya slot Favorit yang terlihat oleh pengguna.
+        saveFavorites(replaceVisibleOrder(stored, moved))
     }
 
     /** Aplikasi yang disembunyikan pengguna dari Home dan All Apps. */
