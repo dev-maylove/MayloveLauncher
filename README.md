@@ -87,3 +87,6 @@ Lalu commit folder `gradle/` dan skrip `gradlew` / `gradlew.bat`.
 - Package change receiver: `RECEIVER_NOT_EXPORTED`.
 - Pembukaan activity sistem menangani `SecurityException` / `ActivityNotFoundException`.
 - Backup JSON memvalidasi penuh sebelum menulis; widget ID dikecualikan dari backup Android.
+
+## App language
+MaYlove Launcher supports Indonesian and English interface languages. Open **Settings → Advanced → Language → App Language** and tap the language row to switch between **Bahasa Indonesia** and **English**. The selected language is saved on the device and applies across the launcher UI, including Home date/greeting, Settings, Themes, Productivity, app drawer guidance, widget screens, and app feedback messages. On first launch, the app follows the device language when it is Indonesian; otherwise it defaults to English.

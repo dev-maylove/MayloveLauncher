@@ -18,6 +18,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import com.maylove.launcher.ui.LocalAppLanguage
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -117,6 +119,7 @@ class MainActivity : ComponentActivity() {
             }
             val visibleApps = remember(allApps, hidden) { allApps.filter { it.packageName !in hidden } }
             val hiddenApps = remember(allApps, hidden) { allApps.filter { it.packageName in hidden } }
+            CompositionLocalProvider(LocalAppLanguage provides settings.appLanguage) {
             LauncherTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = ComposeColor.Transparent) {
                     LauncherHome(
@@ -147,6 +150,7 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+            }
             }
         }
     }
@@ -252,7 +256,7 @@ class MainActivity : ComponentActivity() {
         if (!widgetStore.add(id)) {
             widgetHost.removeWidget(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-            Toast.makeText(this, "Widget gagal disimpan. Silakan coba lagi.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, com.maylove.launcher.ui.localizedUiText("Widget gagal disimpan. Silakan coba lagi."), Toast.LENGTH_LONG).show()
             return
         }
         widgetIds = widgetStore.load()
@@ -267,7 +271,7 @@ class MainActivity : ComponentActivity() {
 
     private fun removeWidget(id: Int) {
         if (!widgetStore.remove(id)) {
-            Toast.makeText(this, "Perubahan widget gagal disimpan.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, com.maylove.launcher.ui.localizedUiText("Perubahan widget gagal disimpan."), Toast.LENGTH_LONG).show()
             return
         }
         widgetHost.removeWidget(id)

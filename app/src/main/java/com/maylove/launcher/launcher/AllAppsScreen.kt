@@ -410,7 +410,7 @@ internal fun webSearch(context: Context, query: String) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(view)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "Tidak ada peramban untuk mencari", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada peramban untuk mencari"), Toast.LENGTH_SHORT).show()
         }
     }
 }

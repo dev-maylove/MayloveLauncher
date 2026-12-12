@@ -269,7 +269,11 @@ internal fun HomeExtras(
             if (total > 0) {
                 val top = counts.maxByOrNull { it.value }?.key
                 Text(
-                    text = context.getString(com.maylove.launcher.R.string.notification_count_summary, total, counts.size),
+                    text = if (settings.appLanguage == "id") {
+                        "$total notifikasi dari ${counts.size} aplikasi"
+                    } else {
+                        "$total notifications from ${counts.size} apps"
+                    },
                     color = accent,
                     fontSize = 13.sp,
                     textAlign = textAlign,

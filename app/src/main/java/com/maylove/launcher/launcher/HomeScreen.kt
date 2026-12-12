@@ -80,8 +80,8 @@ internal fun HomeScreen(
         ).toString()
     }
     val battery = rememberBatteryPercent(settings.showBatteryPercent, now)
-    val dateText = remember(now, battery) {
-        val date = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now))
+    val dateText = remember(now, battery, settings.appLanguage) {
+        val date = SimpleDateFormat("EEEE, d MMMM", Locale.forLanguageTag(settings.appLanguage)).format(Date(now))
         if (battery != null) "$date  \u00B7  $battery%" else date
     }
     val greeting = when (Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)) {
@@ -90,6 +90,7 @@ internal fun HomeScreen(
         in 15..17 -> stringResource(R.string.greeting_evening)
         else -> stringResource(R.string.greeting_night)
     }
+    val localizedGreeting = com.maylove.launcher.ui.translateUiText(greeting, settings.appLanguage)
     val accent = Color(settings.themeAccent)
     val alignEnd = settings.alignEnd
 
@@ -161,7 +162,7 @@ internal fun HomeScreen(
                 horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
             ) {
                 Text(
-                    text = greeting.uppercase(),
+                    text = localizedGreeting.uppercase(),
                     color = accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,

@@ -7,10 +7,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.maylove.launcher.media.NowPlaying
+import com.maylove.launcher.ui.AppLocale
+import java.util.Locale
 
 /** Preferensi launcher; state Compose agar UI reaktif. */
 class LauncherSettings(context: Context) {
     private val prefs = context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)
+
+    // Bahasa antarmuka aplikasi: "en" atau "id".
+    var appLanguage by mutableStateOf(prefs.getString(KEY_APP_LANGUAGE, if (Locale.getDefault().language == "id") "id" else "en") ?: "en")
+        private set
+
+    fun updateAppLanguage(value: String) {
+        appLanguage = if (value == "id") "id" else "en"
+        AppLocale.current = appLanguage
+        prefs.edit().putString(KEY_APP_LANGUAGE, appLanguage).apply()
+    }
 
     // Tampilan
     var alignEnd by mutableStateOf(prefs.getBoolean(KEY_ALIGN_END, false))
@@ -220,11 +232,14 @@ class LauncherSettings(context: Context) {
     fun updatePetalAutoBloom(v: Boolean) { petalAutoBloom = v; prefs.edit().putBoolean(KEY_PETAL_AUTO, v).apply() }
 
     init {
+        AppLocale.current = appLanguage
         // Metadata media hanya dibaca saat pengguna mengaktifkan Media Player.
         NowPlaying.setEnabled(mediaPlayer)
     }
 
     private companion object {
+        private const val KEY_APP_LANGUAGE = "app_language"
+
         const val KEY_WALLPAPER_URI = "custom_wallpaper_uri"
         const val KEY_WALLPAPER_PRESET = "wallpaper_preset"
         const val KEY_WALLPAPER_BLUR = "wallpaper_blur"

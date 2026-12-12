@@ -362,7 +362,7 @@ private fun openAppInfo(context: Context, packageName: String) {
             }
         )
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Tidak dapat membuka info aplikasi", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak dapat membuka info aplikasi"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -375,7 +375,7 @@ private fun uninstallApp(context: Context, packageName: String) {
             }
         )
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Tidak dapat mencopot aplikasi", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak dapat mencopot aplikasi"), Toast.LENGTH_SHORT).show()
     }
 }
 

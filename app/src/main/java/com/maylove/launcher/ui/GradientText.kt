@@ -51,6 +51,7 @@ fun Text(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current
 ) {
+    val localizedText = translateUiText(text, LocalAppLanguage.current)
     val merged = style.merge(
         color = color,
         fontSize = fontSize,
@@ -64,7 +65,7 @@ fun Text(
     )
     val base = merged.color.takeIf { it != Color.Unspecified } ?: LocalContentColor.current
     BasicText(
-        text = text,
+        text = localizedText,
         modifier = modifier,
         style = merged.withGradient(base),
         onTextLayout = onTextLayout ?: {},

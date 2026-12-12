@@ -278,14 +278,14 @@ internal fun launchApp(context: Context, packageName: String) {
     try {
         val launch = context.packageManager.getLaunchIntentForPackage(packageName)
         if (launch == null) {
-            Toast.makeText(context, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi tidak dapat dibuka"), Toast.LENGTH_SHORT).show()
             return
         }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launch)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Aplikasi sudah tidak tersedia", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi sudah tidak tersedia"), Toast.LENGTH_SHORT).show()
     } catch (_: SecurityException) {
-        Toast.makeText(context, "Tidak diizinkan membuka aplikasi ini", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak diizinkan membuka aplikasi ini"), Toast.LENGTH_SHORT).show()
     }
 }

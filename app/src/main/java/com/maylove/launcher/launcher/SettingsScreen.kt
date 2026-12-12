@@ -228,7 +228,7 @@ fun SettingsScreen(
                     settings = settings,
                     onBack = { page = SettingsPage.Themes },
                     onApplied = { theme ->
-                        Toast.makeText(context, "Tema \u201c${theme.name}\u201d diterapkan", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema \u201c${theme.name}\u201d diterapkan"), Toast.LENGTH_SHORT).show()
                         page = SettingsPage.Themes
                     }
                 )
@@ -246,7 +246,7 @@ fun SettingsScreen(
                     onWallpaper = { page = SettingsPage.ThemesWallpaper },
                     onDone = {
                         val saved = settings.saveCurrentThemeAs("Tema ${settings.myThemes.size + 1}")
-                        Toast.makeText(context, "Tema disimpan sebagai \u201c${saved.name}\u201d", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema disimpan sebagai \u201c${saved.name}\u201d"), Toast.LENGTH_SHORT).show()
                         page = SettingsPage.Themes
                     }
                 )
@@ -600,7 +600,7 @@ private fun MyThemesPage(
                     modifier = Modifier
                         .clickable {
                             settings.applyTheme(t)
-                            Toast.makeText(context, "Tema \u201c${t.name}\u201d diterapkan", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema \u201c${t.name}\u201d diterapkan"), Toast.LENGTH_SHORT).show()
                         }
                         .padding(8.dp)
                 )
@@ -783,14 +783,14 @@ private fun CommunityThemesPage(settings: LauncherSettings, onBack: () -> Unit, 
                 try {
                     context.startActivity(Intent.createChooser(send, "Bagikan tema"))
                 } catch (_: Exception) {
-                    Toast.makeText(context, "Tidak ada aplikasi untuk membagikan", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada aplikasi untuk membagikan"), Toast.LENGTH_SHORT).show()
                 }
             }
             CommunityCard(Icons.Outlined.Save, "Copy Current Theme", "Salin tema aktif ke clipboard") {
                 val text = settings.currentTheme("Tema ${settings.myThemes.size + 1}").toShareText()
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                 clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("MaYlove theme", text))
-                Toast.makeText(context, "Tema disalin ke clipboard", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema disalin ke clipboard"), Toast.LENGTH_SHORT).show()
             }
             CommunityCard(Icons.Outlined.Download, "Import Theme", "Tambahkan tema yang disalin ke clipboard ke My Themes") {
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
@@ -799,11 +799,11 @@ private fun CommunityThemesPage(settings: LauncherSettings, onBack: () -> Unit, 
                 val spec = parseShareText(text)
                 if (spec != null) {
                     settings.addTheme(spec)
-                    Toast.makeText(context, "Tema \u201c${spec.name}\u201d ditambahkan ke My Themes", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema \u201c${spec.name}\u201d ditambahkan ke My Themes"), Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(
                         context,
-                        "Clipboard tidak berisi tema MaYlove. Salin teks tema yang dibagikan, lalu coba lagi.",
+                        com.maylove.launcher.ui.localizedUiText("Clipboard tidak berisi tema MaYlove. Salin teks tema yang dibagikan, lalu coba lagi."),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1024,7 +1024,7 @@ private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) 
                         ComponentName(context, MayLoveLiveWallpaperService::class.java))
                 }
                 runCatching { context.startActivity(liveIntent) }.onFailure {
-                    Toast.makeText(context, "Preview live wallpaper tidak tersedia di perangkat ini", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Preview live wallpaper tidak tersedia di perangkat ini"), Toast.LENGTH_SHORT).show()
                 }
             }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.PlayArrow, null, tint = SettingsAccent, modifier = Modifier.size(28.dp))
@@ -1116,7 +1116,7 @@ private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) 
                     settings.updateWallpaperUri(photoUri)
                 } else settings.updateWallpaperPreset(index)
                 previewIndex = null; previewPhoto = false; pendingUri = null
-                Toast.makeText(context, "Wallpaper diterapkan", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Wallpaper diterapkan"), Toast.LENGTH_SHORT).show()
             }) { Text("Terapkan", color = SettingsAccent) } },
             dismissButton = { TextButton(onClick = { previewIndex = null; previewPhoto = false; pendingUri = null }) { Text("Batal", color = SettingsMuted) } }
         )
@@ -1171,11 +1171,11 @@ private fun ProductivityPage(
 
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) settings.updateCalendarPreview(true)
-        else Toast.makeText(context, "Izin kalender diperlukan untuk menampilkan agenda", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Izin kalender diperlukan untuk menampilkan agenda"), Toast.LENGTH_SHORT).show()
     }
     val lockAdmin = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (QuickLock.isAdminActive(context)) settings.updateQuickLock(true)
-        else Toast.makeText(context, "Izin admin tidak diberikan, Quick Lock tidak aktif", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Izin admin tidak diberikan, Quick Lock tidak aktif"), Toast.LENGTH_SHORT).show()
     }
 
     // Notification Listener is special access, not a runtime permission. Android may
@@ -1216,10 +1216,10 @@ private fun ProductivityPage(
         notificationAccessGranted = hasNotificationAccess()
         if (notificationAccessGranted) {
             applyPendingNotificationFeature()
-            Toast.makeText(context, "Notification Access aktif", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Notification Access aktif"), Toast.LENGTH_SHORT).show()
         } else {
             pendingNotificationFeature = null
-            Toast.makeText(context, "Notification Access belum diaktifkan", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Notification Access belum diaktifkan"), Toast.LENGTH_LONG).show()
         }
         notificationHelpStep = 0
     }
@@ -1239,7 +1239,7 @@ private fun ProductivityPage(
         try {
             appInfoLauncher.launch(intent)
         } catch (_: Exception) {
-            Toast.makeText(context, "Tidak dapat membuka Info Aplikasi", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak dapat membuka Info Aplikasi"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1247,7 +1247,7 @@ private fun ProductivityPage(
         try {
             notificationSettingsLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         } catch (_: Exception) {
-            Toast.makeText(context, "Pengaturan akses notifikasi tidak tersedia di perangkat ini", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Pengaturan akses notifikasi tidak tersedia di perangkat ini"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1256,7 +1256,7 @@ private fun ProductivityPage(
         if (!granted) {
             Toast.makeText(
                 context,
-                "Aktifkan Usage access untuk MaYlove Launcher, lalu kembali ke sini",
+                com.maylove.launcher.ui.localizedUiText("Aktifkan Usage access untuk MaYlove Launcher, lalu kembali ke sini"),
                 Toast.LENGTH_LONG
             ).show()
             safeStart(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -1271,7 +1271,7 @@ private fun ProductivityPage(
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         } catch (_: Exception) {
-            Toast.makeText(context, "Tidak ada aplikasi kalender yang tersedia", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada aplikasi kalender yang tersedia"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1572,7 +1572,7 @@ private fun shareApp(context: android.content.Context) {
     try {
         context.startActivity(Intent.createChooser(send, "Bagikan MaYlove Launcher").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) {
-        Toast.makeText(context, "Tidak ada aplikasi untuk membagikan", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada aplikasi untuk membagikan"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -1697,7 +1697,7 @@ private fun BackupPage(onBack: () -> Unit) {
             } catch (_: Exception) {
                 false
             }
-            Toast.makeText(context, if (ok) "Cadangan disimpan" else "Gagal menyimpan cadangan", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText(if (ok) "Cadangan disimpan" else "Gagal menyimpan cadangan"), Toast.LENGTH_SHORT).show()
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1708,11 +1708,11 @@ private fun BackupPage(onBack: () -> Unit) {
                 null
             }
             if (text != null && BackupManager.import(context, text)) {
-                Toast.makeText(context, "Cadangan dipulihkan", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Cadangan dipulihkan"), Toast.LENGTH_SHORT).show()
                 // Muat ulang agar semua state membaca data yang baru dipulihkan.
                 context.findActivity()?.recreate()
             } else {
-                Toast.makeText(context, "Berkas cadangan tidak valid", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Berkas cadangan tidak valid"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1792,7 +1792,7 @@ private fun openEmail(context: android.content.Context, subject: String, body: S
             }
         )
     } catch (_: Exception) {
-        Toast.makeText(context, "No email app found", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("No email app found"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -1814,6 +1814,15 @@ private fun AdvancedPage(
             .padding(horizontal = 24.dp)
     ) {
         SubPageHeader("Advanced", onBack)
+
+        SectionHeader("Language")
+        MenuRow(
+            Icons.Outlined.Description,
+            "App Language",
+            if (settings.appLanguage == "id") "Bahasa Indonesia" else "English"
+        ) {
+            settings.updateAppLanguage(if (settings.appLanguage == "id") "en" else "id")
+        }
 
         SectionHeader("Tampilan")
         ToggleRow(
@@ -1859,10 +1868,10 @@ private fun AdvancedPage(
         ) {
             Toast.makeText(
                 context,
-                """MaYlove Launcher ${BuildConfig.VERSION_NAME}
+                com.maylove.launcher.ui.localizedUiText("""MaYlove Launcher ${BuildConfig.VERSION_NAME}
 • Themes & Productivity menus
 • Alphabet index & animations
-• Settings redesign""",
+• Settings redesign"""),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -1885,7 +1894,7 @@ private fun AdvancedPage(
                     }
                 )
             } catch (_: Exception) {
-                Toast.makeText(context, "Cannot open uninstall", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Cannot open uninstall"), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -1905,7 +1914,7 @@ private fun AdvancedPage(
                     context.startActivity(launch)
                 }
             } catch (_: Exception) {
-                Toast.makeText(context, "Restart failed", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Restart failed"), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -1919,7 +1928,7 @@ private fun AdvancedPage(
                     Intent(Settings.ACTION_PRIVACY_SETTINGS)
                 )
             } catch (_: Exception) {
-                Toast.makeText(context, "Privacy settings unavailable", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Privacy settings unavailable"), Toast.LENGTH_SHORT).show()
             }
         }
         TextLink("Open source licenses") { dialog = "Open source licenses" to LicensesText }
@@ -2195,7 +2204,7 @@ private fun safeStart(context: android.content.Context, intent: Intent) {
     try {
         context.startActivity(intent)
     } catch (_: Exception) {
-        Toast.makeText(context, "Cannot open settings", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Cannot open settings"), Toast.LENGTH_SHORT).show()
     }
 }
 
