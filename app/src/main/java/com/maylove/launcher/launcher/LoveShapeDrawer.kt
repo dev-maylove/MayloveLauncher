@@ -519,56 +519,12 @@ internal fun LoveShapeDrawer(
 
 
 
-                    // Garis gradien dari tombol ke tiap ikon — muncul kiri→kanan mengikuti stagger yang sama
-                    if (progress > 0.02f && petalParams.isNotEmpty()) {
-                        val limit = min(petalParams.size, if (isEfficient) 40 else 120)
-                        val lineW = (iconPx * zoomNow * 0.02f).coerceIn(1.6f, 4f)
-                        for (i in 0 until limit) {
-                            val param = petalParams[i]
-                            val slot = param.slot
-                            val localT = ((progress - param.staggerStart) / param.denom).coerceIn(0f, 1f)
-                            if (localT < 0.015f) continue
-                            val eased = premiumReveal(localT)
-                            val alphaT = premiumReveal((localT - 0.05f).coerceIn(0f, 1f) / 0.95f)
-                            // Ujung garis = pusat tile di koordinat layar (ikut zoom/pan), tombol tidak ikut.
-                            val tileX = slot.x * zoomNow + panNow.x
-                            val tileY = slot.y * zoomNow + panNow.y
-                            val end = Offset(
-                                origin.x + (tileX - origin.x) * eased,
-                                origin.y + (tileY - origin.y) * eased
-                            )
-                            if (hypot(end.x - origin.x, end.y - origin.y) < 8f) continue
-                            val a = (0.20f + 0.60f * alphaT) * softGlow
-                            val brush = Brush.linearGradient(
-                                colors = listOf(
-                                    HoloMagenta.copy(alpha = 0.10f * a),
-                                    HoloViolet.copy(alpha = 0.75f * a),
-                                    HoloCyan.copy(alpha = 0.30f * a)
-                                ),
-                                start = origin,
-                                end = end
-                            )
-                            // Cahaya lembut di bawah garis inti.
-                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW * 3f, cap = StrokeCap.Round, alpha = 0.35f)
-                            drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW, cap = StrokeCap.Round)
-                        }
-                    }
+                    // Garis penghubung tombol ke ikon Favorit dihapus sesuai desain.
+
                 }
                 .drawWithContent {
                     drawContent()
-                    // Tekstur scanline statis. Tidak ada pita/sinar pemindaian yang
-                    // melintas di seluruh area; yang bergerak hanya pancaran lokal.
-                    val scanlineStep = if (isEfficient) 14f else 9f
-                    var y = 0f
-                    while (y < size.height) {
-                        drawLine(
-                            color = HoloCyan.copy(alpha = 0.025f),
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 0.7f
-                        )
-                        y += scanlineStep
-                    }
+                    // Garis scanline horizontal dihapus agar tidak tampak pembatas di bagian atas.
                     val twinklePhase = phaseState.value
                     // Partikel kecil deterministik; posisi stabil, intensitas berubah perlahan.
                     val particleCount = if (isEfficient) 12 else 26
@@ -1121,7 +1077,7 @@ internal fun generateFlowerSlots(
     // Reserve a full icon-sized gap. The previous 0.88x spacing allowed
     // adjacent icon bounds to intersect, especially on dense app drawers.
     val spacing = (iconSize * 1.32f).coerceAtLeast(1f)
-    val topMargin = maxOf(height * 0.055f, iconSize * 0.9f)
+    val topMargin = maxOf(height * 0.12f, iconSize * 1.15f)
     val sideMargin = iconSize * 0.72f
     val minRadius = buttonRadius + iconSize * 1.05f
     val maxRadius = (originY - topMargin).coerceAtLeast(minRadius)
