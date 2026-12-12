@@ -14,6 +14,8 @@ fun localizedUiText(source: String): String = translateUiText(source, AppLocale.
 
 private val idText = mapOf(
     "MaYlove Settings" to "Pengaturan MaYlove",
+    "About MaYlove" to "Tentang MaYlove",
+    "Identity, version, and legal information" to "Identitas, versi, dan informasi legal",
     "Free version" to "Versi gratis",
     "Productivity" to "Produktivitas",
     "Stay efficient and organized" to "Tetap efisien dan teratur",

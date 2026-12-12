@@ -39,6 +39,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -128,6 +129,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -153,7 +155,7 @@ private val SwitchThumb = Color(0xFFFFE6F2)         // soft pink-white thumb
 private enum class SettingsPage {
     Main, Productivity, Themes, ThemesMy, ThemesReady, ThemesCommunity,
     ThemesEdit, ThemesWallpaper, Help, Advanced, HiddenApps, Backup, Guide,
-    FlowerPetal
+    FlowerPetal, About
 }
 
 @Composable
@@ -290,6 +292,10 @@ fun SettingsScreen(
                     settings = settings,
                     onBack = { page = SettingsPage.Advanced }
                 )
+                SettingsPage.About -> AboutPage(
+                    settings = settings,
+                    onBack = { page = SettingsPage.Main }
+                )
             }
         }
     }
@@ -398,6 +404,13 @@ private fun MainSettingsPage(
                 subtitle = "Backup, launcher, privacy",
                 onClick = { onOpen(SettingsPage.Advanced) }
             )
+            NavDivider()
+            NavItem(
+                icon = Icons.Outlined.Info,
+                title = "About MaYlove",
+                subtitle = "Identity, version, and legal information",
+                onClick = { onOpen(SettingsPage.About) }
+            )
         }
 
         Text(
@@ -408,6 +421,190 @@ private fun MainSettingsPage(
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 36.dp, bottom = 28.dp)
         )
+    }
+}
+
+@Composable
+private fun AboutPage(
+    settings: LauncherSettings,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val isId = settings.appLanguage == "id"
+    val title = if (isId) "Tentang MaYlove" else "About MaYlove"
+    val description = if (isId) {
+        "Pengalaman Android yang lebih personal, dirancang dengan sentuhan elegan dan interaksi yang terasa alami."
+    } else {
+        "A more personal Android experience, shaped by elegant design and interactions that feel natural."
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
+    ) {
+        SubPageHeader(title, onBack)
+
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(30.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF17142B), Color(0xFF252047), Color(0xFF321B42))
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(30.dp))
+                .padding(horizontal = 22.dp, vertical = 28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(
+                    painter = painterResource(id = com.maylove.launcher.R.drawable.ic_launcher_art),
+                    contentDescription = "MaYlove Launcher logo",
+                    modifier = Modifier.size(116.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "MaYlove Launcher",
+                    color = SettingsText,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    "Beyond the Ordinary. Designed to Feel Different.",
+                    color = SettingsAccent,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 7.dp)
+                )
+                Text(
+                    description,
+                    color = SettingsMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 16.dp)
+                )
+                Box(
+                    Modifier
+                        .padding(top = 18.dp)
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(Color.White.copy(alpha = 0.09f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp))
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        (if (isId) "VERSI " else "VERSION ") + BuildConfig.VERSION_NAME,
+                        color = SettingsText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        SectionHeader(if (isId) "IDENTITAS APLIKASI" else "APP IDENTITY")
+        NavCard {
+            AboutInfoRow(if (isId) "Nama aplikasi" else "App name", "MaYlove Launcher")
+            NavDivider()
+            AboutInfoRow(if (isId) "Versi" else "Version", BuildConfig.VERSION_NAME)
+            NavDivider()
+            AboutInfoRow("Version code", BuildConfig.VERSION_CODE.toString())
+            NavDivider()
+            AboutInfoRow("Package ID", BuildConfig.APPLICATION_ID)
+            NavDivider()
+            AboutInfoRow(if (isId) "Android minimum" else "Minimum Android", "Android 8.0 (API 26)")
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionHeader(if (isId) "FILOSOFI DESAIN" else "DESIGN PHILOSOPHY")
+        NavCard {
+            AboutFeatureRow("Organic", if (isId) "Bentuk lembut dan komposisi yang terasa alami." else "Soft forms and naturally balanced composition.")
+            NavDivider()
+            AboutFeatureRow("Liquid", if (isId) "Gerakan dan transisi yang mengalir." else "Fluid motion and expressive transitions.")
+            NavDivider()
+            AboutFeatureRow("Glass", if (isId) "Lapisan transparan, refleksi, dan kedalaman visual." else "Transparent layers, reflections, and visual depth.")
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionHeader(if (isId) "INFORMASI & LEGAL" else "INFORMATION & LEGAL")
+        NavCard {
+            NavItem(
+                icon = Icons.Outlined.Description,
+                title = if (isId) "Kebijakan Privasi" else "Privacy Policy",
+                subtitle = if (isId) "Cara aplikasi menangani data dan izin" else "How the app handles data and permissions",
+                onClick = { dialog = (if (isId) "Kebijakan Privasi" else "Privacy Policy") to LegalDocuments.privacy(settings.appLanguage) }
+            )
+            NavDivider()
+            NavItem(
+                icon = Icons.Outlined.Description,
+                title = if (isId) "Syarat & Ketentuan" else "Terms & Conditions",
+                subtitle = if (isId) "Ketentuan penggunaan aplikasi" else "Terms governing use of the application",
+                onClick = { dialog = (if (isId) "Syarat & Ketentuan" else "Terms & Conditions") to LegalDocuments.terms(settings.appLanguage) }
+            )
+            NavDivider()
+            NavItem(
+                icon = Icons.Outlined.Info,
+                title = if (isId) "Lisensi Open Source" else "Open Source Licenses",
+                subtitle = if (isId) "Lisensi dan pemberitahuan komponen pihak ketiga" else "Licenses and notices for third-party components",
+                onClick = { dialog = (if (isId) "Lisensi Open Source" else "Open Source Licenses & Notices") to LegalDocuments.licenses(settings.appLanguage) }
+            )
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionHeader(if (isId) "PROYEK" else "PROJECT")
+        NavCard {
+            NavItem(
+                icon = Icons.Outlined.Groups,
+                title = "GitHub",
+                subtitle = "github.com/dev-maylove/MayloveLauncher",
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/dev-maylove/MayloveLauncher")))
+                    } catch (_: Exception) {
+                        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Cannot open link"), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }
+
+        Text(
+            "© ${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)} MaYlove Launcher",
+            color = SettingsMuted.copy(alpha = 0.65f),
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 30.dp)
+        )
+    }
+
+    dialog?.let { (dialogTitle, body) -> InfoDialog(dialogTitle, body) { dialog = null } }
+}
+
+@Composable
+private fun AboutInfoRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = SettingsMuted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Text(value, color = SettingsText, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun AboutFeatureRow(name: String, detail: String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp)) {
+        Text(name, color = SettingsAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(detail, color = SettingsMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
