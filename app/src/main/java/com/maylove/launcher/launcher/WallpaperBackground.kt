@@ -77,8 +77,9 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
     } else remember { mutableFloatStateOf(0.5f) }
     val palette = premiumPalettes[(settings.wallpaperPreset.coerceIn(0, premiumPalettes.lastIndex))]
     Box(modifier.clipToBounds()) {
-        if (bitmap != null) {
-            Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Wallpaper pilihan", contentScale = ContentScale.Crop,
+        val loaded = bitmap
+        if (loaded != null) {
+            Image(bitmap = loaded.asImageBitmap(), contentDescription = "Wallpaper pilihan", contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorOffset.first; translationY = sensorOffset.second }.blur(settings.wallpaperBlur.dp))
         } else if (settings.wallpaperPreset < 0) {
             // Preset -1 berarti artwork bawaan; animasi tidak boleh menggantinya dengan gradient.

@@ -86,6 +86,28 @@ class AppRepository(private val context: Context) {
         saveFavorites(replaceVisibleOrder(stored, moved))
     }
 
+    /**
+     * Hapus paket yang sudah tidak terpasang dari favorit, hidden, dan urutan drawer.
+     * Dipanggil setelah broadcast PACKAGE_REMOVED / PACKAGE_CHANGED.
+     */
+    fun pruneUninstalled(installedPackages: Set<String> = loadApps().mapTo(HashSet()) { it.packageName }) {
+        val favs = loadFavorites()
+        val prunedFavs = favs.filter { it in installedPackages }
+        if (prunedFavs.size != favs.size) saveFavorites(prunedFavs)
+
+        val hidden = loadHidden()
+        val prunedHidden = hidden.filter { it in installedPackages }.toSet()
+        if (prunedHidden.size != hidden.size) {
+            prefs.edit().putStringSet(KEY_HIDDEN, HashSet(prunedHidden)).apply()
+        }
+
+        val order = loadAppOrder()
+        val prunedOrder = order.filter { it in installedPackages }
+        if (prunedOrder.size != order.size) {
+            prefs.edit().putString(KEY_APP_ORDER, prunedOrder.joinToString("\n")).apply()
+        }
+    }
+
     /** Aplikasi yang disembunyikan pengguna dari Home dan All Apps. */
     fun loadHidden(): Set<String> = prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty().toSet()
 

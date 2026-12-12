@@ -64,9 +64,6 @@ internal fun HomeScreen(
     settings: LauncherSettings,
     counts: Map<String, Int>,
     onLaunch: (String) -> Unit,
-    onToggleFavorite: (String) -> Unit,
-    onMoveFavorite: (String, Int) -> Unit,
-    onHide: (String) -> Unit,
     onOpenAllApps: () -> Unit
 ) {
     val context = LocalContext.current

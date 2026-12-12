@@ -61,7 +61,12 @@ class MainActivity : ComponentActivity() {
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             IconCache.clear()
-            refreshApps()
+            // Bersihkan preferensi dari paket yang sudah tidak terpasang, lalu muat ulang state UI.
+            val apps = repository.loadApps()
+            repository.pruneUninstalled(apps.mapTo(HashSet()) { it.packageName })
+            allApps = apps
+            favorites = repository.loadFavorites()
+            hidden = repository.loadHidden()
         }
     }
 
@@ -139,10 +144,6 @@ class MainActivity : ComponentActivity() {
                         onMoveFavorite = { packageName, delta ->
                             repository.moveFavorite(packageName, delta)
                             favorites = repository.loadFavorites()
-                        },
-                        onMoveApp = { packageName, delta ->
-                            repository.moveApp(packageName, delta, visibleApps.map { it.packageName })
-                            allApps = repository.loadApps()
                         }
                     )
                 }
@@ -175,13 +176,25 @@ class MainActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshApps()
         favorites = repository.loadFavorites()
+        hidden = repository.loadHidden()
+        widgetIds = widgetStore.load()
         widgetHost.startListening()
     }
 
     override fun onStop() {
-        unregisterReceiver(packageReceiver)
+        try {
+            unregisterReceiver(packageReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Receiver belum terdaftar (jarang, tapi aman di edge case lifecycle).
+        }
         widgetHost.stopListening()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        refreshJob?.cancel()
+        refreshJob = null
+        super.onDestroy()
     }
 
     private fun refreshApps() {

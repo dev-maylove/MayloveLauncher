@@ -1,35 +1,18 @@
 package com.maylove.launcher.launcher
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import com.maylove.launcher.R
-import androidx.compose.foundation.layout.heightIn
-import android.widget.Toast
-import android.net.Uri
-import android.content.Intent
-import android.content.Context
-import android.content.ActivityNotFoundException
 import android.app.SearchManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.Image
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -39,16 +22,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -59,8 +44,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
-import com.maylove.launcher.ui.GradientTextBrush
-import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,20 +58,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maylove.launcher.apps.ListRow
 import com.maylove.launcher.apps.SectionKind
 import com.maylove.launcher.settings.LauncherSettings
-import kotlinx.coroutines.launch
+import com.maylove.launcher.ui.GradientTextBrush
+import com.maylove.launcher.ui.Text
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * App drawer — Flower Petal Interface.
@@ -114,7 +102,6 @@ internal fun AllAppsScreen(
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
-    onMoveApp: (String, Int) -> Unit,
     onHide: (String) -> Unit = {},
     onBack: () -> Unit = {},
     onOpenSettings: () -> Unit = {}
@@ -124,10 +111,8 @@ internal fun AllAppsScreen(
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank()
     var searchOpen by remember { mutableStateOf(false) }
-    val editMode = false // App Drawer tidak lagi memakai tombol Edit.
 
-    // Tanpa indeks alfabet: flower selalu menampilkan SEMUA aplikasi.
-    // Mode pencarian tetap memakai daftar vertikal.
+    // Mode pencarian memakai grid hasil; di luar itu flower menampilkan favorit.
     val baseRows = remember(rows, searching) {
         if (searching) rows else rows.filterNot { it is ListRow.Section }
     }
@@ -355,112 +340,8 @@ internal fun AllAppsScreen(
                             }
                         }
                     } else {
-                        // Favorit dipindahkan dari Home ke App Drawer.
-                        // Tampilan normal hanya menampilkan aplikasi favorit; pencarian
-                        // di atas tetap menampilkan semua aplikasi yang cocok.
-                        val petalApps = if (editMode) drawerApps
-                            else drawerApps.filter { it.packageName in favorites }
-                        if (editMode) {
-                            val gridState = rememberLazyGridState()
-                            var draggedPackage by remember { mutableStateOf<String?>(null) }
-                            var dragPointer by remember { mutableStateOf(Offset.Zero) }
-                            val latestApps by rememberUpdatedState(petalApps)
-                            val latestMoveApp by rememberUpdatedState(onMoveApp)
-                            LazyVerticalGrid(
-                                state = gridState,
-                                columns = GridCells.Adaptive(minSize = 104.dp),
-                                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 90.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                item(key = "drag_hint", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                    Text(
-                                        "Tekan lama ikon, lalu seret untuk mengatur posisi",
-                                        color = Color(0x99FFFFFF), fontSize = 11.sp,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                    )
-                                }
-                                gridItems(petalApps, key = { app -> app.packageName }) { app ->
-                                    val isDragging = draggedPackage == app.packageName
-                                    Column(
-                                        Modifier
-                                            .padding(5.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(if (isDragging) accent.copy(alpha = 0.30f) else Color(0x22FFFFFF))
-                                            .zIndex(if (isDragging) 1f else 0f)
-                                            .graphicsLayer {
-                                                if (isDragging) {
-                                                    val item = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == app.packageName }
-                                                    if (item != null) {
-                                                        translationX = dragPointer.x - (item.offset.x + item.size.width / 2f)
-                                                        translationY = dragPointer.y - (item.offset.y + item.size.height / 2f)
-                                                    }
-                                                    scaleX = 1.06f
-                                                    scaleY = 1.06f
-                                                    shadowElevation = 18.dp.toPx()
-                                                } else {
-                                                    translationX = 0f
-                                                    translationY = 0f
-                                                    scaleX = 1f
-                                                    scaleY = 1f
-                                                    shadowElevation = 0f
-                                                }
-                                            }
-                                            .pointerInput(app.packageName) {
-                                                detectDragGesturesAfterLongPress(
-                                                    onDragStart = { _ ->
-                                                        draggedPackage = app.packageName
-                                                        val item = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == app.packageName }
-                                                        dragPointer = if (item != null) Offset(
-                                                            item.offset.x + item.size.width / 2f,
-                                                            item.offset.y + item.size.height / 2f
-                                                        ) else Offset.Zero
-                                                    },
-                                                    onDrag = { change, amount ->
-                                                        change.consume()
-                                                        dragPointer += amount
-                                                        val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-                                                            dragPointer.x >= info.offset.x && dragPointer.x <= info.offset.x + info.size.width &&
-                                                                dragPointer.y >= info.offset.y && dragPointer.y <= info.offset.y + info.size.height
-                                                        }
-                                                        val from = latestApps.indexOfFirst { it.packageName == app.packageName }
-                                                        val to = target?.let { info -> latestApps.indexOfFirst { it.packageName == info.key } } ?: -1
-                                                        if (from >= 0 && to >= 0 && from != to) {
-                                                            latestMoveApp(app.packageName, to - from)
-                                                        }
-                                                    },
-                                                    onDragEnd = {
-                                                        draggedPackage = null
-                                                        dragPointer = Offset.Zero
-                                                    },
-                                                    onDragCancel = {
-                                                        draggedPackage = null
-                                                        dragPointer = Offset.Zero
-                                                    }
-                                                )
-                                            }
-                                            .padding(8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        AppEntry(
-                                            app = app,
-                                            isFavorite = app.packageName in favorites,
-                                            settings = settings,
-                                            notificationCount = counts[app.packageName] ?: 0,
-                                            large = false,
-                                            onLaunch = { if (!editMode) onLaunch(app.packageName) },
-                                            onToggleFavorite = { onToggleFavorite(app.packageName) },
-                                            onMove = { delta -> onMoveFavorite(app.packageName, delta) },
-                                            onHide = { onHide(app.packageName) },
-                                            showLabel = true,
-                                            forceShowIcon = true,
-                                            enableContextMenu = !editMode
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                        // Tampilan awal: pertahankan tombol kelopak dan garis kipas,
-                        // tetapi jangan tampilkan tile aplikasi sebelum pencarian.
+                        // Favorit di App Drawer (flower). Pencarian di atas menampilkan semua aplikasi yang cocok.
+                        val petalApps = drawerApps.filter { it.packageName in favorites }
                         LoveShapeDrawer(
                             apps = petalApps,
                             favoritePackages = favorites,
@@ -474,7 +355,7 @@ internal fun AllAppsScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                         if (petalApps.isEmpty()) {
-                            // Petunjuk saat belum ada favorit: satu-satunya cara menambah favorit adalah lewat pencarian.
+                            // Petunjuk saat belum ada favorit: tambah lewat pencarian + tekan lama.
                             Text(
                                 "Belum ada favorit.\nCari aplikasi, tekan lama ikonnya, lalu pilih “Tambah ke favorit”.",
                                 color = Color(0xB3FFFFFF),
@@ -485,7 +366,6 @@ internal fun AllAppsScreen(
                                     .padding(start = 32.dp, end = 32.dp, top = 72.dp)
                             )
                         }
-                    }
                     }
                 }
             }

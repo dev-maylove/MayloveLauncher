@@ -1099,8 +1099,9 @@ private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) 
             containerColor = SettingsCard,
             title = { Text(if (previewPhoto) "Preview foto pribadi" else "Preview ${cat.name}", color = SettingsText) },
             text = {
-                if (previewPhoto && pendingUri != null) {
-                    WallpaperPhotoPreview(pendingUri!!)
+                val photoUri = pendingUri
+                if (previewPhoto && photoUri != null) {
+                    WallpaperPhotoPreview(photoUri)
                 } else {
                     Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(cat.colors))) {
                         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.22f), Color.Transparent))))
@@ -1109,9 +1110,10 @@ private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) 
                 }
             },
             confirmButton = { TextButton(onClick = {
-                if (previewPhoto && pendingUri != null) {
-                    runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(pendingUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    settings.updateWallpaperUri(pendingUri)
+                val photoUri = pendingUri
+                if (previewPhoto && photoUri != null) {
+                    runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(photoUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    settings.updateWallpaperUri(photoUri)
                 } else settings.updateWallpaperPreset(index)
                 previewIndex = null; previewPhoto = false; pendingUri = null
                 Toast.makeText(context, "Wallpaper diterapkan", Toast.LENGTH_SHORT).show()
@@ -1136,7 +1138,8 @@ private fun WallpaperPhotoPreview(uriText: String) {
             }.getOrNull()
         }
     }
-    if (bitmap != null) androidx.compose.foundation.Image(bitmap!!.asImageBitmap(), null,
+    val loaded = bitmap
+    if (loaded != null) androidx.compose.foundation.Image(loaded.asImageBitmap(), null,
         Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
     else Box(Modifier.fillMaxWidth().height(300.dp).background(SettingsCardSoft), contentAlignment = Alignment.Center) {
         Text("Memuat foto…", color = SettingsMuted)

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.maylove.launcher.apps.AppInfo
+import com.maylove.launcher.apps.RecentAppsStore
 import com.maylove.launcher.media.NowPlaying
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.usage.UsageRepository
@@ -266,11 +267,28 @@ internal fun HomeExtras(
         }
 
         // --- Saran aplikasi yang sering dipakai ---
-        if (settings.suggestOftenUsed && usage.isNotEmpty()) {
-            val suggested = remember(apps, usage, favoritePackages) {
-                apps.filter { it.packageName !in favoritePackages && (usage[it.packageName] ?: 0L) > 0L }
-                    .sortedByDescending { usage[it.packageName] ?: 0L }
-                    .take(3)
+        // Utama: UsageStats (7 hari). Cadangan: riwayat peluncuran dari launcher sendiri
+        // agar saran tetap muncul meski akses Usage belum diberikan.
+        if (settings.suggestOftenUsed) {
+            val recent = remember(now / 60_000L) {
+                RecentAppsStore(context).load()
+            }
+            val suggested = remember(apps, usage, favoritePackages, recent) {
+                val byPackage = apps.associateBy { it.packageName }
+                val fromUsage = if (usage.isNotEmpty()) {
+                    apps.filter { it.packageName !in favoritePackages && (usage[it.packageName] ?: 0L) > 0L }
+                        .sortedByDescending { usage[it.packageName] ?: 0L }
+                } else emptyList()
+                if (fromUsage.isNotEmpty()) {
+                    fromUsage.take(3)
+                } else {
+                    recent.asSequence()
+                        .filter { it !in favoritePackages }
+                        .mapNotNull { byPackage[it] }
+                        .distinctBy { it.packageName }
+                        .take(3)
+                        .toList()
+                }
             }
             if (suggested.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = rowArrangement) {

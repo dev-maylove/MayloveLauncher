@@ -321,7 +321,10 @@ internal object IconCache {
     }
 
     fun get(context: Context, packageName: String, activityName: String? = null): ImageBitmap? {
-        cache.get(packageName)?.let { return it }
+        // Kunci cache mencakup activity agar ikon launcher spesifik tidak tertukar
+        // bila satu paket punya beberapa activity MAIN/LAUNCHER.
+        val cacheKey = if (activityName.isNullOrBlank()) packageName else "$packageName/$activityName"
+        cache.get(cacheKey)?.let { return it }
         val style = themed
         return try {
             val pm = context.packageManager
@@ -332,7 +335,7 @@ internal object IconCache {
             val drawable = themedDrawable(original, style) ?: original
             val bmp = drawable.toBitmap(192, 192).asImageBitmap()
             // Jangan simpan hasil yang dibuat dengan gaya lama.
-            if (style == themed) cache.put(packageName, bmp)
+            if (style == themed) cache.put(cacheKey, bmp)
             bmp
         } catch (_: Exception) {
             null

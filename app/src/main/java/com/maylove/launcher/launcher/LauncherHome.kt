@@ -60,7 +60,6 @@ fun LauncherHome(
     onRemoveWidget: (Int) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
-    onMoveApp: (String, Int) -> Unit,
     hiddenApps: List<AppInfo>,
     onHideApp: (String) -> Unit,
     onUnhideApp: (String) -> Unit
@@ -199,9 +198,6 @@ fun LauncherHome(
                 settings = settings,
                 counts = counts,
                 onLaunch = { launchApp(context, it) },
-                onToggleFavorite = onToggleFavorite,
-                onMoveFavorite = onMoveFavorite,
-                onHide = onHideApp,
                 onOpenAllApps = {
                     focusSearch = false
                     query = ""
@@ -226,7 +222,6 @@ fun LauncherHome(
                 onLaunch = { launchApp(context, it) },
                 onToggleFavorite = onToggleFavorite,
                 onMoveFavorite = onMoveFavorite,
-                onMoveApp = onMoveApp,
                 onHide = onHideApp,
                 onBack = { goHome() },
                 onOpenSettings = {
