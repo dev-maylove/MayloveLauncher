@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -369,24 +370,10 @@ internal fun LoveShapeDrawer(
             ),
             label = "idleSway"
         )
-        // Putaran kontinu untuk kipas garis dekoratif. State dibaca di draw phase
-        // agar hanya kanvas yang digambar ulang, bukan seluruh daftar ikon.
-        val rayRotationState = holo.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = when {
-                        isEfficient -> 30000
-                        isPerformance -> 14000
-                        else -> 22000
-                    },
-                    easing = LinearEasing
-                ),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "decorativeRayRotation"
-        )
+        // Animasi pemindaian hologram; hanya lapisan cahaya yang bergerak,
+        // bukan bentuk bunga atau posisi ikon.
+        val holoScanState = phaseState
+
 
         val accent = Color(settings.themeAccent)
         val allowIconShadow = !isEfficient
@@ -522,13 +509,11 @@ internal fun LoveShapeDrawer(
                     if (progress > 0.02f) {
                         // 375 garis kipas memenuhi area layar dari tombol bunga hingga tepi atas/samping.
                         // Setiap garis tetap memiliki panjang berbeda, tetapi semuanya menjangkau area penuh.
-                        val decorativeRays = 375
+                        val decorativeRays = if (isEfficient) 72 else 144
                         val spread = 1.48f
-                        val rotation = Math.toRadians(rayRotationState.value.toDouble()).toFloat()
                         for (i in 0 until decorativeRays) {
                             val t = i.toFloat() / (decorativeRays - 1).coerceAtLeast(1)
-                            val baseAngle = -Math.PI.toFloat() * 0.5f + (t - 0.5f) * spread
-                            val angle = baseAngle + rotation
+                            val angle = -Math.PI.toFloat() * 0.5f + (t - 0.5f) * spread
                             val dx = cos(angle)
                             val dy = sin(angle)
 
@@ -559,19 +544,19 @@ internal fun LoveShapeDrawer(
                                 (originY + dy * rayLength).coerceIn(1f, size.height - 1f)
                             )
 
-                            // Satu hue unik untuk setiap garis.
-                            val hue = i.toFloat() * (360f / decorativeRays)
-                            val jewel = Color.hsv(hue, 0.82f, 1f)
-                            val rayAlpha = (0.24f + 0.24f * progress) * softGlow
+                            // Palet hologram terkunci pada cyan, biru, dan violet.
+                            val hueMix = (sin(i * 0.19f) + 1f) * 0.5f
+                            val jewel = androidx.compose.ui.graphics.lerp(HoloCyan, HoloViolet, hueMix)
+                            val rayAlpha = (0.15f + 0.18f * progress) * softGlow
                             drawLine(
-                                color = jewel.copy(alpha = 0.24f * rayAlpha),
+                                color = jewel.copy(alpha = 0.30f * rayAlpha),
                                 start = origin,
                                 end = end,
                                 strokeWidth = 4.2f,
                                 cap = StrokeCap.Round
                             )
                             drawLine(
-                                color = jewel.copy(alpha = 0.92f * rayAlpha),
+                                color = jewel.copy(alpha = 0.72f * rayAlpha),
                                 start = origin,
                                 end = end,
                                 strokeWidth = 1.15f,
@@ -613,6 +598,57 @@ internal fun LoveShapeDrawer(
                             drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW * 3f, cap = StrokeCap.Round, alpha = 0.35f)
                             drawLine(brush = brush, start = origin, end = end, strokeWidth = lineW, cap = StrokeCap.Round)
                         }
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    // Lapisan hologram berada di atas seluruh area bunga, termasuk ikon,
+                    // kelopak, dan garis koneksi. Hanya cahaya yang bergerak.
+                    val scanPhase = holoScanState.value
+                    val scanY = (scanPhase * (size.height + 90f)) - 45f
+                    val scanBand = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            HoloCyan.copy(alpha = if (isEfficient) 0.035f else 0.065f),
+                            HoloSoftWhite.copy(alpha = if (isEfficient) 0.045f else 0.085f),
+                            HoloViolet.copy(alpha = if (isEfficient) 0.025f else 0.05f),
+                            Color.Transparent
+                        ),
+                        startY = scanY - 34f,
+                        endY = scanY + 34f
+                    )
+                    drawRect(brush = scanBand)
+                    drawLine(
+                        color = HoloCyan.copy(alpha = if (isEfficient) 0.18f else 0.30f),
+                        start = Offset(0f, scanY),
+                        end = Offset(size.width, scanY),
+                        strokeWidth = if (isEfficient) 1f else 1.5f
+                    )
+                    // Scanline tipis memberi tekstur proyeksi, bukan rotasi bunga.
+                    val scanlineStep = if (isEfficient) 14f else 9f
+                    var y = 0f
+                    while (y < size.height) {
+                        drawLine(
+                            color = HoloCyan.copy(alpha = 0.025f),
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 0.7f
+                        )
+                        y += scanlineStep
+                    }
+                    // Partikel kecil deterministik; posisi stabil, intensitas berubah perlahan.
+                    val particleCount = if (isEfficient) 12 else 26
+                    for (i in 0 until particleCount) {
+                        val px = ((i * 73 + 29) % 997) / 997f * size.width
+                        val py = ((i * 137 + 61) % 991) / 991f * size.height
+                        val twinkle = (sin(scanPhase * (2f * PI.toFloat()) + i * 1.7f) + 1f) * 0.5f
+                        val radius = 1.1f + twinkle * 1.5f
+                        drawCircle(
+                            color = (if (i % 3 == 0) HoloViolet else HoloCyan)
+                                .copy(alpha = (0.10f + twinkle * 0.25f) * if (isEfficient) 0.65f else 1f),
+                            radius = radius,
+                            center = Offset(px, py)
+                        )
                     }
                 }
         ) {
