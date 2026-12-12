@@ -60,13 +60,15 @@ class MainActivity : ComponentActivity() {
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            // Saat update, Android mengirim PACKAGE_REMOVED sementara paket sedang
+            // diganti. Jangan prune data pada fase sementara ini: favorit/urutan
+            // aplikasi akan hilang sebelum PACKAGE_ADDED / PACKAGE_REPLACED tiba.
+            if (intent?.action == Intent.ACTION_PACKAGE_REMOVED &&
+                intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            ) return
+
             IconCache.clear()
-            // Bersihkan preferensi dari paket yang sudah tidak terpasang, lalu muat ulang state UI.
-            val apps = repository.loadApps()
-            repository.pruneUninstalled(apps.mapTo(HashSet()) { it.packageName })
-            allApps = apps
-            favorites = repository.loadFavorites()
-            hidden = repository.loadHidden()
+            refreshAppsAndPrune()
         }
     }
 
@@ -174,7 +176,7 @@ class MainActivity : ComponentActivity() {
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        refreshApps()
+        refreshAppsAndPrune()
         favorites = repository.loadFavorites()
         hidden = repository.loadHidden()
         widgetIds = widgetStore.load()
@@ -197,10 +199,20 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun refreshApps() {
+    private fun refreshAppsAndPrune() {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
-            allApps = withContext(Dispatchers.Default) { repository.loadApps() }
+            // PackageManager adalah operasi Binder; lakukan di dispatcher IO agar
+            // perubahan paket tidak menahan frame UI. Prune memakai snapshot paket
+            // yang sama dengan daftar yang kemudian dipublikasikan ke Compose.
+            val apps = withContext(Dispatchers.IO) {
+                repository.loadApps().also { discovered ->
+                    repository.pruneUninstalled(discovered.mapTo(HashSet()) { it.packageName })
+                }
+            }
+            allApps = apps
+            favorites = repository.loadFavorites()
+            hidden = repository.loadHidden()
         }
     }
 

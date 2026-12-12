@@ -1111,12 +1111,30 @@ private fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit) 
             },
             confirmButton = { TextButton(onClick = {
                 val photoUri = pendingUri
+                var applied = true
                 if (previewPhoto && photoUri != null) {
-                    runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(photoUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    settings.updateWallpaperUri(photoUri)
+                    val uri = Uri.parse(photoUri)
+                    val alreadyPersisted = context.contentResolver.persistedUriPermissions.any {
+                        it.uri == uri && it.isReadPermission
+                    }
+                    val permissionPersisted = alreadyPersisted || runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }.isSuccess
+                    if (permissionPersisted) settings.updateWallpaperUri(photoUri)
+                    else {
+                        applied = false
+                        Toast.makeText(
+                            context,
+                            "Akses foto tidak dapat disimpan. Pilih gambar lain.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 } else settings.updateWallpaperPreset(index)
                 previewIndex = null; previewPhoto = false; pendingUri = null
-                Toast.makeText(context, "Wallpaper diterapkan", Toast.LENGTH_SHORT).show()
+                if (applied) Toast.makeText(context, "Wallpaper diterapkan", Toast.LENGTH_SHORT).show()
             }) { Text("Terapkan", color = SettingsAccent) } },
             dismissButton = { TextButton(onClick = { previewIndex = null; previewPhoto = false; pendingUri = null }) { Text("Batal", color = SettingsMuted) } }
         )
