@@ -844,7 +844,7 @@ internal fun FlowerAppIcon(
     onMove: ((Int) -> Unit)? = null,
     /** True bila tile Favorit dapat dipindahkan dengan tekan-lama. */
     dragReorder: Boolean = false,
-    /** Gesture drag dipasang pada node interaktif yang sama agar tidak kalah dari clickable anak. */
+    /** Gesture drag dipasang pada seluruh tile bunga, bukan hanya lingkaran ikon tengah. */
     dragModifier: Modifier = Modifier,
     /** Naikkan nilainya untuk membuka menu dari luar. */
     menuSignal: Int = 0
@@ -871,6 +871,8 @@ internal fun FlowerAppIcon(
         // (tidak dipotong) dan dipusatkan, sehingga ujung kelopak sedikit bertumpuk dengan tetangga.
         modifier
             .size(size)
+            // Area drag mencakup seluruh tile bunga, termasuk kelopak di luar lingkaran ikon.
+            .then(dragModifier)
             .drawBehind {
                 val art = flower
                 if (art != null) {
@@ -928,8 +930,7 @@ internal fun FlowerAppIcon(
                             }
                         )
                     }
-                )
-                .then(dragModifier),
+                ),
             contentAlignment = Alignment.Center
         ) {
             icon?.let { bmp ->
