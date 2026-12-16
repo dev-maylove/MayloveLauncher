@@ -33,7 +33,7 @@ object QuickLock {
             .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component(context))
             .putExtra(
                 DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "Diperlukan hanya untuk mengunci layar dengan ketuk dua kali di Home. Tidak ada data yang diakses."
+                com.maylove.launcher.ui.localizedUiText("Diperlukan hanya untuk mengunci layar dengan ketuk dua kali di Home. Tidak ada data yang diakses.")
             )
 
     fun removeAdmin(context: Context) {

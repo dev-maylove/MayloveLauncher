@@ -35,7 +35,7 @@ class LauncherUiSmokeTest {
         val drawerButton = compose.onNodeWithContentDescription("Buka semua aplikasi")
         drawerButton.assertExists()
         drawerButton.performClick()
-        compose.onNodeWithContentDescription("Cari aplikasi").assertExists()
+        compose.onNodeWithContentDescription(com.maylove.launcher.ui.localizedUiText("Cari aplikasi")).assertExists()
         compose.activity.onBackPressedDispatcher.onBackPressed()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Buka semua aplikasi").assertExists()
@@ -45,6 +45,6 @@ class LauncherUiSmokeTest {
         acceptTermsIfShown()
         compose.onNodeWithTag("home-gesture-surface")
             .performTouchInput { doubleClick(center) }
-        compose.onNodeWithContentDescription("Cari aplikasi").assertExists()
+        compose.onNodeWithContentDescription(com.maylove.launcher.ui.localizedUiText("Cari aplikasi")).assertExists()
     }
 }

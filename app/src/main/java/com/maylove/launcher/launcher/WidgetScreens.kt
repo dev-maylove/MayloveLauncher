@@ -75,7 +75,7 @@ internal fun WidgetScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = com.maylove.launcher.ui.localizedUiText("Kembali"))
             }
             Text("Widget", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             TextButton(onClick = onAdd) { Text("Tambah") }

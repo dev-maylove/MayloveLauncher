@@ -186,6 +186,7 @@ internal fun AppEntry(
                 }
                 Text(
                     text = app.label,
+                    translate = false,
                     color = Color.White,
                     fontSize = nameSize,
                     fontWeight = if (large) FontWeight.Medium else FontWeight.Normal,
@@ -425,6 +426,7 @@ internal fun HomeAppTile(
         )
         Text(
             text = app.label,
+                    translate = false,
             color = Color.White,
             fontSize = 11.sp,
             lineHeight = 13.sp,

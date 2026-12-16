@@ -154,7 +154,7 @@ internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
             Icons.Outlined.Description,
             "How-To's",
             "Pelajari cara memakai fitur MaYlove Launcher",
-            onOpenGuide
+            onClick = onOpenGuide
         )
 
         MenuRow(
@@ -168,7 +168,7 @@ internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
             "Request a feature",
             "Do you have an idea for MaYlove Launcher?"
         ) {
-            openEmail(context, "Feature request \u2014 MaYlove Launcher", "Describe your idea:\n\n")
+            openEmail(context, com.maylove.launcher.ui.localizedUiText("Feature request") + " \u2014 MaYlove Launcher", com.maylove.launcher.ui.localizedUiText("Describe your idea:\n\n"))
         }
 
         MenuRow(
@@ -178,8 +178,8 @@ internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
         ) {
             openEmail(
                 context,
-                "Bug report \u2014 MaYlove Launcher ${BuildConfig.VERSION_NAME}",
-                "What happened?\n\nSteps to reproduce:\n1.\n2.\n\nDevice / Android version:\n"
+                com.maylove.launcher.ui.localizedUiText("Bug report") + " \u2014 MaYlove Launcher ${BuildConfig.VERSION_NAME}",
+                com.maylove.launcher.ui.localizedUiText("What happened?\n\nSteps to reproduce:\n1.\n2.\n\nDevice / Android version:\n")
             )
         }
 
@@ -195,7 +195,7 @@ internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
             Icons.Outlined.HelpOutline,
             "Help Page",
             "Panduan fitur, izin yang diminta, dan pemecahan masalah",
-            onOpenGuide
+            onClick = onOpenGuide
         )
 
         MenuRow(
@@ -203,7 +203,7 @@ internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
             "Contact our support",
             "Get in touch when facing individual or complex issues"
         ) {
-            openEmail(context, "Support \u2014 MaYlove Launcher", "")
+            openEmail(context, com.maylove.launcher.ui.localizedUiText("Support") + " \u2014 MaYlove Launcher", "")
         }
 
         Spacer(Modifier.height(32.dp))
@@ -215,11 +215,11 @@ internal fun shareApp(context: android.content.Context) {
         type = "text/plain"
         putExtra(
             Intent.EXTRA_TEXT,
-            "Coba MaYlove Launcher: launcher Android minimalis dengan Flower App Drawer, favorit, dan tema."
+            com.maylove.launcher.ui.localizedUiText("Coba MaYlove Launcher: launcher Android minimalis dengan Flower App Drawer, favorit, dan tema.")
         )
     }
     try {
-        context.startActivity(Intent.createChooser(send, "Bagikan MaYlove Launcher").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, com.maylove.launcher.ui.localizedUiText("Bagikan MaYlove Launcher")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) {
         Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada aplikasi untuk membagikan"), Toast.LENGTH_SHORT).show()
     }
@@ -241,7 +241,7 @@ internal val GuideSections = listOf(
     ),
     GuideSection(
         "Pencarian",
-        "Tombol Cari di kanan atas Home membuka All Apps dengan keyboard. Hasil diurutkan: yang diawali kata kunci lebih dulu. " +
+        "Tombol pencarian di kanan atas Daftar Aplikasi membuka kotak pencarian. Hasil diurutkan: yang diawali kata kunci lebih dulu. " +
             "Dengan Smart Search aktif, ada baris \u201cCari di web\u201d di akhir hasil."
     ),
     GuideSection(
@@ -317,7 +317,7 @@ internal fun HiddenAppsPage(hiddenApps: List<AppInfo>, onUnhide: (String) -> Uni
             )
         } else {
             hiddenApps.forEach { app ->
-                MenuRow(Icons.Outlined.VisibilityOff, app.label, "Ketuk untuk menampilkan kembali") {
+                MenuRow(Icons.Outlined.VisibilityOff, app.label, "Ketuk untuk menampilkan kembali", translateTitle = false) {
                     onUnhide(app.packageName)
                 }
             }
@@ -341,7 +341,7 @@ internal fun BackupPage(onBack: () -> Unit) {
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
                         val backup = BackupManager.export(appContext).toByteArray(Charsets.UTF_8)
-                        appContext.contentResolver.openOutputStream(uri)?.use { output ->
+                        appContext.contentResolver.openOutputStream(uri, "wt")?.use { output ->
                             output.write(backup)
                             output.flush()
                         } ?: error("Tidak dapat membuka berkas tujuan")
@@ -746,7 +746,7 @@ internal fun NavItem(
 }
 
 @Composable
-internal fun MenuRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+internal fun MenuRow(icon: ImageVector, title: String, subtitle: String?, translateTitle: Boolean = true, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -757,7 +757,7 @@ internal fun MenuRow(icon: ImageVector, title: String, subtitle: String?, onClic
         Icon(icon, null, tint = SettingsText, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = SettingsText, fontSize = 17.sp)
+            Text(title, color = SettingsText, fontSize = 17.sp, translate = translateTitle)
             if (subtitle != null) {
                 Text(subtitle, color = SettingsMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
             }

@@ -273,7 +273,7 @@ internal fun MayloveButton(accent: Color, onClick: () -> Unit, modifier: Modifie
                 .background(fillBrush)
                 .border(1.5.dp, borderBrush, CircleShape)
                 .clickable(interactionSource = source, indication = null, onClick = onClick)
-                .semantics { contentDescription = "Buka semua aplikasi" },
+                .semantics { contentDescription = com.maylove.launcher.ui.localizedUiText("Buka semua aplikasi") },
             contentAlignment = Alignment.Center
         ) {
             Text(

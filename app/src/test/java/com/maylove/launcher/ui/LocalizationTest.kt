@@ -36,4 +36,10 @@ class LocalizationTest {
         assertEquals("Tema “Pink” diterapkan", translateUiText("Tema “Pink” diterapkan", "id"))
         assertEquals("Theme “Pink” applied", translateUiText("Tema “Pink” diterapkan", "en"))
     }
+
+    @Test
+    fun addedPageStringsFollowSelectedLanguage() {
+        assertEquals("Privasi Notifikasi", translateUiText("Notification Privacy", "id"))
+        assertEquals("Open all apps", translateUiText("Buka semua aplikasi", "en"))
+    }
 }

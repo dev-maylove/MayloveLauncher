@@ -1,3 +1,9 @@
+## 1.5.0
+
+- Added missing Indonesian/English text on Home, Settings, Backup, Help, permission dialogs, and accessibility labels.
+- App names, notifications, media titles, calendar events, and theme names are no longer auto-translated.
+- Corrected the in-app search guide; backup export now truncates an overwritten file.
+
 ## 1.4.9
 
 - Fixed the App Drawer search field (and header buttons) being covered by the drawer canvas.

@@ -49,9 +49,11 @@ fun Text(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    style: TextStyle = LocalTextStyle.current
+    style: TextStyle = LocalTextStyle.current,
+    // false untuk konten pengguna/sistem (nama aplikasi, notifikasi, agenda) agar tidak diterjemahkan.
+    translate: Boolean = true
 ) {
-    val localizedText = translateUiText(text, LocalAppLanguage.current)
+    val localizedText = if (translate) translateUiText(text, LocalAppLanguage.current) else text
     val merged = style.merge(
         color = color,
         fontSize = fontSize,

@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import com.maylove.launcher.ui.translateUiText
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -174,7 +175,9 @@ internal fun HomeExtras(
             event?.let { e ->
                 val timeText = if (e.allDay) "Seharian" else DateFormat.getTimeFormat(context).format(Date(e.begin))
                 Text(
-                    text = "$timeText  \u00B7  ${e.title}",
+                    text = translateUiText(timeText, settings.appLanguage) + "  \u00B7  " +
+                        if (e.title == "(Tanpa judul)") translateUiText(e.title, settings.appLanguage) else e.title,
+                    translate = false,
                     color = Color(0xDDFFFFFF),
                     fontSize = 14.sp,
                     maxLines = 1,
@@ -215,10 +218,10 @@ internal fun HomeExtras(
                             .weight(1f)
                             .clickable { onLaunch(info.packageName) }
                     ) {
-                        Text(info.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        Text(translate = false, text = info.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (info.artist.isNotBlank()) {
-                            Text(info.artist, color = Color(0xAAFFFFFF), fontSize = 12.sp,
+                            Text(translate = false, text = info.artist, color = Color(0xAAFFFFFF), fontSize = 12.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -262,12 +265,12 @@ internal fun HomeExtras(
                         .clickable { onOpenNotification(notification.key) }
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Text(notification.appName, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    Text(translate = false, text = notification.appName, color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(notification.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    Text(translate = false, text = notification.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (notification.message.isNotBlank()) {
-                        Text(notification.message, color = Color(0xCCFFFFFF), fontSize = 12.sp,
+                        Text(translate = false, text = notification.message, color = Color(0xCCFFFFFF), fontSize = 12.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -362,6 +365,7 @@ private const val BREAK_THRESHOLD_MS = 2L * 60L * 60L * 1000L
 private fun Chip(label: String, accent: Color, onClick: () -> Unit) {
     Text(
         text = label,
+        translate = false,
         color = Color.White,
         fontSize = 12.sp,
         maxLines = 1,

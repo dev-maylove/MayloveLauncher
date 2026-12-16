@@ -193,7 +193,7 @@ internal fun AllAppsScreen(
                     ) {
                         Icon(
                             Icons.Default.Search,
-                            contentDescription = "Cari aplikasi",
+                            contentDescription = com.maylove.launcher.ui.localizedUiText("Cari aplikasi"),
                             tint = Color(0xFFBFE4FF),
                             modifier = Modifier.size(22.dp)
                         )
@@ -207,7 +207,7 @@ internal fun AllAppsScreen(
                     ) {
                         Icon(
                             Icons.Outlined.Settings,
-                            contentDescription = "Pengaturan",
+                            contentDescription = com.maylove.launcher.ui.localizedUiText("Pengaturan"),
                             tint = Color(0xFFBFE4FF),
                             modifier = Modifier.size(22.dp)
                         )
@@ -256,7 +256,7 @@ internal fun AllAppsScreen(
                     )
                     Icon(
                         Icons.Default.Close,
-                        contentDescription = "Tutup pencarian",
+                        contentDescription = com.maylove.launcher.ui.localizedUiText("Tutup pencarian"),
                         tint = Color(0xFFBFE4FF),
                         modifier = Modifier.size(22.dp).clickable {
                             onQueryChange("")

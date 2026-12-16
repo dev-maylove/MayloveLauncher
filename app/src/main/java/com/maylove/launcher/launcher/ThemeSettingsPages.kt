@@ -503,7 +503,7 @@ internal fun MyThemesPage(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(t.name, color = SettingsText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(translate = false, text = t.name, color = SettingsText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text("Aksen dan latar tersimpan", color = SettingsMuted, fontSize = 12.sp)
                 }
                 Text(
@@ -568,7 +568,7 @@ internal fun ReadyMadeThemesPage(
                 alignEnd = settings.alignEnd
             )
             Spacer(Modifier.height(14.dp))
-            Text(theme.name, color = SettingsText, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(translate = false, text = theme.name, color = SettingsText, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ReadyThemes.forEachIndexed { i, t ->
