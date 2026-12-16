@@ -1,3 +1,9 @@
+## 1.4.9
+
+- Fixed the App Drawer search field (and header buttons) being covered by the drawer canvas.
+- Back now closes search before returning Home.
+- Fixed favorite drag order when a hidden app is also a favorite, and removed a PackageManager query on the main thread during the drop.
+
 ## Unreleased — deep stability audit
 
 - Restricted destructive app-data pruning to confirmed package uninstall broadcasts. Package added, changed, and replaced events now refresh the app list without risking deletion of favorites, hidden-app entries, or drawer order during transient PackageManager results.

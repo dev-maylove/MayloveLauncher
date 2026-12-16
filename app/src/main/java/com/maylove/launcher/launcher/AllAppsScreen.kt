@@ -1,6 +1,8 @@
 package com.maylove.launcher.launcher
 
 import android.app.SearchManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.zIndex
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -152,6 +154,13 @@ internal fun AllAppsScreen(
         if (focusSearch) focusSearchField()
     }
 
+    // Back pertama menutup pencarian, bukan langsung kembali ke Home.
+    BackHandler(enabled = searchOpen || searching) {
+        onQueryChange("")
+        searchOpen = false
+        keyboard?.hide()
+    }
+
     Box(Modifier.fillMaxSize()) {
         // Wallpaper default yang sama dengan Home untuk transisi launcher yang konsisten.
         LauncherWallpaperBackground(settings, Modifier.fillMaxSize())
@@ -170,7 +179,8 @@ internal fun AllAppsScreen(
         ) {
             if (!searchOpen && !searching) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    // zIndex: kanvas drawer digeser ke atas dan tidak boleh menutupi tombol.
+                    Modifier.fillMaxWidth().zIndex(1f).padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Spacer(Modifier.weight(1f))
@@ -206,6 +216,8 @@ internal fun AllAppsScreen(
             }
             AnimatedVisibility(
                 visible = searchOpen || searching,
+                // Tanpa zIndex, potret drawer (digambar belakangan) menutupi kotak pencarian.
+                modifier = Modifier.zIndex(1f),
                 enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(200)),
                 exit = fadeOut(tween(140))
             ) {
@@ -213,6 +225,8 @@ internal fun AllAppsScreen(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
+                        // Alas gelap agar teks tetap terbaca di atas potret.
+                        .background(Color(0x99100820), RoundedCornerShape(50))
                         .glassPillOutline()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically

@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                             favorites = repository.loadFavorites()
                         },
                         onMoveFavorite = { packageName, delta ->
-                            repository.moveFavorite(packageName, delta)
+                            repository.moveFavorite(packageName, delta, visibleApps.mapTo(HashSet()) { it.packageName })
                             favorites = repository.loadFavorites()
                         }
                     )

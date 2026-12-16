@@ -81,12 +81,11 @@ class AppRepository(private val context: Context) {
         saveFavorites(if (packageName in current) current - packageName else current + packageName)
     }
 
-    fun moveFavorite(packageName: String, delta: Int) {
+    fun moveFavorite(packageName: String, delta: Int, visiblePackages: Set<String>) {
         val stored = loadFavorites()
         // Posisi drag dihitung dari Favorit yang benar-benar tampil. Paket yang sudah
-        // dihapus/uninstall tidak boleh menggeser indeks visual dan merusak target drop.
-        val installedPackages = loadApps().mapTo(HashSet()) { it.packageName }
-        val visible = stored.filter { it in installedPackages }
+        // dihapus/uninstall atau disembunyikan tidak boleh menggeser indeks visual.
+        val visible = stored.filter { it in visiblePackages }
         val moved = movePackageInOrder(visible, packageName, delta)
         if (moved == visible) return
         // Pertahankan slot paket lama yang tidak sedang tampil, sambil mengurutkan
