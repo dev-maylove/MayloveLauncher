@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SharedPreferences launcher_settings dikecualikan karena berisi persetujuan Terms
+    dan URI wallpaper privat yang tidak portabel. Backup/restore pengaturan portabel
+    tetap tersedia melalui fitur JSON di dalam aplikasi. ID widget juga hanya valid
+    pada perangkat asal.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="launcher_settings.xml" />
+    <exclude domain="sharedpref" path="launcher_widgets.xml" />
+</full-backup-content>

@@ -1,0 +1,226 @@
+name: Android CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Download the source archive through GitHub's API. This avoids Git's
+      # SHA-1/SHA-256 object-format negotiation problem in actions/checkout.
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            --output "$RUNNER_TEMP/source.tar.gz"
+          mkdir -p "$GITHUB_WORKSPACE"
+          tar -xzf "$RUNNER_TEMP/source.tar.gz" \
+            --strip-components=1 \
+            --directory "$GITHUB_WORKSPACE"
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          chmod +x gradlew
+          python3 scripts/remove-legacy-voice.py
+          # Fail before Gradle if legacy Voice artifacts survive cleanup.
+          if grep -RInE --include='*.kt' --include='*.java' --include='*.xml' 'MayloveVoiceService|k2fsa|sherpa[-.]onnx|maylove_voice_|VoiceCommandParser|\\bVoiceCommand\\b' app/src; then
+            echo "::error::Legacy Voice artifacts remain in app/src"
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4.0.4
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            --output "$RUNNER_TEMP/source.tar.gz"
+          mkdir -p "$GITHUB_WORKSPACE"
+          tar -xzf "$RUNNER_TEMP/source.tar.gz" \
+            --strip-components=1 \
+            --directory "$GITHUB_WORKSPACE"
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          chmod +x gradlew
+          python3 scripts/remove-legacy-voice.py
+          # Fail before Gradle if legacy Voice artifacts survive cleanup.
+          if grep -RInE --include='*.kt' --include='*.java' --include='*.xml' 'MayloveVoiceService|k2fsa|sherpa[-.]onnx|maylove_voice_|VoiceCommandParser|\\bVoiceCommand\\b' app/src; then
+            echo "::error::Legacy Voice artifacts remain in app/src"
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4.0.4
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maylove-launcher-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  instrumentation:
+    name: Android UI and widget instrumentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            --output "$RUNNER_TEMP/source.tar.gz"
+          tar -xzf "$RUNNER_TEMP/source.tar.gz" --strip-components=1 --directory "$GITHUB_WORKSPACE"
+          chmod +x gradlew
+          python3 scripts/remove-legacy-voice.py
+          # Fail before Gradle if legacy Voice artifacts survive cleanup.
+          if grep -RInE --include='*.kt' --include='*.java' --include='*.xml' 'MayloveVoiceService|k2fsa|sherpa[-.]onnx|maylove_voice_|VoiceCommandParser|\\bVoiceCommand\\b' app/src; then
+            echo "::error::Legacy Voice artifacts remain in app/src"
+            exit 1
+          fi
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.4"
+          # Other jobs may be populating the same cache concurrently.
+          # This job prioritizes reliable diagnostics over cache reuse.
+          cache-disabled: true
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4.0.4
+      # Create a workspace artifact before emulator startup. This ensures an
+      # artifact still exists if the emulator action fails before running tests.
+      - name: Prepare instrumentation diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/instrumentation-diagnostics
+          printf 'Instrumentation job reached diagnostics setup.\nCommit: %s\n' "$GITHUB_SHA" \
+            > artifacts/instrumentation-diagnostics/workflow-started.txt
+
+      - name: Run Android instrumentation tests
+        env:
+          # This runner has no KVM acceleration; explicitly permit emulator TCG mode.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          # android-emulator-runner executes script lines through /usr/bin/sh
+          # individually. Keep commands on one line to avoid incomplete shell groups.
+          script: |
+            mkdir -p artifacts/instrumentation-diagnostics
+            printf '%s\\n' '=== adb devices ===' > artifacts/instrumentation-diagnostics/emulator-info.txt
+            adb devices -l >> artifacts/instrumentation-diagnostics/emulator-info.txt 2>&1
+            printf '%s\\n' '=== emulator build ===' >> artifacts/instrumentation-diagnostics/emulator-info.txt
+            adb shell getprop ro.build.fingerprint >> artifacts/instrumentation-diagnostics/emulator-info.txt 2>&1
+            printf '%s\\n' '=== Android version ===' >> artifacts/instrumentation-diagnostics/emulator-info.txt
+            adb shell getprop ro.build.version.release >> artifacts/instrumentation-diagnostics/emulator-info.txt 2>&1
+            ./gradlew --no-daemon --stacktrace --console=plain :app:connectedDebugAndroidTest > artifacts/instrumentation-diagnostics/gradle-instrumentation.log 2>&1; test_status=$?; cat artifacts/instrumentation-diagnostics/gradle-instrumentation.log; adb logcat -d -v threadtime > artifacts/instrumentation-diagnostics/emulator-logcat.txt 2>&1 || true; printf 'connectedDebugAndroidTest exit code: %s\\n' "$test_status" > artifacts/instrumentation-diagnostics/test-exit-code.txt; exit "$test_status"
+
+      # Upload even if emulator startup or the test command fails. The workspace
+      # marker and Gradle log are independent of AGP's report directory layout.
+      - name: Upload instrumentation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maylove-launcher-instrumentation-diagnostics
+          path: |
+            artifacts/instrumentation-diagnostics/**
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/**/connected/**
+            app/build/outputs/**/androidTest-results/**
+          if-no-files-found: warn
+          retention-days: 14
