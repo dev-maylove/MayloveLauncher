@@ -118,22 +118,6 @@ internal fun AllAppsScreen(
     val listRows = baseRows
     val context = LocalContext.current
     val accent = Color(settings.themeAccent)
-    val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
-        Brush.verticalGradient(
-            listOf(
-                Color(settings.themeTop).copy(alpha = settings.themeDim),
-                Color(settings.themeBottom).copy(alpha = settings.themeDim)
-            )
-        )
-    }
-    val scrim = remember {
-        Brush.verticalGradient(
-            0f to Color(0x59000000),
-            0.30f to Color.Transparent,
-            0.70f to Color.Transparent,
-            1f to Color(0x66000000)
-        )
-    }
 
     suspend fun focusSearchField() {
         searchOpen = true
@@ -154,12 +138,6 @@ internal fun AllAppsScreen(
     Box(Modifier.fillMaxSize()) {
         // Wallpaper default yang sama dengan Home untuk transisi launcher yang konsisten.
         LauncherWallpaperBackground(settings, Modifier.fillMaxSize())
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(bgBrush)
-                .background(scrim)
-        )
         Column(
             Modifier
                 .fillMaxSize()

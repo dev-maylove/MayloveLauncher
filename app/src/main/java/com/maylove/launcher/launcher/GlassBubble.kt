@@ -162,7 +162,7 @@ internal object TileArt {
 }
 
 
-/** Search field frame with no fill or sheen: wallpaper remains fully visible inside. */
+/** Transparent search field: only a luminous outline is drawn over the wallpaper. */
 internal fun Modifier.glassPillOutline(): Modifier {
     val shape = RoundedCornerShape(28.dp)
     return this
@@ -170,12 +170,7 @@ internal fun Modifier.glassPillOutline(): Modifier {
         .border(
             width = 1.2.dp,
             brush = Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.85f),
-                    BubbleBlue.copy(alpha = 0.9f),
-                    BubbleViolet.copy(alpha = 0.95f),
-                    Color.White.copy(alpha = 0.7f)
-                )
+                listOf(Color.White.copy(alpha = 0.85f), BubbleBlue, BubbleViolet, Color.White.copy(alpha = 0.7f))
             ),
             shape = shape
         )
