@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.foundation.layout.height
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.os.Bundle
@@ -109,7 +110,7 @@ internal fun WidgetScreen(
                                     update = { view ->
                                         view.updateAppWidgetSize(Bundle(), widthDp, minHeightDp, widthDp, 420)
                                     },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 420.dp)
+                                    modifier = Modifier.fillMaxWidth().height(minHeightDp.coerceIn(110, 420).dp)
                                 )
                             }
                         }

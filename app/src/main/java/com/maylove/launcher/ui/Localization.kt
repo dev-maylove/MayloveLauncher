@@ -246,6 +246,7 @@ private val enText = mapOf(
     "Tutup pencarian" to "Close search", "Tidak ada peramban untuk mencari" to "No browser is available for searching",
     "Mulai dengan favoritmu" to "Start with your favorites",
     "Ketuk tombol bunga di bawah untuk membuka semua aplikasi, lalu tahan sebuah aplikasi dan pilih “Tambah ke favorit”." to "Tap the flower button below to open all apps, then long-press an app and choose “Add to favorites”.",
+    "Gagal memakai foto ini" to "Could not use this photo",
     "Hapus dari favorit" to "Remove from favorites", "Tambah ke favorit" to "Add to favorites",
     "Pindah ke atas" to "Move up", "Pindah ke bawah" to "Move down",
     "Sembunyikan dari daftar" to "Hide from list", "Info aplikasi" to "App info",

@@ -314,6 +314,7 @@ internal fun AllAppsScreen(
                         }
                         // Mode pencarian: hanya ikon yang cocok ditampilkan sebagai grid.
                         val searchGridState = rememberLazyGridState()
+                        LaunchedEffect(query) { searchGridState.scrollToItem(0) }
                         LazyVerticalGrid(
                             state = searchGridState,
                             columns = GridCells.Adaptive(minSize = 84.dp),

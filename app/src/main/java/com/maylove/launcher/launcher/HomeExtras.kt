@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.runtime.key
 import com.maylove.launcher.ui.translateUiText
 import android.Manifest
 import android.content.ContentUris
@@ -238,7 +239,7 @@ internal fun HomeExtras(
             if (music.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = rowArrangement) {
                     music.forEach { app ->
-                        Chip(app.label, accent) { onLaunch(app.packageName) }
+                        Chip(app.label, accent, Modifier.weight(1f, fill = false)) { onLaunch(app.packageName) }
                         Spacer(Modifier.width(8.dp))
                     }
                 }
@@ -248,6 +249,7 @@ internal fun HomeExtras(
         // --- Notifikasi langsung dari semua aplikasi ---
         if (notifications.isNotEmpty()) {
             notifications.forEach { notification ->
+                key(notification.key) {
                 var dragDistance = 0f
                 Column(
                     Modifier
@@ -255,6 +257,8 @@ internal fun HomeExtras(
                         .glass(RoundedCornerShape(18.dp))
                         .pointerInput(notification.key) {
                             detectHorizontalDragGestures(
+                                onDragStart = { dragDistance = 0f },
+                                onDragCancel = { dragDistance = 0f },
                                 onHorizontalDrag = { _, amount -> dragDistance += amount },
                                 onDragEnd = {
                                     if (kotlin.math.abs(dragDistance) > 55f) onDismissNotification(notification.key)
@@ -274,6 +278,7 @@ internal fun HomeExtras(
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                }
             }
         }
 
@@ -286,7 +291,7 @@ internal fun HomeExtras(
                     text = if (settings.appLanguage == "id") {
                         "$total notifikasi dari ${counts.size} aplikasi"
                     } else {
-                        "$total notifications from ${counts.size} apps"
+                        "$total ${if (total == 1) "notification" else "notifications"} from ${counts.size} ${if (counts.size == 1) "app" else "apps"}"
                     },
                     color = accent,
                     fontSize = 13.sp,
@@ -302,11 +307,19 @@ internal fun HomeExtras(
         // --- Usage Breaker ---
         if (settings.usageBreaker) {
             var today by remember { mutableLongStateOf(0L) }
-            var dismissed by rememberSaveable { mutableStateOf(false) }
+            // Penutupan diingat untuk hari itu saja, juga setelah pindah layar.
+            val uiPrefs = remember { context.getSharedPreferences("launcher_ui", Context.MODE_PRIVATE) }
+            val day = remember(now) {
+                java.util.Calendar.getInstance().run {
+                    timeInMillis = now
+                    get(java.util.Calendar.YEAR) * 1000 + get(java.util.Calendar.DAY_OF_YEAR)
+                }
+            }
+            var dismissedDay by remember { mutableStateOf(uiPrefs.getInt("break_dismissed_day", 0)) }
             LaunchedEffect(now / 600_000L) {
                 today = withContext(Dispatchers.IO) { UsageRepository(context).todayTotalMs() }
             }
-            if (!dismissed && today >= BREAK_THRESHOLD_MS) {
+            if (dismissedDay != day && today >= BREAK_THRESHOLD_MS) {
                 Text(
                     text = "Hari ini kamu sudah memakai aplikasi ${formatDuration(today)}. Istirahat sejenak? (ketuk untuk tutup)",
                     color = Color(0xFFFFD180),
@@ -316,7 +329,10 @@ internal fun HomeExtras(
                         .entrance(true, 0)
                         .fillMaxWidth()
                         .glass(RoundedCornerShape(14.dp))
-                        .clickable { dismissed = true }
+                        .clickable {
+                            dismissedDay = day
+                            uiPrefs.edit().putInt("break_dismissed_day", day).apply()
+                        }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
@@ -349,7 +365,7 @@ internal fun HomeExtras(
             if (suggested.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = rowArrangement) {
                     suggested.forEach { app ->
-                        Chip(app.label, accent) { onLaunch(app.packageName) }
+                        Chip(app.label, accent, Modifier.weight(1f, fill = false)) { onLaunch(app.packageName) }
                         Spacer(Modifier.width(8.dp))
                     }
                 }
@@ -362,7 +378,7 @@ internal fun HomeExtras(
 private const val BREAK_THRESHOLD_MS = 2L * 60L * 60L * 1000L
 
 @Composable
-private fun Chip(label: String, accent: Color, onClick: () -> Unit) {
+private fun Chip(label: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Text(
         text = label,
         translate = false,
@@ -370,7 +386,7 @@ private fun Chip(label: String, accent: Color, onClick: () -> Unit) {
         fontSize = 12.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
+        modifier = modifier
             .entrance(true, 0)
             .glass(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)

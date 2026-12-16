@@ -59,9 +59,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -900,6 +897,11 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
     var pendingUri by remember { mutableStateOf<String?>(null) }
     var previewIndex by remember { mutableStateOf<Int?>(null) }
     var previewPhoto by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun releaseWallpaper(old: String?) {
+        WallpaperImageStore.releasePersistableGrant(context, old)
+        WallpaperImageStore.deletePrivateCopy(context, old)
+    }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { pendingUri = uri.toString(); previewPhoto = true }
     }
@@ -964,22 +966,24 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
         Text("Koleksi MaYLove Premium", color = SettingsText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text("16 gaya visual · gradient artistik · animasi opsional", color = SettingsMuted, fontSize = 11.sp)
         Spacer(Modifier.height(12.dp))
-        LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = false,
-            modifier = Modifier.height(1180.dp)) {
-            items(categories.size) { index ->
-                val cat = categories[index]
-                Column(Modifier.clip(RoundedCornerShape(18.dp)).background(SettingsCard)
-                    .clickable { previewIndex = index; previewPhoto = false }) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1.28f).background(Brush.verticalGradient(cat.colors))) {
-                        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.20f), Color.Transparent))))
-                        Text("PREVIEW", color = Color.White.copy(alpha=.75f), fontSize = 9.sp,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(9.dp))
+        // Kisi biasa: tingginya mengikuti isi di semua ukuran layar (halaman sudah bisa digulir).
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            categories.withIndex().chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { (index, cat) ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(SettingsCard)
+                            .clickable { previewIndex = index; previewPhoto = false }) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(1.28f).background(Brush.verticalGradient(cat.colors))) {
+                                Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.20f), Color.Transparent))))
+                                Text("PREVIEW", color = Color.White.copy(alpha=.75f), fontSize = 9.sp,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(9.dp))
+                            }
+                            Text(cat.name, color = SettingsText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(start=11.dp, top=8.dp))
+                            Text(cat.style, color = SettingsMuted, fontSize = 10.sp,
+                                modifier = Modifier.padding(start=11.dp, bottom=10.dp))
+                        }
                     }
-                    Text(cat.name, color = SettingsText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(start=11.dp, top=8.dp))
-                    Text(cat.style, color = SettingsMuted, fontSize = 10.sp,
-                        modifier = Modifier.padding(start=11.dp, bottom=10.dp))
                 }
             }
         }
@@ -998,6 +1002,7 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
         SettingsSwitchRow("Parallax sensor", "Latar mengikuti kemiringan perangkat", settings.wallpaperParallax, settings::updateWallpaperParallax)
         if (settings.customWallpaperUri != null || settings.wallpaperPreset >= 0) {
             Text("Kembalikan wallpaper bawaan", color = SettingsAccent, modifier = Modifier.clickable {
+                releaseWallpaper(settings.customWallpaperUri)
                 settings.updateWallpaperUri(null); settings.updateWallpaperPreset(-1)
             }.padding(vertical=14.dp))
         }
@@ -1024,12 +1029,26 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
             },
             confirmButton = { TextButton(onClick = {
                 val photoUri = pendingUri
-                if (previewPhoto && photoUri != null) {
-                    runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(photoUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    settings.updateWallpaperUri(photoUri)
-                } else settings.updateWallpaperPreset(index)
+                val previous = settings.customWallpaperUri
+                val usePhoto = previewPhoto && photoUri != null
                 previewIndex = null; previewPhoto = false; pendingUri = null
-                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Wallpaper diterapkan"), Toast.LENGTH_SHORT).show()
+                if (usePhoto && photoUri != null) {
+                    scope.launch {
+                        // Izin permanen, atau salinan privat bila penyedia tidak mendukungnya.
+                        val stored = withContext(Dispatchers.IO) {
+                            WallpaperImageStore.persist(context.applicationContext, Uri.parse(photoUri))
+                        }?.toString()
+                        if (stored != null) {
+                            settings.updateWallpaperUri(stored)
+                            if (previous != stored) releaseWallpaper(previous)
+                        }
+                        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText(if (stored != null) "Wallpaper diterapkan" else "Gagal memakai foto ini"), Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    settings.updateWallpaperPreset(index)
+                    releaseWallpaper(previous)
+                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Wallpaper diterapkan"), Toast.LENGTH_SHORT).show()
+                }
             }) { Text("Terapkan", color = SettingsAccent) } },
             dismissButton = { TextButton(onClick = { previewIndex = null; previewPhoto = false; pendingUri = null }) { Text("Batal", color = SettingsMuted) } }
         )

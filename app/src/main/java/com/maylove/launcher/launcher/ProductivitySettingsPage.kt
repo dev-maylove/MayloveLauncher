@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -165,9 +166,20 @@ internal fun ProductivityPage(
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
     var notificationAccessGranted by remember { mutableStateOf(hasNotificationAccess()) }
-    var notificationHelpStep by remember { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Notification Access
-    var pendingNotificationFeature by remember { mutableStateOf<String?>(null) }
+    var notificationHelpStep by rememberSaveable { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Notification Access
+    var pendingNotificationFeature by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Segarkan status bila akses diubah dari luar, lalu kembali ke halaman ini.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                notificationAccessGranted = hasNotificationAccess()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     fun applyPendingNotificationFeature() {
         when (pendingNotificationFeature) {
             "home" -> settings.updateHomeScreenNotifications(true)

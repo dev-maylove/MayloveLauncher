@@ -1,5 +1,8 @@
 package com.maylove.launcher.notifications
 
+import android.os.Build
+import android.app.Notification
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -47,7 +50,14 @@ class LauncherNotificationListener : NotificationListenerService() {
             HomeNotifications.update(emptyList())
             return
         }
-        val visible = active.filter { !it.isOngoing && it.packageName != packageName }
+        val candidates = active.filter { !it.isOngoing && it.packageName != packageName }
+        // Ringkasan grup yang sudah punya anak tidak dihitung dua kali.
+        val childGroups = candidates
+            .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            .mapTo(HashSet()) { it.groupKey }
+        val visible = candidates.filter {
+            it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 || it.groupKey !in childGroups
+        }
         NotificationCounts.update(visible.groupingBy { it.packageName }.eachCount())
         // Privacy-first default: keep package counts only. Read title/body only after explicit opt-in.
         val previewEnabled = getSharedPreferences("launcher_settings", MODE_PRIVATE)
@@ -84,7 +94,22 @@ class LauncherNotificationListener : NotificationListenerService() {
     /** Ketuk notifikasi: buka tujuan aplikasi, lalu hapus sebagai notifikasi yang telah dibaca. */
     fun openNotification(key: String) {
         val item = HomeNotifications.items.value.firstOrNull { it.key == key }
-        try { item?.contentIntent?.send() } catch (_: Exception) { }
+        val intent = item?.contentIntent
+        if (intent != null) {
+            val sent = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    // Android 14+: pengirim harus mengizinkan activity dibuka dari PendingIntent.
+                    val options = ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        )
+                    intent.send(this, 0, null, null, null, null, options.toBundle())
+                } else intent.send()
+                true
+            } catch (_: Exception) { false }
+            // Jangan hapus notifikasi bila tujuannya gagal dibuka.
+            if (!sent) return
+        }
         dismissNotification(key)
     }
     fun dismissNotification(key: String) {

@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.runtime.rememberUpdatedState
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -125,20 +126,26 @@ internal fun HomeScreen(
         TextStyle(shadow = Shadow(Color(0x55000000), Offset(0f, 2f), 8f))
     }
 
+    val latestOpenAllApps by rememberUpdatedState(onOpenAllApps)
+
     Box(
-        Modifier.fillMaxSize()
+        Modifier
+            .fillMaxSize()
+            .testTag("home-gesture-surface")
+            // Dipasang pada induk: area daftar tidak lagi menelan gestur, sedangkan
+            // ikon, tombol, dan widget tetap diutamakan karena mengonsumsi sentuhannya sendiri.
+            .pointerInput(settings.quickLock) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (!(settings.quickLock && QuickLock.lock(context))) latestOpenAllApps()
+                    },
+                    // Jalan cadangan ke drawer bila tombol bunga dimatikan.
+                    onLongPress = { latestOpenAllApps() }
+                )
+            }
     ) {
         // Wallpaper bawaan MaYLove: ditanam di APK, sehingga langsung tampil pada instalasi baru.
-        LauncherWallpaperBackground(
-            settings,
-            Modifier.fillMaxSize().testTag("home-gesture-surface").pointerInput(settings.quickLock) {
-                // Gestur hanya dipasang pada wallpaper, bukan container seluruh layar,
-                // agar tidak mengganggu klik ikon, tombol, dan widget di atasnya.
-                detectTapGestures(onDoubleTap = {
-                    if (!(settings.quickLock && QuickLock.lock(context))) onOpenAllApps()
-                })
-            }
-        )
+        LauncherWallpaperBackground(settings, Modifier.fillMaxSize())
         // Scrim tema menjaga keterbacaan teks tanpa menutupi artwork wallpaper.
         Box(
             Modifier

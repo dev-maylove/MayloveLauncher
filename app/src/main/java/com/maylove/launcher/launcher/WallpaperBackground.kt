@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.runtime.FloatState
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.hardware.Sensor
@@ -55,14 +56,22 @@ private val premiumPalettes = listOf(
     listOf(Color(0xFF0D1830), Color(0xFF6574CD)), listOf(Color(0xFF1A0C26), Color(0xFF734B6D))
 )
 
+/** Satu wallpaper terakhir, agar pindah layar tidak mendekode ulang (dan tidak berkedip). */
+internal object WallpaperCache {
+    @Volatile private var entry: Pair<String, android.graphics.Bitmap>? = null
+    fun get(uri: String?): android.graphics.Bitmap? = entry?.takeIf { it.first == uri }?.second
+    fun put(uri: String, bitmap: android.graphics.Bitmap) { entry = uri to bitmap }
+    fun clear() { entry = null }
+}
+
 @Composable
 internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleStarted = rememberLifecycleStarted()
     val motionActive = settings.wallpaperMotion && lifecycleStarted
     val uriText = settings.customWallpaperUri
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uriText) {
-        value = if (uriText.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = WallpaperCache.get(uriText), uriText) {
+        value = if (uriText.isNullOrBlank()) null else WallpaperCache.get(uriText) ?: withContext(Dispatchers.IO) {
             runCatching {
                 val uri = Uri.parse(uriText)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -80,10 +89,10 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
                 ) sample *= 2
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            }.getOrNull()
+            }.getOrNull()?.also { WallpaperCache.put(uriText, it) }
         }
     }
-    val sensorOffset = rememberParallaxOffset(context, settings.wallpaperParallax)
+    val (sensorX, sensorY) = rememberParallaxOffset(context, settings.wallpaperParallax)
     val transition = rememberInfiniteTransition(label = "wallpaper-motion")
     val drift by if (motionActive) {
         transition.animateFloat(0f, 1f, infiniteRepeatable(tween(9000), RepeatMode.Reverse), label = "drift")
@@ -93,19 +102,19 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
         val loaded = bitmap
         if (loaded != null) {
             Image(bitmap = loaded.asImageBitmap(), contentDescription = "Wallpaper pilihan", contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorOffset.first; translationY = sensorOffset.second }.blur(settings.wallpaperBlur.dp))
+                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorX.floatValue; translationY = sensorY.floatValue }.blur(settings.wallpaperBlur.dp))
         } else if (settings.wallpaperPreset < 0) {
             // Preset -1 berarti artwork bawaan; animasi tidak boleh menggantinya dengan gradient.
             Image(painter = painterResource(R.drawable.maylove_default_wallpaper), contentDescription = null,
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorOffset.first; translationY = sensorOffset.second }.blur(settings.wallpaperBlur.dp))
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorX.floatValue; translationY = sensorY.floatValue }.blur(settings.wallpaperBlur.dp))
         } else {
             Canvas(Modifier.fillMaxSize().blur(settings.wallpaperBlur.dp)) {
                 drawRect(Brush.verticalGradient(palette))
                 val radius = size.minDimension * 0.38f
-                val x = size.width * (0.25f + drift * 0.48f) + sensorOffset.first
-                val y = size.height * (0.24f + (1f - drift) * 0.5f) + sensorOffset.second
+                val x = size.width * (0.25f + drift * 0.48f) + sensorX.floatValue
+                val y = size.height * (0.24f + (1f - drift) * 0.5f) + sensorY.floatValue
                 drawCircle(Brush.radialGradient(listOf(palette.last().copy(alpha = 0.7f), Color.Transparent), Offset(x, y), radius), radius, Offset(x, y))
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent), Offset(size.width * 0.82f - sensorOffset.first, size.height * 0.72f), radius * 0.8f), radius * 0.8f, Offset(size.width * 0.82f - sensorOffset.first, size.height * 0.72f))
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent), Offset(size.width * 0.82f - sensorX.floatValue, size.height * 0.72f), radius * 0.8f), radius * 0.8f, Offset(size.width * 0.82f - sensorX.floatValue, size.height * 0.72f))
             }
         }
         if (settings.wallpaperBrightness < 1f) {
@@ -123,7 +132,7 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
 }
 
 @Composable
-private fun rememberParallaxOffset(context: Context, enabled: Boolean): Pair<Float, Float> {
+private fun rememberParallaxOffset(context: Context, enabled: Boolean): Pair<FloatState, FloatState> {
     val x = remember { mutableFloatStateOf(0f) }
     val y = remember { mutableFloatStateOf(0f) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -165,7 +174,7 @@ private fun rememberParallaxOffset(context: Context, enabled: Boolean): Pair<Flo
             unregister()
         }
     }
-    return x.floatValue to y.floatValue
+    return x to y
 }
 
 

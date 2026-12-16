@@ -1,5 +1,6 @@
 package com.maylove.launcher
 
+import com.maylove.launcher.launcher.WallpaperCache
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var refreshJob: Job? = null
+    private var prunePending = false
 
     private var allApps by mutableStateOf<List<AppInfo>>(emptyList())
     private var hidden by mutableStateOf<Set<String>>(emptySet())
@@ -98,6 +100,16 @@ class MainActivity : ComponentActivity() {
         favorites = repository.loadFavorites()
         hidden = repository.loadHidden()
         widgetIds = widgetStore.load()
+
+        // Terdaftar selama Activity hidup: uninstall/update saat launcher di belakang tetap tertangkap.
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         setContent {
             // Rotasi Home mengikuti pengaturan (default: terkunci potret).
@@ -172,14 +184,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addAction(Intent.ACTION_PACKAGE_CHANGED)
-            addAction(Intent.ACTION_PACKAGE_REPLACED)
-            addDataScheme("package")
-        }
-        ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshApps()
         favorites = repository.loadFavorites()
         hidden = repository.loadHidden()
@@ -188,18 +192,15 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        try {
-            unregisterReceiver(packageReceiver)
-        } catch (_: IllegalArgumentException) {
-            // Receiver belum terdaftar (jarang, tapi aman di edge case lifecycle).
-        }
         widgetHost.stopListening()
         super.onStop()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        // UI_HIDDEN hanya berarti launcher tertutup aplikasi lain; jangan buang cache di situ.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            WallpaperCache.clear()
             // Cache akan diisi ulang secara lazy saat ikon/tile dibutuhkan kembali.
             IconCache.clear()
             TileArt.clear()
@@ -208,6 +209,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onLowMemory() {
         super.onLowMemory()
+        WallpaperCache.clear()
         IconCache.clear()
         TileArt.clear()
     }
@@ -215,10 +217,17 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         refreshJob?.cancel()
         refreshJob = null
+        try {
+            unregisterReceiver(packageReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Receiver belum terdaftar.
+        }
         super.onDestroy()
     }
 
     private fun refreshApps(pruneUninstalled: Boolean = false) {
+        // Refresh berikutnya boleh membatalkan job ini, tetapi permintaan prune tidak boleh hilang.
+        prunePending = prunePending || pruneUninstalled
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
             // PackageManager query adalah binder/I/O work; jangan jalankan di main thread.
@@ -226,13 +235,14 @@ class MainActivity : ComponentActivity() {
             val apps = runCatching {
                 withContext(Dispatchers.IO) { repository.loadApps() }
             }.getOrElse { return@launch }
-            if (pruneUninstalled && apps.isNotEmpty()) {
+            if (prunePending && apps.isNotEmpty()) {
                 // Daftar kosong akibat kegagalan/keadaan sementara tidak boleh menghapus
                 // favorit dan aplikasi tersembunyi milik pengguna.
                 val updated = withContext(Dispatchers.IO) {
                     repository.pruneUninstalled(apps.mapTo(HashSet()) { it.packageName })
                     repository.loadFavorites() to repository.loadHidden()
                 }
+                prunePending = false
                 favorites = updated.first
                 hidden = updated.second
             }
@@ -253,7 +263,12 @@ class MainActivity : ComponentActivity() {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider)
             }
-            bindWidgetResult.launch(intent)
+            try {
+                bindWidgetResult.launch(intent)
+            } catch (_: Exception) {
+                discardPendingWidget()
+                Toast.makeText(this, com.maylove.launcher.ui.localizedUiText("Widget gagal disimpan. Silakan coba lagi."), Toast.LENGTH_LONG).show()
+            }
         }
     }
 

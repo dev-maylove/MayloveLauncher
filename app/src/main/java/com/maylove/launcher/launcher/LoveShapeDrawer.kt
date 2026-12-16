@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.foundation.Canvas
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -50,7 +51,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -521,25 +521,6 @@ internal fun LoveShapeDrawer(
                     // Garis penghubung tombol ke ikon Favorit dihapus sesuai desain.
 
                 }
-                .drawWithContent {
-                    drawContent()
-                    // Garis scanline horizontal dihapus agar tidak tampak pembatas di bagian atas.
-                    val twinklePhase = phaseState.value
-                    // Partikel kecil deterministik; posisi stabil, intensitas berubah perlahan.
-                    val particleCount = if (isEfficient) 12 else 26
-                    for (i in 0 until particleCount) {
-                        val px = ((i * 73 + 29) % 997) / 997f * size.width
-                        val py = ((i * 137 + 61) % 991) / 991f * size.height
-                        val twinkle = (sin(twinklePhase * (2f * PI.toFloat()) + i * 1.7f) + 1f) * 0.5f
-                        val radius = 1.1f + twinkle * 1.5f
-                        drawCircle(
-                            color = (if (i % 3 == 0) HoloViolet else HoloCyan)
-                                .copy(alpha = (0.10f + twinkle * 0.25f) * if (isEfficient) 0.65f else 1f),
-                            radius = radius,
-                            center = Offset(px, py)
-                        )
-                    }
-                }
         ) {
         // Kanvas tile (hanya tile yang ikut zoom/pan; tombol bunga tetap di layar)
         Box(
@@ -574,7 +555,7 @@ internal fun LoveShapeDrawer(
                 val latestSlot by rememberUpdatedState(slot)
                 val latestPetalParams by rememberUpdatedState(petalParams)
                 val latestFavoritePackages by rememberUpdatedState(favoritePackages)
-                val favoriteDragModifier = Modifier.pointerInput(app.packageName, favCount, zoom) {
+                val favoriteDragModifier = Modifier.pointerInput(app.packageName, favCount) {
                                             // Posisi tile tidak diubah selama jari bergerak. Pusat drag,
                                             // slot target, dan offset memakai koordinat kanvas lokal yang sama.
                                             // Mencampur koordinat layar (zoom/pan) membuat target drop meleset.
@@ -597,7 +578,7 @@ internal fun LoveShapeDrawer(
                                                     }
                                                 },
                                                 onDragEnd = {
-                                                    if (dragActive && dragOffset.getDistance() < 10f) {
+                                                    if (dragActive && dragOffset.getDistance() < viewConfiguration.touchSlop) {
                                                         // Hanya ditahan, tidak digeser: buka menu tile.
                                                         menuSignal++
                                                     } else if (dragActive && favCount > 1) {
@@ -700,6 +681,26 @@ internal fun LoveShapeDrawer(
             }
         }
 
+        // Partikel di layer sendiri: animasinya tidak menggambar ulang drawer di bawahnya.
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            // Garis scanline horizontal dihapus agar tidak tampak pembatas di bagian atas.
+            val twinklePhase = phaseState.value
+            // Partikel kecil deterministik; posisi stabil, intensitas berubah perlahan.
+            val particleCount = if (isEfficient) 12 else 26
+            for (i in 0 until particleCount) {
+                val px = ((i * 73 + 29) % 997) / 997f * size.width
+                val py = ((i * 137 + 61) % 991) / 991f * size.height
+                val twinkle = (sin(twinklePhase * (2f * PI.toFloat()) + i * 1.7f) + 1f) * 0.5f
+                val radius = 1.1f + twinkle * 1.5f
+                drawCircle(
+                    color = (if (i % 3 == 0) HoloViolet else HoloCyan)
+                        .copy(alpha = (0.10f + twinkle * 0.25f) * if (isEfficient) 0.65f else 1f),
+                    radius = radius,
+                    center = Offset(px, py)
+                )
+            }
+        }
+
         // ── Tombol bunga di pangkal kipas (bawah tengah) ──────────────────
         CenterPetalButton(
             size = centerBtnDp,
@@ -757,6 +758,7 @@ private fun CenterPetalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val latestOnClick by rememberUpdatedState(onClick)
     // Brush statis — tidak alokasi ulang tiap frame
     val fillBrush = remember {
         Brush.radialGradient(
@@ -807,7 +809,7 @@ private fun CenterPetalButton(
             }
             .border(1.5.dp, borderBrush, CircleShape)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClick() })
+                detectTapGestures(onTap = { latestOnClick() })
             },
         contentAlignment = Alignment.Center
     ) {

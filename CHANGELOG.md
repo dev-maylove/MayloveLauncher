@@ -1,3 +1,14 @@
+## 1.5.1
+
+- Launch history is now recorded, so Home app suggestions work without Usage access.
+- Home double-tap now works over the whole empty area; long-press also opens the drawer, so it stays reachable with the flower button off and Quick Lock on.
+- Tapping a Home notification now opens it on Android 14+, and group summaries are no longer counted twice.
+- Uninstalls and updates are detected while the launcher is in the background.
+- Custom wallpapers are copied or permission-persisted correctly, and no longer re-decoded on every screen change.
+- Fixed the clipped wallpaper grid, widget height, and Settings returning to the main page after Manage Widgets.
+- Performance: icon cache is kept when the launcher is merely hidden; less drawer recomposition and redraw during zoom and particle animation.
+- Usage Breaker dismissal now lasts for the day; search results scroll back to the top on a new query.
+
 ## 1.5.0
 
 - Added missing Indonesian/English text on Home, Settings, Backup, Help, permission dialogs, and accessibility labels.

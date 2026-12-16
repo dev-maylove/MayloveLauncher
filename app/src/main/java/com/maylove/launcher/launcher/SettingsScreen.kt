@@ -1,5 +1,7 @@
 package com.maylove.launcher.launcher
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.MutableState
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -160,15 +162,16 @@ internal enum class SettingsPage {
 }
 
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
+    pageState: MutableState<SettingsPage>,
     settings: LauncherSettings,
     hiddenApps: List<AppInfo>,
     onUnhideApp: (String) -> Unit,
     onBack: () -> Unit,
     onOpenWidgets: () -> Unit = {}
 ) {
-    var page by remember { mutableStateOf(SettingsPage.Main) }
-    var guideFrom by remember { mutableStateOf(SettingsPage.Help) }
+    var page by pageState
+    var guideFrom by rememberSaveable { mutableStateOf(SettingsPage.Help) }
     val context = LocalContext.current
 
     BackHandler {

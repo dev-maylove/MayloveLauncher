@@ -1,5 +1,6 @@
 package com.maylove.launcher.launcher
 
+import com.maylove.launcher.apps.RecentAppsStore
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.maylove.launcher.usage.UsageRepository
@@ -91,6 +92,7 @@ fun LauncherHome(
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     var widgetReturnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
     var settingsReturnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
+    val settingsPage = rememberSaveable { mutableStateOf(SettingsPage.Main) }
     var query by rememberSaveable { mutableStateOf("") }
     var showWidgetPicker by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
@@ -253,6 +255,7 @@ fun LauncherHome(
                 onBack = { goHome() },
                 onOpenSettings = {
                     settingsReturnScreen = Screen.AllApps
+                    settingsPage.value = SettingsPage.Main
                     screen = Screen.Settings
                 }
             )
@@ -277,6 +280,7 @@ fun LauncherHome(
             }
 
             Screen.Settings -> SettingsScreen(
+                pageState = settingsPage,
                 settings = settings,
                 hiddenApps = hiddenApps,
                 onUnhideApp = onUnhideApp,
@@ -389,6 +393,8 @@ internal fun launchApp(context: Context, packageName: String) {
         }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launch)
+        // Riwayat lokal untuk saran aplikasi di Home.
+        RecentAppsStore(context).record(packageName)
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi sudah tidak tersedia"), Toast.LENGTH_SHORT).show()
     } catch (_: SecurityException) {
