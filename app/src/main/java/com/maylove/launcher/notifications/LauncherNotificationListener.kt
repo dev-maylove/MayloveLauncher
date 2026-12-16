@@ -40,7 +40,13 @@ class LauncherNotificationListener : NotificationListenerService() {
     }
 
     internal fun refreshNow() {
-        val active = try { activeNotifications } catch (_: SecurityException) { null } ?: return
+        val active = try { activeNotifications } catch (_: SecurityException) { null }
+        if (active == null) {
+            // Permission/service state may change between callbacks. Never leave stale previews visible.
+            NotificationCounts.update(emptyMap())
+            HomeNotifications.update(emptyList())
+            return
+        }
         val visible = active.filter { !it.isOngoing && it.packageName != packageName }
         NotificationCounts.update(visible.groupingBy { it.packageName }.eachCount())
         // Privacy-first default: keep package counts only. Read title/body only after explicit opt-in.
@@ -50,6 +56,9 @@ class LauncherNotificationListener : NotificationListenerService() {
             HomeNotifications.update(emptyList())
             return
         }
+        // Satu nama aplikasi bisa muncul pada banyak notifikasi. Cache lokal per refresh
+        // mencegah query PackageManager berulang untuk paket yang sama.
+        val appNames = HashMap<String, String>()
         val entries = visible.mapNotNull { sbn ->
             try {
                 val extras = sbn.notification.extras
@@ -57,9 +66,11 @@ class LauncherNotificationListener : NotificationListenerService() {
                 val message = extras.getCharSequence("android.bigText")?.toString()?.trim()
                     ?.takeIf { it.isNotEmpty() }
                     ?: extras.getCharSequence("android.text")?.toString()?.trim().orEmpty()
-                val appName = try {
-                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
-                } catch (_: Exception) { sbn.packageName }
+                val appName = appNames.getOrPut(sbn.packageName) {
+                    try {
+                        packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+                    } catch (_: Exception) { sbn.packageName }
+                }
                 if (title.isBlank() && message.isBlank()) null else HomeNotification(
                     key = sbn.key, packageName = sbn.packageName, appName = appName,
                     title = title.ifBlank { appName }, message = message,
@@ -82,6 +93,8 @@ class LauncherNotificationListener : NotificationListenerService() {
     }
 
     private fun startMedia() {
+        // Be defensive if Android reconnects the listener without a matching destroy callback.
+        stopMedia()
         try {
             val manager = getSystemService(MediaSessionManager::class.java) ?: return
             sessionManager = manager

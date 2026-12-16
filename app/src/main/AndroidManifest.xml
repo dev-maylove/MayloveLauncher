@@ -13,6 +13,10 @@
         <intent>
             <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MUSIC" />
+        </intent>
     </queries>
 
     <!-- Dipakai untuk membuka dialog "Copot pemasangan" dari menu aplikasi. -->

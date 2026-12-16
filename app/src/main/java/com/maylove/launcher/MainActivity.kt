@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
+import android.content.ComponentCallbacks2
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,6 +36,7 @@ import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.apps.AppRepository
 import com.maylove.launcher.launcher.IconCache
 import com.maylove.launcher.launcher.ThemedIconStyle
+import com.maylove.launcher.launcher.TileArt
 import com.maylove.launcher.launcher.LauncherHome
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
@@ -195,6 +197,21 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            // Cache akan diisi ulang secara lazy saat ikon/tile dibutuhkan kembali.
+            IconCache.clear()
+            TileArt.clear()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        IconCache.clear()
+        TileArt.clear()
+    }
+
     override fun onDestroy() {
         refreshJob?.cancel()
         refreshJob = null
@@ -204,14 +221,20 @@ class MainActivity : ComponentActivity() {
     private fun refreshApps(pruneUninstalled: Boolean = false) {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
-            val apps = withContext(Dispatchers.Default) { repository.loadApps() }
-            if (pruneUninstalled) {
-                // PackageManager dan SharedPreferences tidak dijalankan di main thread.
-                withContext(Dispatchers.IO) {
+            // PackageManager query adalah binder/I/O work; jangan jalankan di main thread.
+            // Jika query gagal, pertahankan daftar lama dan jangan prune data pengguna.
+            val apps = runCatching {
+                withContext(Dispatchers.IO) { repository.loadApps() }
+            }.getOrElse { return@launch }
+            if (pruneUninstalled && apps.isNotEmpty()) {
+                // Daftar kosong akibat kegagalan/keadaan sementara tidak boleh menghapus
+                // favorit dan aplikasi tersembunyi milik pengguna.
+                val updated = withContext(Dispatchers.IO) {
                     repository.pruneUninstalled(apps.mapTo(HashSet()) { it.packageName })
+                    repository.loadFavorites() to repository.loadHidden()
                 }
-                favorites = repository.loadFavorites()
-                hidden = repository.loadHidden()
+                favorites = updated.first
+                hidden = updated.second
             }
             allApps = apps
         }

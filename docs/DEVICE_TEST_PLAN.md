@@ -37,8 +37,15 @@ Use a physical Android device (API 26+) and repeat after setting MaYlove Launche
 
 ## Test commands
 
+Unit tests (also used by the retained CI workflow):
+
 ```bash
 ./gradlew :app:testDebugUnitTest
+```
+
+Instrumentation test sources remain available for optional local device testing, but the Android UI/instrumentation workflow is intentionally not part of CI. To run them manually on a connected device:
+
+```bash
 ./gradlew connectedDebugAndroidTest
 ```
 

@@ -1,5 +1,28 @@
+## Unreleased — performance & stability pass
+
+## Unreleased — memory and compatibility audit
+
+- Changed the app icon LRU cache from a fixed entry count to a 3 MiB bitmap-size budget, so larger decoded icons cannot silently exceed the intended cache footprint.
+- Added Android memory-pressure handling to evict launcher-owned icon and tile-art caches when the system reports running-low or low-memory conditions; assets are loaded lazily again when needed.
+- Capped custom wallpaper decoding at 1.5× the display dimensions and guarded invalid image bounds to reduce peak memory use when users select very large photos.
+- Updated the device test plan to distinguish retained unit tests from optional manually-run instrumentation tests; the Android UI/instrumentation CI job remains removed.
+
+- Split the oversized `SettingsScreen.kt` into focused settings, theme, productivity, and help/backup/advanced page files without changing page behavior or UI content.
+- Moved music-app discovery off the Compose main thread and declared the `APP_MUSIC` package-visibility query so Android 11+ can return matching apps.
+- Stopped adaptive-motion polling and wallpaper parallax sensor updates while the launcher Activity is stopped; reduced sensor sampling and ignored small motion noise.
+- Moved adaptive device-profile sampling to a background dispatcher and reduced its polling frequency.
+- Made app-list refresh resilient to transient package-manager failures and protected user favorites/hidden-app settings from being pruned when a refresh returns an empty list.
+- Avoided duplicate PackageManager scans when reordering apps and skipped stale package entries during app discovery.
+- Invalidated Compose icon state after package changes and prevented stale in-flight icon loads from repopulating the cache.
+- Reused application labels within each notification refresh to avoid repeated PackageManager lookups for the same package.
+- Moved backup export, import, JSON parsing, and document-provider I/O to the IO dispatcher so large backups do not block launcher interactions.
+- Cleared notification counts and previews if the notification listener loses access while refreshing, preventing stale private content from remaining visible.
+- Made media-session listener setup defensive against duplicate service reconnect callbacks.
+- Preserved the executable bit on `gradlew` so the project wrapper script can be launched directly on Linux/CI.
+
 ## 1.4.8 (CI instrumentation fix)
 
+- Synchronized Android application metadata with this release: versionName 1.4.8 and versionCode 22.
 - Fixed the Android instrumentation workflow script: `android-emulator-runner` invokes script lines through `/usr/bin/sh`, so the multiline brace group was being executed as an incomplete standalone command.
 - Reworked emulator diagnostics and instrumentation invocation into shell commands compatible with that runner behavior.
 - Kept Gradle's instrumentation exit code and log capture in one shell invocation so diagnostics are preserved and the job still reports test failures correctly.

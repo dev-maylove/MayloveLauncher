@@ -9,14 +9,23 @@ import android.os.Build
 import android.os.PowerManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Motion budget selected from live Android device conditions. */
 data class AdaptiveMotionProfile(
@@ -36,12 +45,39 @@ val LocalAdaptiveMotion = compositionLocalOf {
 @Composable
 fun ProvideAdaptiveMotion(content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
-    var profile by remember { mutableStateOf(readMotionProfile(context)) }
-    LaunchedEffect(context) {
-        while (true) {
-            val next = readMotionProfile(context)
-            if (next != profile) profile = next
-            delay(12_000L)
+    var profile by remember { mutableStateOf(AdaptiveMotionProfile("balanced", 0.82f, 640f, false, false, 0f, 0.60f)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    DisposableEffect(context, lifecycleOwner, scope) {
+        var refreshJob: Job? = null
+        fun startMonitoring() {
+            if (refreshJob?.isActive == true) return
+            refreshJob = scope.launch {
+                while (isActive) {
+                    val next = withContext(Dispatchers.Default) { readMotionProfile(context) }
+                    if (next != profile) profile = next
+                    // Tidak perlu polling agresif: perubahan mode hemat daya/thermal
+                    // tetap terdeteksi, tetapi pekerjaan berhenti saat Activity tidak terlihat.
+                    delay(30_000L)
+                }
+            }
+        }
+        fun stopMonitoring() {
+            refreshJob?.cancel()
+            refreshJob = null
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> startMonitoring()
+                Lifecycle.Event.ON_STOP -> stopMonitoring()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) startMonitoring()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stopMonitoring()
         }
     }
     CompositionLocalProvider(LocalAdaptiveMotion provides profile, content = content)

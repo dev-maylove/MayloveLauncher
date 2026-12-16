@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,7 +113,17 @@ private fun musicApps(context: Context, apps: List<AppInfo>, limit: Int): List<A
     } catch (_: Exception) {
         emptySet()
     }
-    return apps.filter { it.packageName in packages }.take(limit)
+    return apps.filter { it.packageName in packages }.take(limit.coerceAtLeast(0))
+}
+
+/** PackageManager dijalankan di dispatcher I/O, bukan saat komposisi UI di main thread. */
+@Composable
+private fun rememberMusicApps(apps: List<AppInfo>, limit: Int): List<AppInfo> {
+    val context = LocalContext.current.applicationContext
+    val music by produceState(initialValue = emptyList<AppInfo>(), apps, limit, context) {
+        value = withContext(Dispatchers.IO) { musicApps(context, apps, limit) }
+    }
+    return music
 }
 
 private fun formatDuration(ms: Long): String {
@@ -220,7 +231,7 @@ internal fun HomeExtras(
 
         // --- Aplikasi musik (saat tidak ada lagu diputar) ---
         if (settings.musicApps && !(settings.mediaPlayer && playing != null)) {
-            val music = remember(apps) { musicApps(context, apps, 4) }
+            val music = rememberMusicApps(apps, 4)
             if (music.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = rowArrangement) {
                     music.forEach { app ->

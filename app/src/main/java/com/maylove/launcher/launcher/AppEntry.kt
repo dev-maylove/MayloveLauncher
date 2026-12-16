@@ -125,7 +125,7 @@ internal fun AppEntry(
         label = "entry-glow"
     )
 
-    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, showIcon, IconCache.styleVersion) {
+    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName, app.activityName, showIcon, IconCache.styleVersion) {
         if (!showIcon) {
             value = null
             return@produceState
@@ -303,14 +303,25 @@ internal data class ThemedIconStyle(val background: Int, val foreground: Int)
 
 /** Cache ikon di memori. Harus dibersihkan saat paket berubah, supaya ikon hasil update tidak basi. */
 internal object IconCache {
-    private val cache = LruCache<String, ImageBitmap>(48)
-    private var themed: ThemedIconStyle? = null
+    // Batasi berdasarkan ukuran bitmap, bukan jumlah entry: ukuran ikon dapat berbeda
+    // antar density/perangkat. Anggaran 3 MiB menjaga cache tetap terkendali di launcher.
+    private val cache = object : LruCache<String, ImageBitmap>(3 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.width.toLong() * value.height.toLong() * 4L)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
+    }
+    @Volatile private var themed: ThemedIconStyle? = null
 
     /** Dibaca sebagai key di Compose agar ikon dimuat ulang saat gaya ikon tema berubah. */
     var styleVersion by mutableIntStateOf(0)
         private set
 
-    fun clear() = cache.evictAll()
+    fun clear() {
+        cache.evictAll()
+        // Paksa item Compose memuat ulang ikon setelah paket di-update/dihapus.
+        styleVersion++
+    }
 
     /** Aktifkan/nonaktifkan ikon tema. Null = ikon asli aplikasi. */
     fun setThemedStyle(style: ThemedIconStyle?) {
@@ -321,6 +332,7 @@ internal object IconCache {
     }
 
     fun get(context: Context, packageName: String, activityName: String? = null): ImageBitmap? {
+        val versionAtStart = styleVersion
         // Kunci cache mencakup activity agar ikon launcher spesifik tidak tertukar
         // bila satu paket punya beberapa activity MAIN/LAUNCHER.
         val cacheKey = if (activityName.isNullOrBlank()) packageName else "$packageName/$activityName"
@@ -336,7 +348,7 @@ internal object IconCache {
             // 128px cukup untuk ikon launcher umum dan memangkas pemakaian heap pada ponsel RAM rendah.
             val bmp = drawable.toBitmap(128, 128).asImageBitmap()
             // Jangan simpan hasil yang dibuat dengan gaya lama.
-            if (style == themed) cache.put(cacheKey, bmp)
+            if (style == themed && versionAtStart == styleVersion) cache.put(cacheKey, bmp)
             bmp
         } catch (_: Exception) {
             null

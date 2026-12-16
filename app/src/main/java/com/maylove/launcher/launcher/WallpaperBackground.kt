@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.maylove.launcher.R
@@ -54,6 +57,8 @@ private val premiumPalettes = listOf(
 @Composable
 internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val lifecycleStarted = rememberLifecycleStarted()
+    val motionActive = settings.wallpaperMotion && lifecycleStarted
     val uriText = settings.customWallpaperUri
     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uriText) {
         value = if (uriText.isNullOrBlank()) null else withContext(Dispatchers.IO) {
@@ -61,18 +66,25 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
                 val uri = Uri.parse(uriText)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
                 val targetW = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
                 val targetH = context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
+                // 1.5x resolusi layar cukup untuk crop/blur, tanpa mendekode foto asli
+                // berukuran sangat besar ke bitmap puluhan atau ratusan MiB.
+                val maxW = targetW.toLong() * 3L / 2L
+                val maxH = targetH.toLong() * 3L / 2L
                 var sample = 1
-                while (bounds.outWidth / sample > targetW * 2 || bounds.outHeight / sample > targetH * 2) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+                while (sample < 1024 &&
+                    (bounds.outWidth.toLong() / sample > maxW || bounds.outHeight.toLong() / sample > maxH)
+                ) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             }.getOrNull()
         }
     }
     val sensorOffset = rememberParallaxOffset(context, settings.wallpaperParallax)
     val transition = rememberInfiniteTransition(label = "wallpaper-motion")
-    val drift by if (settings.wallpaperMotion) {
+    val drift by if (motionActive) {
         transition.animateFloat(0f, 1f, infiniteRepeatable(tween(9000), RepeatMode.Reverse), label = "drift")
     } else remember { mutableFloatStateOf(0.5f) }
     val palette = premiumPalettes[(settings.wallpaperPreset.coerceIn(0, premiumPalettes.lastIndex))]
@@ -100,7 +112,7 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
         } else if (settings.wallpaperBrightness > 1f) {
             Canvas(Modifier.fillMaxSize()) { drawRect(Color.White.copy(alpha = (settings.wallpaperBrightness - 1f) * 0.35f)) }
         }
-        if (settings.wallpaperMotion && (bitmap != null || settings.wallpaperPreset < 0)) {
+        if (motionActive && (bitmap != null || settings.wallpaperPreset < 0)) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension * 0.22f
                 drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.13f), Color.Transparent), Offset(size.width * drift, size.height * (1f - drift)), r), r, Offset(size.width * drift, size.height * (1f - drift)))
@@ -113,21 +125,69 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
 private fun rememberParallaxOffset(context: Context, enabled: Boolean): Pair<Float, Float> {
     val x = remember { mutableFloatStateOf(0f) }
     val y = remember { mutableFloatStateOf(0f) }
-    DisposableEffect(context, enabled) {
-        if (!enabled) { x.floatValue = 0f; y.floatValue = 0f; onDispose { } }
-        else {
-            val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-            val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            val listener = object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    x.floatValue = (-event.values[0] * 5f).coerceIn(-24f, 24f)
-                    y.floatValue = (event.values[1] * 5f).coerceIn(-24f, 24f)
-                }
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(context, enabled, lifecycleOwner) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        var registered = false
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val nextX = (-event.values[0] * 5f).coerceIn(-24f, 24f)
+                val nextY = (event.values[1] * 5f).coerceIn(-24f, 24f)
+                // Abaikan noise kecil agar sensor tidak memicu recomposition terus-menerus.
+                if (kotlin.math.abs(nextX - x.floatValue) >= 0.75f) x.floatValue = nextX
+                if (kotlin.math.abs(nextY - y.floatValue) >= 0.75f) y.floatValue = nextY
             }
-            if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-            onDispose { manager.unregisterListener(listener) }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        fun register() {
+            if (enabled && !registered && sensor != null) {
+                registered = manager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL) == true
+            }
+        }
+        fun unregister() {
+            if (registered) manager?.unregisterListener(listener)
+            registered = false
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> register()
+                Lifecycle.Event.ON_STOP -> unregister()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) register()
+        if (!enabled) { x.floatValue = 0f; y.floatValue = 0f }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            unregister()
         }
     }
     return x.floatValue to y.floatValue
+}
+
+
+/** Status lifecycle mencegah animasi wallpaper terus berjalan saat launcher tertutup. */
+@Composable
+private fun rememberLifecycleStarted(): Boolean {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var started by remember(lifecycleOwner) {
+        androidx.compose.runtime.mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> started = true
+                Lifecycle.Event.ON_STOP -> started = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return started
 }

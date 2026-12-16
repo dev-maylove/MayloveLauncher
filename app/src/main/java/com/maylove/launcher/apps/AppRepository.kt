@@ -22,14 +22,17 @@ class AppRepository(private val context: Context) {
 
         val discovered = resolved
             .mapNotNull { resolve ->
-                val info = resolve.activityInfo.applicationInfo
-                val label = resolve.loadLabel(pm).toString().trim()
+                // Paket dapat dihapus ketika query sedang berlangsung; abaikan entri usang
+                // alih-alih membatalkan seluruh refresh daftar aplikasi.
+                val activity = resolve.activityInfo ?: return@mapNotNull null
+                val info = activity.applicationInfo ?: return@mapNotNull null
+                val label = runCatching { resolve.loadLabel(pm).toString().trim() }.getOrNull().orEmpty()
                 if (label.isBlank() || info.packageName == context.packageName) null
                 else AppInfo(
                     label = label,
                     packageName = info.packageName,
                     isSystemApp = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                    activityName = resolve.activityInfo.name
+                    activityName = activity.name
                 )
             }
             .distinctBy { it.packageName }
@@ -38,10 +41,12 @@ class AppRepository(private val context: Context) {
     }
 
     /** Simpan urutan global aplikasi yang dipilih pengguna di App Drawer. */
-    fun moveApp(packageName: String, delta: Int, visibleOrder: List<String> = loadApps().map { it.packageName }) {
+    fun moveApp(packageName: String, delta: Int, visibleOrder: List<String>? = null) {
+        // Query PackageManager hanya sekali; sebelumnya default argument dan body sama-sama
+        // memanggil loadApps(), sehingga satu aksi memindahkan aplikasi melakukan dua query.
         val current = loadApps().map { it.packageName }
         // Gunakan urutan yang terlihat di drawer, tanpa menghilangkan paket tersembunyi.
-        val visible = visibleOrder.distinct().filter { it in current }
+        val visible = (visibleOrder ?: current).distinct().filter { it in current }
         if (packageName !in visible) return
         val moved = movePackageInOrder(visible, packageName, delta)
         if (moved == visible) return

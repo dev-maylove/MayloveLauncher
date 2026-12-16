@@ -1,0 +1,1039 @@
+package com.maylove.launcher.launcher
+
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.maylove.launcher.settings.toShareText
+import com.maylove.launcher.settings.parseShareText
+import com.maylove.launcher.settings.ThemeSpec
+import com.maylove.launcher.settings.ReadyThemes
+import com.maylove.launcher.settings.DEFAULT_TOP
+import com.maylove.launcher.settings.DEFAULT_DIM
+import com.maylove.launcher.settings.DEFAULT_BOTTOM
+import com.maylove.launcher.settings.AccentChoices
+import com.maylove.launcher.usage.UsageRepository
+import com.maylove.launcher.system.QuickLock
+import com.maylove.launcher.backup.BackupManager
+import com.maylove.launcher.apps.AppInfo
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.pm.PackageManager
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.content.ComponentName
+import android.app.WallpaperManager
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.BatteryStd
+import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material3.Icon
+import android.graphics.BitmapFactory
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import com.maylove.launcher.ui.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.maylove.launcher.BuildConfig
+import com.maylove.launcher.settings.LauncherSettings
+import com.maylove.launcher.ui.LegalDocuments
+import com.maylove.launcher.notifications.LauncherNotificationListener
+
+@Composable
+internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Help & Feedback", onBack)
+
+        MenuRow(
+            Icons.Outlined.Description,
+            "How-To's",
+            "Pelajari cara memakai fitur MaYlove Launcher",
+            onOpenGuide
+        )
+
+        MenuRow(
+            Icons.Outlined.Share,
+            "Share MaYlove Launcher",
+            "Ajak teman mencoba launcher ini"
+        ) { shareApp(context) }
+
+        MenuRow(
+            Icons.Outlined.Lightbulb,
+            "Request a feature",
+            "Do you have an idea for MaYlove Launcher?"
+        ) {
+            openEmail(context, "Feature request \u2014 MaYlove Launcher", "Describe your idea:\n\n")
+        }
+
+        MenuRow(
+            Icons.Outlined.BugReport,
+            "Report a bug",
+            "Is something not working as it should?"
+        ) {
+            openEmail(
+                context,
+                "Bug report \u2014 MaYlove Launcher ${BuildConfig.VERSION_NAME}",
+                "What happened?\n\nSteps to reproduce:\n1.\n2.\n\nDevice / Android version:\n"
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "Do you need help with something else?",
+            color = SettingsAccent,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+
+        MenuRow(
+            Icons.Outlined.HelpOutline,
+            "Help Page",
+            "Panduan fitur, izin yang diminta, dan pemecahan masalah",
+            onOpenGuide
+        )
+
+        MenuRow(
+            Icons.Outlined.Email,
+            "Contact our support",
+            "Get in touch when facing individual or complex issues"
+        ) {
+            openEmail(context, "Support \u2014 MaYlove Launcher", "")
+        }
+
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+internal fun shareApp(context: android.content.Context) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "Coba MaYlove Launcher: launcher Android minimalis dengan Flower App Drawer, favorit, dan tema."
+        )
+    }
+    try {
+        context.startActivity(Intent.createChooser(send, "Bagikan MaYlove Launcher").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada aplikasi untuk membagikan"), Toast.LENGTH_SHORT).show()
+    }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+internal class GuideSection(val title: String, val body: String)
+
+internal val GuideSections = listOf(
+    GuideSection(
+        "Home dan favorit",
+        "Home menampilkan jam, tanggal, dan daftar favorit. Tahan sebuah aplikasi lalu pilih \u201cTambah ke favorit\u201d. " +
+            "Favorit bisa dipindah naik/turun dari menu yang sama. Ketuk dua kali di area kosong untuk membuka semua aplikasi."
+    ),
+    GuideSection(
+        "Pencarian",
+        "Tombol Cari di kanan atas Home membuka All Apps dengan keyboard. Hasil diurutkan: yang diawali kata kunci lebih dulu. " +
+            "Dengan Smart Search aktif, ada baris \u201cCari di web\u201d di akhir hasil."
+    ),
+    GuideSection(
+        "Menyembunyikan aplikasi",
+        "Tahan aplikasi lalu pilih \u201cSembunyikan dari daftar\u201d. Untuk menampilkannya lagi: Settings > Productivity > Hide Apps, lalu ketuk aplikasinya."
+    ),
+    GuideSection(
+        "Tema dan wallpaper",
+        "Settings > Themes. Ready-Made menerapkan satu tema sekali ketuk. Edit Current Theme mengatur warna aksen, latar, redup, ikon, dan rata kanan; " +
+            "tombol centang menyimpannya ke My Themes. Pilihan wallpaper membuat wallpaper sistem dari gradien. " +
+            "Tema bisa dibagikan sebagai teks dan diimpor dari clipboard."
+    ),
+    GuideSection(
+        "Izin dan akses opsional",
+        "Semua izin bersifat opsional dan hanya diminta saat fitur terkait diaktifkan: " +
+            "akses notifikasi (titik notifikasi, ringkasan, kartu media), izin kalender (Calendar Preview), " +
+            "Usage access (saran dan urutan aplikasi, Usage Breaker), dan admin perangkat khusus kunci layar (Quick Lock)."
+    ),
+    GuideSection(
+        "Backup dan pemulihan",
+        "Settings > Backup & Restore menyimpan pengaturan, favorit, aplikasi tersembunyi, dan tema ke satu berkas JSON. " +
+            "Widget tidak ikut dicadangkan karena hanya berlaku di perangkat asalnya."
+    ),
+    GuideSection(
+        "Pemecahan masalah",
+        "Titik notifikasi tidak muncul: pastikan Notification Access aktif. Jika Android menampilkan App was denied access, buka Info Aplikasi > menu ⋮ > Allow restricted settings, lalu aktifkan Notification Access. " +
+            "Quick Lock tidak bekerja: aktifkan lagi izin admin perangkat. " +
+            "Tampilan terasa macet: Settings > Advanced > Restart MaYlove Launcher."
+    )
+)
+
+@Composable
+internal fun GuidePage(onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Help Page", onBack)
+        GuideSections.forEach { section ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SettingsCardSoft)
+                    .padding(16.dp)
+            ) {
+                Text(section.title, color = SettingsAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(section.body, color = SettingsText, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+internal fun HiddenAppsPage(hiddenApps: List<AppInfo>, onUnhide: (String) -> Unit, onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Hide Apps", onBack)
+        if (hiddenApps.isEmpty()) {
+            Text(
+                "Belum ada aplikasi tersembunyi.\n\nTahan sebuah aplikasi di Home atau All Apps, lalu pilih \u201cSembunyikan dari daftar\u201d.",
+                color = SettingsMuted,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
+        } else {
+            hiddenApps.forEach { app ->
+                MenuRow(Icons.Outlined.VisibilityOff, app.label, "Ketuk untuk menampilkan kembali") {
+                    onUnhide(app.packageName)
+                }
+            }
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+internal fun BackupPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val scope = rememberCoroutineScope()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            // JSON serialization and document-provider I/O can be slow; keep both off the UI thread.
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val backup = BackupManager.export(appContext).toByteArray(Charsets.UTF_8)
+                        appContext.contentResolver.openOutputStream(uri)?.use { output ->
+                            output.write(backup)
+                            output.flush()
+                        } ?: error("Tidak dapat membuka berkas tujuan")
+                    }.isSuccess
+                }
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText(if (ok) "Cadangan disimpan" else "Gagal menyimpan cadangan"), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            // Reading, parsing, validation and SharedPreferences commits stay off the main thread.
+            scope.launch {
+                val restored = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val text = appContext.contentResolver.openInputStream(uri)?.use {
+                            BackupManager.readBackupText(it)
+                        }
+                        text != null && BackupManager.import(appContext, text)
+                    }.getOrDefault(false)
+                }
+                if (restored) {
+                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Cadangan dipulihkan"), Toast.LENGTH_SHORT).show()
+                    // Recreate on the main thread so every screen reloads restored settings.
+                    context.findActivity()?.recreate()
+                } else {
+                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Berkas cadangan tidak valid"), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Backup & Restore", onBack)
+        Text(
+            "Cadangan berisi pengaturan, favorit, aplikasi tersembunyi, dan tema. Widget tidak ikut karena hanya berlaku di perangkat ini. " +
+                "Memulihkan akan menimpa pengaturan saat ini.",
+            color = SettingsMuted,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+        MenuRow(Icons.Outlined.Save, "Buat cadangan", "Simpan ke berkas JSON di penyimpanan pilihanmu") {
+            exportLauncher.launch("maylove-backup.json")
+        }
+        MenuRow(Icons.Outlined.Download, "Pulihkan dari berkas", "Pilih berkas cadangan MaYlove Launcher") {
+            importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+internal fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Tutup", color = SettingsAccent) }
+        },
+        title = { Text(title, color = SettingsText) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(text, color = SettingsMuted, fontSize = 14.sp)
+            }
+        },
+        containerColor = SettingsCard
+    )
+}
+
+internal fun openEmail(context: android.content.Context, subject: String, body: String) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_SENDTO).apply {
+                data = Uri.parse("mailto:support@maylove.app")
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, body)
+            }
+        )
+    } catch (_: Exception) {
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("No email app found"), Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+internal fun AdvancedPage(
+    settings: LauncherSettings,
+    onBack: () -> Unit,
+    onOpenHomeSettings: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenFlowerPetal: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Advanced", onBack)
+
+        SectionHeader("Language")
+        MenuRow(
+            Icons.Outlined.Description,
+            "App Language",
+            if (settings.appLanguage == "id") "Bahasa Indonesia" else "English"
+        ) {
+            settings.updateAppLanguage(if (settings.appLanguage == "id") "en" else "id")
+        }
+
+        SectionHeader("Notification Privacy")
+        ToggleRow(
+            Icons.Outlined.Notifications,
+            "Show notification previews",
+            if (settings.notificationPreview) "Tampilkan judul dan isi notifikasi di Home" else "Mode privat: hanya jumlah notifikasi yang ditampilkan",
+            checked = settings.notificationPreview,
+            onChange = { settings.updateNotificationPreview(it); LauncherNotificationListener.refreshFromHome() }
+        )
+
+        SectionHeader("Tampilan")
+        ToggleRow(
+            Icons.Outlined.Apps,
+            "Ikon aplikasi",
+            "Tampilkan ikon di daftar semua aplikasi",
+            checked = settings.showIcons,
+            onChange = { settings.updateShowIcons(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.Home,
+            "Rata kanan di Home",
+            "Jam, tanggal, dan favorit rata ke kanan",
+            checked = settings.alignEnd,
+            onChange = { settings.updateAlignEnd(it) }
+        )
+        TextSizeRow(settings)
+
+        MenuRow(
+            Icons.Outlined.Brush,
+            "Animasi kelopak bunga",
+            "Gaya mekar, kecepatan, stagger, ripple"
+        ) { onOpenFlowerPetal() }
+
+        MenuRow(
+            Icons.Outlined.Info,
+            "App Info",
+            "Version ${BuildConfig.VERSION_NAME}"
+        ) { onOpenAppInfo() }
+
+        MenuRow(
+            Icons.Outlined.Save,
+            "Backup & Restore",
+            null
+        ) {
+            onOpenBackup()
+        }
+
+        MenuRow(
+            Icons.Outlined.Description,
+            "Changelog",
+            null
+        ) {
+            Toast.makeText(
+                context,
+                com.maylove.launcher.ui.localizedUiText("""MaYlove Launcher ${BuildConfig.VERSION_NAME}
+• Themes & Productivity menus
+• Flower App Drawer & animations
+• Settings redesign"""),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        MenuRow(
+            Icons.Outlined.Home,
+            "Change Default Launcher",
+            null
+        ) { onOpenHomeSettings() }
+
+        MenuRow(
+            Icons.Outlined.Delete,
+            "Uninstall launcher",
+            null
+        ) {
+            try {
+                context.startActivity(
+                    Intent(Intent.ACTION_DELETE).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                )
+            } catch (_: Exception) {
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Cannot open uninstall"), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        MenuRow(
+            Icons.Outlined.Refresh,
+            "Restart MaYlove Launcher",
+            "Have you tried turning it off and on again?"
+        ) {
+            // Soft restart: relaunch main activity and finish current task
+            try {
+                val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                if (launch != null) {
+                    launch.addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    )
+                    context.startActivity(launch)
+                }
+            } catch (_: Exception) {
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Restart failed"), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        TextLink("Privacy Policy") { dialog = (if (settings.appLanguage == "id") "Kebijakan Privasi" else "Privacy Policy") to LegalDocuments.privacy(settings.appLanguage) }
+        TextLink("Terms & Conditions") { dialog = (if (settings.appLanguage == "id") "Syarat & Ketentuan" else "Terms & Conditions") to LegalDocuments.terms(settings.appLanguage) }
+        TextLink("Privacy Settings") {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_PRIVACY_SETTINGS)
+                )
+            } catch (_: Exception) {
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Privacy settings unavailable"), Toast.LENGTH_SHORT).show()
+            }
+        }
+        TextLink("Open source licenses") { dialog = (if (settings.appLanguage == "id") "Lisensi Open Source" else "Open Source Licenses & Notices") to LegalDocuments.licenses(settings.appLanguage) }
+
+        dialog?.let { (title, body) -> InfoDialog(title, body) { dialog = null } }
+
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+internal fun TextLink(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        color = SettingsText,
+        fontSize = 16.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp)
+    )
+}
+
+// ---- shared ----
+
+@Composable
+internal fun RoundBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(PinkBtn)
+            .clickable(onClick = onBack),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = PinkBtnDark, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+internal fun SubPageHeader(title: String, onBack: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 20.dp)
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Back",
+            tint = SettingsText,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(28.dp)
+                .clickable(onClick = onBack)
+                .padding(2.dp)
+        )
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .clip(RoundedCornerShape(20.dp))
+                .background(SettingsPill)
+                .padding(horizontal = 28.dp, vertical = 10.dp)
+        ) {
+            Text(title, color = SettingsText, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+internal fun SectionHeader(text: String) {
+    Text(
+        text,
+        color = SettingsAccent,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(top = 18.dp, bottom = 6.dp, start = 4.dp)
+    )
+}
+
+
+@Composable
+internal fun NavSectionLabel(text: String) {
+    Text(
+        text,
+        color = SettingsMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+internal fun NavCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(SettingsCard)
+            .border(1.dp, Color(0x22FF9EC8), RoundedCornerShape(22.dp))
+            .padding(vertical = 4.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
+internal fun NavDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 62.dp, end = 16.dp)
+            .height(1.dp)
+            .background(Color.White.copy(alpha = 0.06f))
+    )
+}
+
+@Composable
+internal fun NavItem(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    accent: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (accent) Color(0x33FF9EC8) else Color(0x18FFFFFF)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (accent) SettingsAccent else SettingsText,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = if (accent) SettingsAccent else SettingsText,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    color = SettingsMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = SettingsMuted.copy(alpha = 0.7f),
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+internal fun MenuRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = SettingsText, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = SettingsText, fontSize = 17.sp)
+            if (subtitle != null) {
+                Text(subtitle, color = SettingsMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onChange(!checked) }
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = if (enabled) SettingsText else SettingsMuted, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, color = if (enabled) SettingsText else SettingsMuted, fontSize = 15.sp)
+            if (subtitle != null) {
+                Text(subtitle, color = SettingsMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = SwitchThumb,
+                checkedTrackColor = SwitchTrackOn,
+                uncheckedThumbColor = SwitchThumb.copy(alpha = 0.85f),
+                uncheckedTrackColor = SwitchTrackOff,
+                uncheckedBorderColor = Color.Transparent
+            )
+        )
+    }
+}
+
+@Composable
+internal fun NavRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+    // Productivity actions are rendered as clearly visible, full-width buttons.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(SettingsCardSoft)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(SettingsPill),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = SettingsAccent, modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = SettingsText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (subtitle != null) {
+                Text(subtitle, color = SettingsMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+            }
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = SettingsMuted,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+internal fun safeStart(context: android.content.Context, intent: Intent) {
+    try {
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Cannot open settings"), Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+internal fun TextSizeRow(settings: LauncherSettings) {
+    val options = listOf("Kecil" to 0.9f, "Normal" to 1f, "Besar" to 1.15f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.TextFields, null, tint = SettingsText, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Text("Ukuran teks", color = SettingsText, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        options.forEach { (name, value) ->
+            val selected = kotlin.math.abs(settings.textScale - value) < 0.01f
+            Text(
+                name,
+                color = if (selected) PinkBtnDark else SettingsText,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .padding(start = 6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (selected) PinkBtn else SettingsPill)
+                    .clickable { settings.updateTextScale(value) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FlowerPetalSettingsPage(
+    settings: LauncherSettings,
+    onBack: () -> Unit
+) {
+    val styles = listOf(
+        0 to "Gentle",
+        1 to "Bouncy",
+        2 to "Snappy",
+        3 to "Dramatic"
+    )
+    val speeds = listOf(
+        "Lambat" to 0.7f,
+        "Normal" to 1f,
+        "Cepat" to 1.35f
+    )
+    val staggers = listOf(
+        "Off" to 0f,
+        "Sedang" to 0.45f,
+        "Penuh" to 1f
+    )
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        SubPageHeader("Animasi kelopak", onBack)
+
+        Text(
+            "Atur cara bunga mekar di App Drawer. Perubahan langsung terasa saat kamu buka daftar aplikasi.",
+            color = SettingsMuted,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+
+        SectionHeader("Gaya mekar")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            styles.forEach { (id, name) ->
+                val selected = settings.petalStyle == id
+                Text(
+                    name,
+                    color = if (selected) PinkBtnDark else SettingsText,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) PinkBtn else SettingsPill)
+                        .clickable { settings.updatePetalStyle(id) }
+                        .padding(vertical = 10.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        Text(
+            when (settings.petalStyle) {
+                0 -> "Halus, tanpa overshoot — nyaman di mata."
+                2 -> "Cepat dan tajam — responsif."
+                3 -> "Unfurl lebar + overshoot kuat — teatrikal."
+                else -> "Pegas lembut dengan sedikit pantulan."
+            },
+            color = SettingsMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        SectionHeader("Kecepatan")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            speeds.forEach { (name, value) ->
+                val selected = kotlin.math.abs(settings.petalSpeed - value) < 0.05f
+                Text(
+                    name,
+                    color = if (selected) PinkBtnDark else SettingsText,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) PinkBtn else SettingsPill)
+                        .clickable { settings.updatePetalSpeed(value) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+
+        SectionHeader("Stagger (berjenjang)")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            staggers.forEach { (name, value) ->
+                val selected = kotlin.math.abs(settings.petalStagger - value) < 0.05f
+                Text(
+                    name,
+                    color = if (selected) PinkBtnDark else SettingsText,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) PinkBtn else SettingsPill)
+                        .clickable { settings.updatePetalStagger(value) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+        Text(
+            "Ring dalam mekar dulu, ring luar menyusul.",
+            color = SettingsMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        SectionHeader("Efek")
+        ToggleRow(
+            Icons.Outlined.Refresh,
+            "Auto-bloom saat buka",
+            "Kelopak mekar otomatis saat App Drawer dibuka",
+            checked = settings.petalAutoBloom,
+            onChange = { settings.updatePetalAutoBloom(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.ScreenRotation,
+            "Unfurl (putar kelopak)",
+            "Kelopak berputar dari posisi terlipat saat mekar",
+            checked = settings.petalFold,
+            onChange = { settings.updatePetalFold(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.PlayArrow,
+            "Idle sway",
+            "Goyang pelan setelah mekar penuh (perangkat kencang)",
+            checked = settings.petalSway,
+            onChange = { settings.updatePetalSway(it) }
+        )
+        ToggleRow(
+            Icons.Outlined.Lightbulb,
+            "Ripple energi",
+            "Gelombang holografik saat bunga mekar",
+            checked = settings.petalRipple,
+            onChange = { settings.updatePetalRipple(it) }
+        )
+
+        Spacer(Modifier.height(28.dp))
+    }
+}

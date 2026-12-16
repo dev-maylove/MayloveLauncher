@@ -154,4 +154,9 @@ internal object TileArt {
             null
         }
     }
+
+    /** Lepaskan referensi bitmap statis ketika Android memberi sinyal tekanan memori. */
+    fun clear() {
+        flower = null
+    }
 }
