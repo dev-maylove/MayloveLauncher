@@ -160,3 +160,22 @@ internal object TileArt {
         flower = null
     }
 }
+
+
+/**
+ * Search field pill with a fully transparent interior.
+ * Keeps the rounded outline and subtle edge glow so the wallpaper remains visible.
+ */
+internal fun Modifier.glassPillTransparent(): Modifier {
+    val shape = RoundedCornerShape(28.dp)
+    return this
+        .shadow(10.dp, shape, clip = false, ambientColor = BubbleBlue, spotColor = BubbleViolet)
+        .clip(shape)
+        .border(
+            width = 1.2.dp,
+            brush = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.85f), BubbleBlue, BubbleViolet, Color.White.copy(alpha = 0.7f))
+            ),
+            shape = shape
+        )
+}
