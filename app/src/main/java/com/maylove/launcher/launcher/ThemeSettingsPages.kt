@@ -998,7 +998,11 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
         SettingsSwitchRow("Parallax sensor", "Latar mengikuti kemiringan perangkat", settings.wallpaperParallax, settings::updateWallpaperParallax)
         if (settings.customWallpaperUri != null || settings.wallpaperPreset >= 0) {
             Text("Kembalikan wallpaper bawaan", color = SettingsAccent, modifier = Modifier.clickable {
-                settings.updateWallpaperUri(null); settings.updateWallpaperPreset(-1)
+                val previousUri = settings.customWallpaperUri
+                settings.updateWallpaperUri(null)
+                settings.updateWallpaperPreset(-1)
+                WallpaperImageStore.releasePersistableGrant(context, previousUri)
+                WallpaperImageStore.deletePrivateCopy(context, previousUri)
             }.padding(vertical=14.dp))
         }
         Spacer(Modifier.height(24.dp))
@@ -1025,9 +1029,23 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
             confirmButton = { TextButton(onClick = {
                 val photoUri = pendingUri
                 if (previewPhoto && photoUri != null) {
-                    runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(photoUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    settings.updateWallpaperUri(photoUri)
-                } else settings.updateWallpaperPreset(index)
+                    val durableUri = WallpaperImageStore.persist(context, Uri.parse(photoUri))
+                    if (durableUri == null) {
+                        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Foto tidak dapat disimpan. Coba pilih gambar lain."), Toast.LENGTH_LONG).show()
+                        return@TextButton
+                    }
+                    val previousUri = settings.customWallpaperUri
+                    settings.updateWallpaperUri(durableUri.toString())
+                    if (previousUri != durableUri.toString()) {
+                        WallpaperImageStore.releasePersistableGrant(context, previousUri)
+                        WallpaperImageStore.deletePrivateCopy(context, previousUri)
+                    }
+                } else {
+                    val previousUri = settings.customWallpaperUri
+                    settings.updateWallpaperPreset(index)
+                    WallpaperImageStore.releasePersistableGrant(context, previousUri)
+                    WallpaperImageStore.deletePrivateCopy(context, previousUri)
+                }
                 previewIndex = null; previewPhoto = false; pendingUri = null
                 Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Wallpaper diterapkan"), Toast.LENGTH_SHORT).show()
             }) { Text("Terapkan", color = SettingsAccent) } },
