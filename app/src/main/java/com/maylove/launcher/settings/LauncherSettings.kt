@@ -15,7 +15,11 @@ class LauncherSettings(context: Context) {
     private val prefs = context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)
 
     // Bahasa antarmuka aplikasi: "en" atau "id".
-    var appLanguage by mutableStateOf(prefs.getString(KEY_APP_LANGUAGE, if (Locale.getDefault().language == "id") "id" else "en") ?: "en")
+    var appLanguage by mutableStateOf(
+        prefs.getString(KEY_APP_LANGUAGE, null)
+            ?.takeIf { it == "id" || it == "en" }
+            ?: if (Locale.getDefault().language == "id") "id" else "en"
+    )
         private set
 
     fun updateAppLanguage(value: String) {
@@ -36,23 +40,23 @@ class LauncherSettings(context: Context) {
         private set
     var showIcons by mutableStateOf(prefs.getBoolean(KEY_SHOW_ICONS, true))
         private set
-    var textScale by mutableFloatStateOf(prefs.getFloat(KEY_TEXT_SCALE, 1f))
+    var textScale by mutableFloatStateOf(readFloat(KEY_TEXT_SCALE, 1f, 0.9f, 1.15f))
         private set
 
     // Wallpaper pilihan pengguna; null berarti memakai artwork bawaan MaYLove.
     var customWallpaperUri by mutableStateOf(prefs.getString(KEY_WALLPAPER_URI, null))
         private set
-    var wallpaperPreset by mutableIntStateOf(prefs.getInt(KEY_WALLPAPER_PRESET, -1))
+    var wallpaperPreset by mutableIntStateOf(readInt(KEY_WALLPAPER_PRESET, -1, -1, 15))
         private set
-    var wallpaperBlur by mutableFloatStateOf(prefs.getFloat(KEY_WALLPAPER_BLUR, 0f))
+    var wallpaperBlur by mutableFloatStateOf(readFloat(KEY_WALLPAPER_BLUR, 0f, 0f, 24f))
         private set
-    var wallpaperBrightness by mutableFloatStateOf(prefs.getFloat(KEY_WALLPAPER_BRIGHTNESS, 1f))
+    var wallpaperBrightness by mutableFloatStateOf(readFloat(KEY_WALLPAPER_BRIGHTNESS, 1f, 0.35f, 1.5f))
         private set
     var wallpaperParallax by mutableStateOf(prefs.getBoolean(KEY_WALLPAPER_PARALLAX, false))
         private set
     var wallpaperMotion by mutableStateOf(prefs.getBoolean(KEY_WALLPAPER_MOTION, false))
         private set
-    var iconOpacity by mutableFloatStateOf(prefs.getFloat(KEY_ICON_OPACITY, 1f))
+    var iconOpacity by mutableFloatStateOf(readFloat(KEY_ICON_OPACITY, 1f, 0.25f, 1f))
         private set
     // Ikon tema: warnai layer monochrome ikon aplikasi (Android 13+).
     var themedIcons by mutableStateOf(prefs.getBoolean(KEY_THEMED_ICONS, false))
@@ -65,7 +69,7 @@ class LauncherSettings(context: Context) {
         private set
     var themeBottom by mutableIntStateOf(prefs.getInt(KEY_THEME_BOTTOM, DEFAULT_BOTTOM))
         private set
-    var themeDim by mutableFloatStateOf(prefs.getFloat(KEY_THEME_DIM, DEFAULT_DIM))
+    var themeDim by mutableFloatStateOf(readFloat(KEY_THEME_DIM, DEFAULT_DIM, 0f, 0.9f))
         private set
     var myThemes by mutableStateOf(decodeThemes(prefs.getString(KEY_MY_THEMES, null)))
         private set
@@ -117,13 +121,13 @@ class LauncherSettings(context: Context) {
 
     // Flower Petal animation customization
     /** 0=Gentle, 1=Bouncy, 2=Snappy, 3=Dramatic */
-    var petalStyle by mutableIntStateOf(prefs.getInt(KEY_PETAL_STYLE, 1))
+    var petalStyle by mutableIntStateOf(readInt(KEY_PETAL_STYLE, 1, 0, 3))
         private set
     /** 0.5 = lambat, 1.0 = normal, 1.6 = cepat */
-    var petalSpeed by mutableFloatStateOf(prefs.getFloat(KEY_PETAL_SPEED, 1f))
+    var petalSpeed by mutableFloatStateOf(readFloat(KEY_PETAL_SPEED, 1f, 0.5f, 1.6f))
         private set
     /** 0 = serempak, 1 = stagger penuh antar ring */
-    var petalStagger by mutableFloatStateOf(prefs.getFloat(KEY_PETAL_STAGGER, 0.7f))
+    var petalStagger by mutableFloatStateOf(readFloat(KEY_PETAL_STAGGER, 0.7f, 0f, 1f))
         private set
     var petalFold by mutableStateOf(prefs.getBoolean(KEY_PETAL_FOLD, true))
         private set
@@ -144,7 +148,7 @@ class LauncherSettings(context: Context) {
             if (uri != null) putInt(KEY_WALLPAPER_PRESET, -1)
         }.apply()
     }
-    fun updateWallpaperPreset(v: Int) { wallpaperPreset = v.coerceAtLeast(-1); customWallpaperUri = null; prefs.edit().putInt(KEY_WALLPAPER_PRESET, wallpaperPreset).remove(KEY_WALLPAPER_URI).apply() }
+    fun updateWallpaperPreset(v: Int) { wallpaperPreset = v.coerceIn(-1, 15); customWallpaperUri = null; prefs.edit().putInt(KEY_WALLPAPER_PRESET, wallpaperPreset).remove(KEY_WALLPAPER_URI).apply() }
     fun updateWallpaperBlur(v: Float) { wallpaperBlur = v.coerceIn(0f, 24f); prefs.edit().putFloat(KEY_WALLPAPER_BLUR, wallpaperBlur).apply() }
     fun updateWallpaperBrightness(v: Float) { wallpaperBrightness = v.coerceIn(0.35f, 1.5f); prefs.edit().putFloat(KEY_WALLPAPER_BRIGHTNESS, wallpaperBrightness).apply() }
     fun updateWallpaperParallax(v: Boolean) { wallpaperParallax = v; prefs.edit().putBoolean(KEY_WALLPAPER_PARALLAX, v).apply() }
@@ -199,7 +203,10 @@ class LauncherSettings(context: Context) {
 
     fun updateAlignEnd(v: Boolean) { alignEnd = v; prefs.edit().putBoolean(KEY_ALIGN_END, v).apply() }
     fun updateShowIcons(v: Boolean) { showIcons = v; prefs.edit().putBoolean(KEY_SHOW_ICONS, v).apply() }
-    fun updateTextScale(v: Float) { textScale = v; prefs.edit().putFloat(KEY_TEXT_SCALE, v).apply() }
+    fun updateTextScale(v: Float) {
+        textScale = if (v.isFinite()) v.coerceIn(0.9f, 1.15f) else 1f
+        prefs.edit().putFloat(KEY_TEXT_SCALE, textScale).apply()
+    }
 
     fun updateHomeScreenNotifications(v: Boolean) { homeScreenNotifications = v; prefs.edit().putBoolean(KEY_HOME_NOTIF, v).apply() }
     fun updateNotificationPreview(v: Boolean) { notificationPreview = v; prefs.edit().putBoolean(KEY_NOTIFICATION_PREVIEW, v).apply() }
@@ -247,6 +254,15 @@ class LauncherSettings(context: Context) {
         // Metadata media hanya dibaca saat pengguna mengaktifkan Media Player.
         NowPlaying.setEnabled(mediaPlayer)
     }
+
+    /** Clamp nilai tersimpan agar backup lama/rusak tidak menghasilkan state UI ekstrem. */
+    private fun readFloat(key: String, fallback: Float, min: Float, max: Float): Float {
+        val value = prefs.getFloat(key, fallback)
+        return if (value.isFinite()) value.coerceIn(min, max) else fallback
+    }
+
+    private fun readInt(key: String, fallback: Int, min: Int, max: Int): Int =
+        prefs.getInt(key, fallback).coerceIn(min, max)
 
     private companion object {
         private const val KEY_APP_LANGUAGE = "app_language"

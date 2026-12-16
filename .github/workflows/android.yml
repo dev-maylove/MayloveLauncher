@@ -42,7 +42,6 @@ jobs:
             --directory "$GITHUB_WORKSPACE"
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
-          chmod +x gradlew
           python3 scripts/remove-legacy-voice.py
           # Fail before Gradle if legacy Voice artifacts survive cleanup.
           if grep -RInE --include='*.kt' --include='*.java' --include='*.xml' 'MayloveVoiceService|k2fsa|sherpa[-.]onnx|maylove_voice_|VoiceCommandParser|\\bVoiceCommand\\b' app/src; then
@@ -69,7 +68,7 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
   build:
     name: Build debug APK
@@ -96,7 +95,6 @@ jobs:
             --directory "$GITHUB_WORKSPACE"
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
-          chmod +x gradlew
           python3 scripts/remove-legacy-voice.py
           # Fail before Gradle if legacy Voice artifacts survive cleanup.
           if grep -RInE --include='*.kt' --include='*.java' --include='*.xml' 'MayloveVoiceService|k2fsa|sherpa[-.]onnx|maylove_voice_|VoiceCommandParser|\\bVoiceCommand\\b' app/src; then
@@ -123,7 +121,7 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7

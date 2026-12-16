@@ -17,15 +17,16 @@ class PackageUpdatePolicyTest {
     }
 
     @Test
-    fun unknown_or_missing_broadcast_does_not_prune_saved_data() {
-        assertFalse(shouldPruneAfterPackageBroadcast(null, replacing = false))
-        assertFalse(shouldPruneAfterPackageBroadcast("unknown", replacing = false))
+    fun add_change_and_replace_events_only_refresh_without_pruning() {
+        assertFalse(shouldPruneAfterPackageBroadcast(Intent.ACTION_PACKAGE_ADDED, replacing = false))
+        assertFalse(shouldPruneAfterPackageBroadcast(Intent.ACTION_PACKAGE_ADDED, replacing = true))
+        assertFalse(shouldPruneAfterPackageBroadcast(Intent.ACTION_PACKAGE_CHANGED, replacing = false))
+        assertFalse(shouldPruneAfterPackageBroadcast(Intent.ACTION_PACKAGE_REPLACED, replacing = false))
     }
 
     @Test
-    fun add_change_and_replace_events_can_refresh_stale_entries() {
-        assertTrue(shouldPruneAfterPackageBroadcast(Intent.ACTION_PACKAGE_ADDED, replacing = true))
-        assertTrue(shouldPruneAfterPackageBroadcast(Intent.ACTION_PACKAGE_CHANGED, replacing = false))
-        assertTrue(shouldPruneAfterPackageBroadcast(Intent.ACTION_PACKAGE_REPLACED, replacing = false))
+    fun unknown_or_missing_broadcast_does_not_prune_saved_data() {
+        assertFalse(shouldPruneAfterPackageBroadcast(null, replacing = false))
+        assertFalse(shouldPruneAfterPackageBroadcast("unknown", replacing = false))
     }
 }

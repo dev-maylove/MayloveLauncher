@@ -3,14 +3,9 @@ package com.maylove.launcher
 import android.content.Intent
 
 /**
- * PACKAGE_REMOVED juga dikirim saat aplikasi sedang diperbarui. Data launcher
- * baru boleh dibersihkan setelah uninstall sungguhan, bukan saat replacement.
+ * Hanya uninstall sungguhan yang boleh membersihkan favorit, aplikasi tersembunyi,
+ * dan urutan drawer. ADD/CHANGED/REPLACED hanya memerlukan refresh daftar aplikasi:
+ * hasil query PackageManager saat perubahan paket tidak boleh menghapus data pengguna.
  */
 internal fun shouldPruneAfterPackageBroadcast(action: String?, replacing: Boolean): Boolean =
-    when (action) {
-        Intent.ACTION_PACKAGE_REMOVED -> !replacing
-        Intent.ACTION_PACKAGE_ADDED,
-        Intent.ACTION_PACKAGE_CHANGED,
-        Intent.ACTION_PACKAGE_REPLACED -> true
-        else -> false
-    }
+    action == Intent.ACTION_PACKAGE_REMOVED && !replacing

@@ -1,3 +1,12 @@
+## Unreleased — deep stability audit
+
+- Restricted destructive app-data pruning to confirmed package uninstall broadcasts. Package added, changed, and replaced events now refresh the app list without risking deletion of favorites, hidden-app entries, or drawer order during transient PackageManager results.
+- Clamped persisted text scale, wallpaper preset/blur/brightness, icon opacity, theme dimming, and petal animation values when settings are loaded, so malformed or externally restored preferences cannot create out-of-range UI state.
+- Sanitized the stored app-language value to the supported Indonesian and English locales.
+- Added the official SHA-256 verification for the pinned Gradle 9.9.4 distribution in the Termux/Linux and Windows bootstrap scripts; corrupt cached/downloaded archives are rejected before extraction.
+- Added `distributionSha256Sum` to Gradle distribution properties.
+- Updated GitHub Actions to use the Gradle distribution provisioned by `gradle/actions/setup-gradle`, avoiding a redundant second Gradle download while retaining unit-test and debug-build jobs.
+
 ## Unreleased — performance & stability pass
 
 ## Unreleased — memory and compatibility audit
