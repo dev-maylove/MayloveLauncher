@@ -293,7 +293,23 @@ internal fun AllAppsScreen(
                                 onLaunch = {},
                                 onToggleFavorite = {},
                                 onHide = {},
-                                modifier = Modifier.fillMaxSize()
+                                // Samakan tinggi/posisi kanvas potret dengan mode drawer normal.
+                                // Tanpa overlap ini, area di atas kolom hasil memotong bagian kepala foto.
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .layout { measurable, constraints ->
+                                        val overlap = 84.dp.roundToPx()
+                                        val expandedHeight = if (constraints.maxHeight != androidx.compose.ui.unit.Constraints.Infinity) {
+                                            constraints.maxHeight + overlap
+                                        } else constraints.maxHeight
+                                        val childConstraints = if (expandedHeight != androidx.compose.ui.unit.Constraints.Infinity) {
+                                            constraints.copy(minHeight = expandedHeight, maxHeight = expandedHeight)
+                                        } else constraints
+                                        val placeable = measurable.measure(childConstraints)
+                                        layout(constraints.maxWidth, constraints.maxHeight) {
+                                            placeable.place(0, -overlap)
+                                        }
+                                    }
                             )
                         }
                         // Mode pencarian: hanya ikon yang cocok ditampilkan sebagai grid.
