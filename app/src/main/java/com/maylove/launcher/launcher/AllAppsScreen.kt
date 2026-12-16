@@ -55,6 +55,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -355,7 +356,23 @@ internal fun AllAppsScreen(
                             onToggleFavorite = onToggleFavorite,
                             onHide = onHide,
                             onMoveFavorite = onMoveFavorite,
-                            modifier = Modifier.fillMaxSize()
+                            // Extend the Favorites canvas behind the search field while
+                            // keeping its bottom edge fixed, so the portrait fills the top gap.
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .layout { measurable, constraints ->
+                                    val overlap = 84.dp.roundToPx()
+                                    val expandedHeight = if (constraints.maxHeight != androidx.compose.ui.unit.Constraints.Infinity) {
+                                        constraints.maxHeight + overlap
+                                    } else constraints.maxHeight
+                                    val childConstraints = if (expandedHeight != androidx.compose.ui.unit.Constraints.Infinity) {
+                                        constraints.copy(minHeight = expandedHeight, maxHeight = expandedHeight)
+                                    } else constraints
+                                    val placeable = measurable.measure(childConstraints)
+                                    layout(constraints.maxWidth, constraints.maxHeight) {
+                                        placeable.place(0, -overlap)
+                                    }
+                                }
                         )
                         if (petalApps.isEmpty()) {
                             // Petunjuk saat belum ada favorit: tambah lewat pencarian + tekan lama.
