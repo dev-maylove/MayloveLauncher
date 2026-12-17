@@ -1,4 +1,12 @@
 ## Update — Custom owner greeting
+## Favorite toggle & premium butterfly polish
+
+- Fixed the center Favorite control to toggle open/closed instead of always forcing the open state.
+- Made bloom transitions replace/cancel the previous transition job, so rapid taps do not leave competing animations running.
+- Closing Favorite now cancels the butterfly/portrait intro and resets its progress, allowing both the favorite petals and hijab portrait to disappear cleanly.
+- Refined the 4-second butterfly intro with layered cyan/violet/blue glow, subtle wing gradients, a restrained luminous core, and small motion glints. The overlay remains non-interactive.
+- Validation: source updated and ZIP integrity checked; Gradle tests could not run because the Gradle distribution is not cached and network access is unavailable.
+
 
 - Added a manually configurable owner name for the Home screen greeting.
 - Saved the name in launcher preferences so it persists across app restarts.

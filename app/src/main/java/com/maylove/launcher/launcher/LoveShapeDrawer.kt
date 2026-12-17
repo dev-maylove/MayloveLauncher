@@ -224,6 +224,8 @@ internal fun LoveShapeDrawer(
     val favoriteIntroProgress = remember { Animatable(0f) }
     var favoriteIntroRunning by remember { mutableStateOf(false) }
     val favoriteIntroJob = remember { mutableStateOf<Job?>(null) }
+    // Satu job transisi bloom agar ketukan cepat tidak meninggalkan animasi lama berjalan.
+    val bloomJob = remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
@@ -253,8 +255,11 @@ internal fun LoveShapeDrawer(
     }
 
     fun openBloom() {
-        scope.launch {
-            favoriteIntroJob.value?.cancel()
+        // Set state segera supaya ketukan berikutnya selalu membaca status terbaru.
+        bloomed = true
+        bloomJob.value?.cancel()
+        favoriteIntroJob.value?.cancel()
+        bloomJob.value = scope.launch {
             favoriteIntroJob.value = launch {
                 favoriteIntroRunning = true
                 favoriteIntroProgress.snapTo(0f)
@@ -262,7 +267,6 @@ internal fun LoveShapeDrawer(
                 favoriteIntroRunning = false
             }
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            bloomed = true
             val openMs = openDurationMs()
             val rippleMs = rippleDurationMs()
             if (enableRipple) {
@@ -276,12 +280,16 @@ internal fun LoveShapeDrawer(
     }
 
     fun closeBloom() {
+        // Hentikan intro terlebih dahulu agar alpha portrait tidak tertahan oleh timeline lama.
+        bloomed = false
         favoriteIntroJob.value?.cancel()
+        favoriteIntroJob.value = null
         favoriteIntroRunning = false
-        scope.launch {
+        bloomJob.value?.cancel()
+        bloomJob.value = scope.launch {
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            bloomed = false
-            // Tutup kanan→kiri (mirror) dengan membalik progress cepat
+            favoriteIntroProgress.snapTo(0f)
+            // Tutup kanan→kiri; animasi yang sedang berjalan digantikan oleh transisi ini.
             bloomProgress.animateTo(0f, tween(closeDurationMs(), easing = closeEasing))
             bloomRipple.snapTo(0f)
         }
@@ -325,21 +333,36 @@ internal fun LoveShapeDrawer(
                 val center = Offset(size.width * 0.5f, size.height * 0.43f)
                 val orbitX = size.width * 0.29f
                 val orbitY = size.height * 0.17f
-                val colors = listOf(Color(0xFF42CFFF), Color(0xFFB66CFF), Color(0xFF43F0E5))
-                for (i in 0 until 5) {
-                    val phase = t * (2f * PI.toFloat()) * 1.65f + i * (2f * PI.toFloat() / 5f)
-                    val x = center.x + cos(phase) * orbitX * (0.72f + (i % 2) * 0.18f)
-                    val y = center.y + sin(phase * 1.18f) * orbitY
+                val colors = listOf(Color(0xFF48CFFF), Color(0xFFB58BFF), Color(0xFF48E8DC))
+                for (i in 0 until 6) {
+                    val phase = t * (2f * PI.toFloat()) * 1.42f + i * (2f * PI.toFloat() / 6f)
+                    val x = center.x + cos(phase) * orbitX * (0.70f + (i % 2) * 0.20f)
+                    val y = center.y + sin(phase * 1.12f) * orbitY
                     val p = Offset(x, y)
                     val c = colors[i % colors.size]
-                    val pulse = 0.75f + 0.25f * sin(phase * 2f)
+                    val pulse = 0.82f + 0.18f * sin(phase * 2.3f)
                     val a = visibility * pulse
-                    drawCircle(c.copy(alpha = 0.20f * a), 19f, p)
-                    drawCircle(c.copy(alpha = 0.12f * a), 29f, p)
-                    rotate(phase * 57.2958f, p) {
-                        drawOval(c.copy(alpha = 0.92f * a), Offset(x - 13f, y - 8f), Size(13f, 17f))
-                        drawOval(c.copy(alpha = 0.72f * a), Offset(x + 1f, y - 8f), Size(13f, 17f))
-                        drawCircle(Color.White.copy(alpha = 0.9f * a), 2.2f, p)
+                    val wing = (if (i % 2 == 0) 1f else 0.82f) * (0.82f + 0.18f * sin(phase * 1.7f))
+                    // Soft halo + narrow luminous core, avoiding oversized flat circles.
+                    drawCircle(c.copy(alpha = 0.075f * a), 34f, p)
+                    drawCircle(c.copy(alpha = 0.13f * a), 20f, p)
+                    rotate(phase * 57.2958f + 18f * sin(phase), p) {
+                        val wingBrush = Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.95f * a), c.copy(alpha = 0.88f * a), c.copy(alpha = 0.18f * a)),
+                            center = p,
+                            radius = 24f
+                        )
+                        drawOval(wingBrush, Offset(x - 18f * wing, y - 12f), Size(17f * wing, 23f * wing))
+                        drawOval(wingBrush, Offset(x + 1f * wing, y - 12f), Size(17f * wing, 23f * wing))
+                        drawOval(c.copy(alpha = 0.92f * a), Offset(x - 2f, y - 8f), Size(4f, 17f))
+                        drawCircle(Color.White.copy(alpha = 0.92f * a), 1.8f, Offset(x, y - 9f))
+                    }
+                    // Tiny trailing glints reinforce motion without covering app controls.
+                    for (tail in 1..3) {
+                        val trailPhase = phase - tail * 0.12f
+                        val tx = x - cos(trailPhase) * (5f + tail * 3f)
+                        val ty = y - sin(trailPhase * 1.12f) * (4f + tail * 2f)
+                        drawCircle(c.copy(alpha = (0.18f / tail) * a), (2.4f / tail), Offset(tx, ty))
                     }
                 }
             }
@@ -756,7 +779,7 @@ internal fun LoveShapeDrawer(
             bloomed = bloomed,
             allowShadow = allowCenterShadow,
             isPerformance = isPerformance,
-            onClick = { openBloom() },
+            onClick = { toggleBloom() },
             modifier = Modifier.graphicsLayer {
                 translationX = cx - centerBtnPx * 0.5f
                 translationY = btnY
