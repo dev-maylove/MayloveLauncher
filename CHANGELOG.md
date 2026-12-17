@@ -30,6 +30,13 @@
 - Added `distributionSha256Sum` to Gradle distribution properties.
 - Updated GitHub Actions to use the Gradle distribution provisioned by `gradle/actions/setup-gradle`, avoiding a redundant second Gradle download while retaining unit-test and debug-build jobs.
 
+## Unreleased — deep audit follow-up
+
+- Corrected README statements that incorrectly claimed Android instrumentation tests still run in CI; the retained workflow runs unit tests and builds the debug APK, while instrumentation tests are manual.
+- Preserved the executable permission on `gradlew` in the source deliverable.
+- Rechecked XML resource/manifest syntax and the legacy-Voice cleanup script.
+- Gradle unit tests and APK assembly could not be executed in this environment because the Gradle distribution host was unreachable; no successful compile/test result is claimed.
+
 ## Unreleased — performance & stability pass
 
 ## Unreleased — memory and compatibility audit

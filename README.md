@@ -45,7 +45,7 @@ Launcher Android minimalis: home bersih, Flower App Drawer, favorit, dan pencari
 
 ## CI (GitHub Actions)
 
-`.github/workflows/android.yml` menjalankan unit test, build APK debug, dan instrumentation test pada emulator API 35. APK diunggah sebagai artifact `maylove-launcher-debug`.
+`.github/workflows/android.yml` menjalankan unit test dan build APK debug. Sumber instrumentation test tetap tersedia untuk dijalankan manual pada perangkat/emulator; job instrumentation tidak termasuk workflow CI saat ini. APK debug diunggah sebagai artifact `maylove-launcher-debug`.
 
 ## Izin
 
@@ -66,7 +66,7 @@ Launcher Android minimalis: home bersih, Flower App Drawer, favorit, dan pencari
 2. Gesture swipe kustom (up/down/left) dan long-press Settings belum diimplementasikan.
 3. Weather Forecast hanya membuka prakiraan di peramban (tanpa kartu cuaca di Home — butuh INTERNET + lokasi yang bertentangan dengan klaim privasi saat ini).
 4. Folders belum ada.
-5. `gradle-wrapper.jar` resmi belum dapat disertakan; skrip bootstrap lokal sudah tersedia, sedangkan sinkronisasi Android Studio melalui wrapper resmi masih memerlukan regenerasi JAR di mesin yang memiliki Gradle. Instrumentation test tersedia dan dijalankan melalui emulator CI.
+5. `gradle-wrapper.jar` resmi belum dapat disertakan; skrip bootstrap lokal sudah tersedia, sedangkan sinkronisasi Android Studio melalui wrapper resmi masih memerlukan regenerasi JAR di mesin yang memiliki Gradle. Sumber instrumentation test tersedia untuk pengujian manual pada perangkat/emulator; workflow CI saat ini hanya menjalankan unit test dan build APK.
 6. Quick Lock (`lockNow`) pada beberapa perangkat dapat meminta PIN/pola (bukan biometrik) saat pertama kali.
 
 ## Dokumentasi
