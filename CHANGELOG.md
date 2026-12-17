@@ -118,4 +118,9 @@
 ## 1.4.5
 - Fixed GitHub Actions Bash syntax in the legacy Voice cleanup verification for all CI jobs.
 - Kept the post-cleanup guard while using recursive grep without escaped shell parentheses.
-\n## Permission-denied hardening\n\n- Added a Termux build helper that copies the project into private `$HOME` storage before building, avoiding Android shared-storage `noexec` mounts.\n- Documented shell invocation (`sh ./gradlew`) for ZIP extractors that discard executable mode.\n- Added actionable diagnostics when the Gradle cache cannot be created or its binary cannot execute.\n
+
+
+## Permission-denied hardening
+
+- Documented shell invocation (`sh ./gradlew`) for ZIP extractors that discard executable mode.
+- Added actionable diagnostics when the Gradle cache cannot be created or its binary cannot execute.

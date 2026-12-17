@@ -43,26 +43,16 @@ Launcher Android minimalis: home bersih, Flower App Drawer, favorit, dan pencari
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### Termux / Android: hindari `Permission denied`
+### Menjalankan Gradle dari ZIP
 
-Penyimpanan bersama Android (mis. `/sdcard` atau `~/storage/shared`) umumnya dipasang
-dengan opsi `noexec`. Karena itu `./gradlew` dapat menghasilkan `Permission denied`
-meskipun `chmod +x` sudah dijalankan. Jangan menjalankan Gradle langsung dari folder
-penyimpanan bersama.
+Jika aplikasi ekstraksi ZIP tidak mempertahankan bit executable pada `gradlew`, jalankan wrapper melalui shell:
+```sh
+sh ./gradlew --version
+sh ./gradlew :app:testDebugUnitTest
+sh ./gradlew :app:assembleDebug
+```
 
-Jalankan helper berikut dari folder proyek:
-```sh
-sh scripts/build-termux.sh
-```
-Helper menyalin sumber ke `$HOME/.maylove-launcher-build` (penyimpanan privat Termux)
-dan membangun APK di sana. Untuk menjalankan task tertentu:
-```sh
-sh scripts/build-termux.sh :app:testDebugUnitTest :app:assembleDebug
-```
-Untuk build manual, jalankan `sh ./gradlew ...` (tidak bergantung pada bit executable
-saat ZIP diekstrak). Pastikan `GRADLE_USER_HOME` berada di penyimpanan privat yang
-dapat ditulis, bukan `/sdcard`. Jika perlu akses folder Download dari Termux, aktifkan
-sekali dengan `termux-setup-storage`.
+Pada Linux/macOS, `chmod +x gradlew` juga dapat digunakan agar wrapper bisa dijalankan langsung. Pastikan `GRADLE_USER_HOME` menunjuk ke folder yang dapat ditulis.
 
 ## CI (GitHub Actions)
 
