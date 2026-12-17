@@ -27,7 +27,12 @@ verify_sha256() {
 }
 
 if [ ! -x "$GRADLE_BIN" ]; then
-  mkdir -p "$DIST_ROOT"
+  if ! mkdir -p "$DIST_ROOT"; then
+    echo "Cannot write Gradle cache: $DIST_ROOT" >&2
+    echo "Set GRADLE_USER_HOME to a writable directory in internal storage, e.g.:" >&2
+    echo "  export GRADLE_USER_HOME=\"\$HOME/.gradle\"" >&2
+    exit 1
+  fi
   if [ -s "$ZIP" ]; then
     if ! verify_sha256 "$ZIP"; then rm -f "$ZIP"; fi
   fi
@@ -52,4 +57,13 @@ if [ ! -x "$GRADLE_BIN" ]; then
   unzip -q -o "$ZIP" -d "$DIST_ROOT"
 fi
 [ -x "$GRADLE_BIN" ] || { echo "Gradle extraction failed: $GRADLE_BIN not found." >&2; exit 1; }
+# Invoke from the private Gradle cache. This avoids trying to execute a Gradle
+# distribution from shared Android storage, which is commonly mounted noexec.
+if [ ! -x "$GRADLE_BIN" ]; then
+  chmod 755 "$GRADLE_BIN" 2>/dev/null || {
+    echo "Gradle binary is not executable: $GRADLE_BIN" >&2
+    echo "Move GRADLE_USER_HOME to writable internal storage and retry." >&2
+    exit 1
+  }
+fi
 exec "$GRADLE_BIN" -p "$APP_HOME" "$@"

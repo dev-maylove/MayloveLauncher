@@ -43,6 +43,27 @@ Launcher Android minimalis: home bersih, Flower App Drawer, favorit, dan pencari
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
+### Termux / Android: hindari `Permission denied`
+
+Penyimpanan bersama Android (mis. `/sdcard` atau `~/storage/shared`) umumnya dipasang
+dengan opsi `noexec`. Karena itu `./gradlew` dapat menghasilkan `Permission denied`
+meskipun `chmod +x` sudah dijalankan. Jangan menjalankan Gradle langsung dari folder
+penyimpanan bersama.
+
+Jalankan helper berikut dari folder proyek:
+```sh
+sh scripts/build-termux.sh
+```
+Helper menyalin sumber ke `$HOME/.maylove-launcher-build` (penyimpanan privat Termux)
+dan membangun APK di sana. Untuk menjalankan task tertentu:
+```sh
+sh scripts/build-termux.sh :app:testDebugUnitTest :app:assembleDebug
+```
+Untuk build manual, jalankan `sh ./gradlew ...` (tidak bergantung pada bit executable
+saat ZIP diekstrak). Pastikan `GRADLE_USER_HOME` berada di penyimpanan privat yang
+dapat ditulis, bukan `/sdcard`. Jika perlu akses folder Download dari Termux, aktifkan
+sekali dengan `termux-setup-storage`.
+
 ## CI (GitHub Actions)
 
 `.github/workflows/android.yml` menjalankan unit test dan build APK debug. Sumber instrumentation test tetap tersedia untuk dijalankan manual pada perangkat/emulator; job instrumentation tidak termasuk workflow CI saat ini. APK debug diunggah sebagai artifact `maylove-launcher-debug`.
@@ -89,11 +110,9 @@ MaYlove Launcher supports Indonesian and English interface languages. Open **Set
 
 ### Gradle Wrapper permissions
 
-The repository CI restores the executable bit on `gradlew` after downloading the GitHub source archive. If running from an extracted ZIP in Termux/Linux, execute `chmod +x gradlew` once before `./gradlew`:
-```sh
-chmod +x gradlew
-./gradlew --version
-```
+The ZIP stores `gradlew` with Unix mode `0755`. Some Android archive managers discard
+that mode; use `sh ./gradlew --version` to bypass the executable-bit requirement.
+On Linux/macOS, `chmod +x gradlew` also enables direct `./gradlew` invocation.
 
 
 ## CI compatibility cleanup
