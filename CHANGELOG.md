@@ -153,3 +153,7 @@
 - Added one-finger pan, pinch-to-zoom, zoom slider, and reset controls.
 - Apply now renders the chosen crop/position into a screen-aspect image in app-private storage so the user's framing persists after leaving the editor.
 - Kept cancel/back actions and restored system bars when the editor closes.
+
+## Settings navigation update
+- Moved “Sapaan & Nama Pemilik” from the main Settings page into Advanced → Personalization.
+- Kept the existing owner-name persistence and greeting behavior unchanged.

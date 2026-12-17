@@ -315,8 +315,6 @@ internal fun MainSettingsPage(
     version: String
 ) {
     val context = LocalContext.current
-    var showOwnerNameDialog by remember { mutableStateOf(false) }
-    var ownerNameDraft by remember(settings.ownerName) { mutableStateOf(settings.ownerName) }
     Column(
         Modifier
             .fillMaxSize()
@@ -387,20 +385,6 @@ internal fun MainSettingsPage(
         }
 
         Spacer(Modifier.height(18.dp))
-        NavSectionLabel("PERSONALIZATION")
-        NavCard {
-            NavItem(
-                icon = Icons.Outlined.Edit,
-                title = "Sapaan & Nama Pemilik",
-                subtitle = if (settings.ownerName.isBlank()) "Atur nama yang tampil di layar utama" else "Sapaan untuk ${settings.ownerName}",
-                onClick = {
-                    ownerNameDraft = settings.ownerName
-                    showOwnerNameDialog = true
-                }
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
         NavSectionLabel("SUPPORT")
         NavCard {
             NavItem(
@@ -446,39 +430,4 @@ internal fun MainSettingsPage(
         )
     }
 
-    if (showOwnerNameDialog) {
-        AlertDialog(
-            onDismissRequest = { showOwnerNameDialog = false },
-            title = { Text("Nama pemilik perangkat", color = SettingsText) },
-            text = {
-                Column {
-                    Text(
-                        "Nama ini akan ditampilkan bersama sapaan waktu di layar utama.",
-                        color = SettingsMuted,
-                        fontSize = 13.sp
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = ownerNameDraft,
-                        onValueChange = { ownerNameDraft = it.take(40) },
-                        singleLine = true,
-                        label = { Text("Nama pemilik") },
-                        placeholder = { Text("Contoh: Azka") }
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    settings.updateOwnerName(ownerNameDraft)
-                    showOwnerNameDialog = false
-                }) { Text("Simpan") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showOwnerNameDialog = false }) { Text("Batal") }
-            },
-            containerColor = SettingsCard,
-            titleContentColor = SettingsText,
-            textContentColor = SettingsMuted
-        )
-    }
 }

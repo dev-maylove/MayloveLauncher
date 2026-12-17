@@ -440,6 +440,8 @@ internal fun AdvancedPage(
 ) {
     val context = LocalContext.current
     var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showOwnerNameDialog by remember { mutableStateOf(false) }
+    var ownerNameDraft by remember(settings.ownerName) { mutableStateOf(settings.ownerName) }
     Column(
         Modifier
             .fillMaxSize()
@@ -447,6 +449,16 @@ internal fun AdvancedPage(
             .padding(horizontal = 24.dp)
     ) {
         SubPageHeader("Advanced", onBack)
+
+        SectionHeader("Personalization")
+        MenuRow(
+            Icons.Outlined.Edit,
+            "Sapaan & Nama Pemilik",
+            if (settings.ownerName.isBlank()) "Atur nama yang tampil di layar utama" else "Sapaan untuk ${settings.ownerName}"
+        ) {
+            ownerNameDraft = settings.ownerName
+            showOwnerNameDialog = true
+        }
 
         SectionHeader("Language")
         MenuRow(
@@ -579,6 +591,43 @@ internal fun AdvancedPage(
 
         Spacer(Modifier.height(32.dp))
     }
+
+    if (showOwnerNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showOwnerNameDialog = false },
+            title = { Text("Nama pemilik perangkat", color = SettingsText) },
+            text = {
+                Column {
+                    Text(
+                        "Nama ini akan ditampilkan bersama sapaan waktu di layar utama.",
+                        color = SettingsMuted,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = ownerNameDraft,
+                        onValueChange = { ownerNameDraft = it.take(40) },
+                        singleLine = true,
+                        label = { Text("Nama pemilik") },
+                        placeholder = { Text("Contoh: Azka") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    settings.updateOwnerName(ownerNameDraft)
+                    showOwnerNameDialog = false
+                }) { Text("Simpan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOwnerNameDialog = false }) { Text("Batal") }
+            },
+            containerColor = SettingsCard,
+            titleContentColor = SettingsText,
+            textContentColor = SettingsMuted
+        )
+    }
+
 }
 
 @Composable
