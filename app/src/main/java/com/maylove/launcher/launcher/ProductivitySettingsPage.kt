@@ -288,7 +288,7 @@ internal fun ProductivityPage(
         ToggleRow(
             Icons.Outlined.Notifications, "Home Screen Notifications",
             "Titik penanda di aplikasi yang punya notifikasi (butuh akses notifikasi)",
-            checked = settings.homeScreenNotifications
+            checked = settings.homeScreenNotifications && notificationAccessGranted
         ) { enabled ->
             if (enabled && requestNotificationAccess("home")) settings.updateHomeScreenNotifications(false)
             else settings.updateHomeScreenNotifications(enabled)
@@ -310,7 +310,7 @@ internal fun ProductivityPage(
         ToggleRow(
             Icons.Outlined.PlayArrow, "Media Player",
             "Kartu lagu yang sedang diputar dengan tombol putar/jeda (butuh akses notifikasi)",
-            checked = settings.mediaPlayer
+            checked = settings.mediaPlayer && notificationAccessGranted
         ) { enabled ->
             if (enabled && requestNotificationAccess("media")) settings.updateMediaPlayer(false)
             else settings.updateMediaPlayer(enabled)
@@ -335,7 +335,7 @@ internal fun ProductivityPage(
         ToggleRow(
             Icons.Outlined.Notifications, "Notification Summary",
             "Ringkasan jumlah notifikasi di Home; ketuk untuk membuka aplikasi teratas",
-            checked = settings.notificationSummary
+            checked = settings.notificationSummary && notificationAccessGranted
         ) { enabled ->
             if (enabled && requestNotificationAccess("summary")) settings.updateNotificationSummary(false)
             else settings.updateNotificationSummary(enabled)
@@ -347,8 +347,10 @@ internal fun ProductivityPage(
             if (hiddenCount == 0) "Sembunyikan aplikasi dari Home dan All Apps" else "$hiddenCount aplikasi disembunyikan",
             onOpenHidden
         )
-        NavRow(Icons.Outlined.Folder, "App Notification Settings", "Atur notifikasi per aplikasi di Android") {
-            safeStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        NavRow(Icons.Outlined.Info, "MaYlove App Info", "Buka izin dan pengaturan aplikasi di Android") {
+            safeStart(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            })
         }
         ToggleRow(
             Icons.Outlined.StarOutline, "Suggest Often-Used Apps",

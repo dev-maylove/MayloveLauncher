@@ -251,8 +251,8 @@ internal fun SettingsScreen(
                     settings = settings,
                     onBack = { page = SettingsPage.Themes },
                     onWallpaper = { page = SettingsPage.ThemesWallpaper },
-                    onDone = {
-                        val saved = settings.saveCurrentThemeAs("Tema ${settings.myThemes.size + 1}")
+                    onDone = { themeName ->
+                        val saved = settings.saveCurrentThemeAs(themeName)
                         Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema disimpan sebagai \u201c${saved.name}\u201d"), Toast.LENGTH_SHORT).show()
                         page = SettingsPage.Themes
                     }

@@ -3,6 +3,9 @@ package com.maylove.launcher.launcher
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
@@ -31,6 +34,63 @@ internal object WallpaperImageStore {
         }
 
         return copyIntoPrivateStorage(context, uri)
+    }
+
+    /** Creates a screen-aspect wallpaper using the user's pan/zoom preview settings. */
+    fun persistCropped(
+        context: Context,
+        uri: Uri,
+        userScale: Float,
+        offsetX: Float,
+        offsetY: Float,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ): Uri? {
+        if (viewportWidth <= 0 || viewportHeight <= 0) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (sample < 16 && (bounds.outWidth / sample > 4096 || bounds.outHeight / sample > 4096)) sample *= 2
+        val source = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, source)
+        } ?: return null
+
+        val metrics = context.resources.displayMetrics
+        val outWidth = metrics.widthPixels.coerceAtLeast(1)
+        val outHeight = metrics.heightPixels.coerceAtLeast(1)
+        val output = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+        return try {
+            val canvas = Canvas(output)
+            canvas.drawColor(android.graphics.Color.BLACK)
+            val baseScale = maxOf(outWidth.toFloat() / bitmap.width, outHeight.toFloat() / bitmap.height)
+            val finalScale = baseScale * userScale.coerceIn(1f, 5f)
+            val scaledWidth = bitmap.width * finalScale
+            val scaledHeight = bitmap.height * finalScale
+            val dx = (outWidth - scaledWidth) / 2f + offsetX * outWidth / viewportWidth
+            val dy = (outHeight - scaledHeight) / 2f + offsetY * outHeight / viewportHeight
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(bitmap, null, android.graphics.RectF(dx, dy, dx + scaledWidth, dy + scaledHeight), paint)
+
+            val directory = File(context.filesDir, DIRECTORY)
+            if (!directory.exists() && !directory.mkdirs()) return null
+            val target = File(directory, "wallpaper-crop-${System.currentTimeMillis()}.jpg")
+            val temporary = File(directory, "${target.name}.part")
+            FileOutputStream(temporary).use { stream ->
+                if (!output.compress(Bitmap.CompressFormat.JPEG, 94, stream)) return null
+                stream.fd.sync()
+            }
+            if (!temporary.renameTo(target)) return null
+            Uri.fromFile(target)
+        } catch (_: Exception) {
+            null
+        } finally {
+            bitmap.recycle()
+            output.recycle()
+        }
     }
 
     private fun copyIntoPrivateStorage(context: Context, uri: Uri): Uri? {

@@ -43,8 +43,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,6 +62,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -111,10 +116,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,10 +129,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -562,7 +578,8 @@ internal fun ReadyMadeThemesPage(
                 modifier = Modifier
                     .fillMaxWidth(0.6f)
                     .aspectRatio(0.52f),
-                alignEnd = settings.alignEnd
+                alignEnd = settings.alignEnd,
+                showIcons = settings.showIcons
             )
             Spacer(Modifier.height(14.dp))
             Text(translate = false, text = theme.name, color = SettingsText, fontSize = 18.sp, fontWeight = FontWeight.Medium)
@@ -571,12 +588,19 @@ internal fun ReadyMadeThemesPage(
                 ReadyThemes.forEachIndexed { i, t ->
                     Box(
                         Modifier
-                            .size(if (i == selected) 36.dp else 28.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Color(t.top), Color(t.bottom))))
-                            .border(if (i == selected) 2.dp else 0.dp, Color.White, CircleShape)
-                            .clickable { selected = i }
-                    )
+                            .clickable { selected = i },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier
+                                .size(if (i == selected) 36.dp else 30.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(t.top), Color(t.bottom))))
+                                .border(if (i == selected) 2.dp else 1.dp, if (i == selected) Color.White else Color.White.copy(alpha = .35f), CircleShape)
+                        )
+                    }
                 }
             }
 
@@ -606,7 +630,7 @@ internal fun ReadyMadeThemesPage(
 
 /** Pratinjau Home dengan nilai tema sungguhan (aksen, gradien, redup). */
 @Composable
-internal fun ThemePreview(spec: ThemeSpec, modifier: Modifier = Modifier, alignEnd: Boolean = false) {
+internal fun ThemePreview(spec: ThemeSpec, modifier: Modifier = Modifier, alignEnd: Boolean = false, showIcons: Boolean = true) {
     val shape = RoundedCornerShape(24.dp)
     val accent = Color(spec.accent)
     Box(
@@ -636,8 +660,14 @@ internal fun ThemePreview(spec: ThemeSpec, modifier: Modifier = Modifier, alignE
             Text("9:41", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
             Text("Fri, Dec 4", color = Color.White.copy(0.7f), fontSize = 11.sp)
             Spacer(Modifier.height(10.dp))
-            listOf("WhatsApp", "Chrome", "Kamera", "Musik").forEach {
-                Text(it, color = Color.White.copy(0.9f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp))
+            listOf("WhatsApp", "Chrome", "Kamera", "Musik").forEachIndexed { index, appName ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                    if (showIcons) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(accent.copy(alpha = .9f)))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(appName, color = Color.White.copy(0.9f), fontSize = 13.sp)
+                }
             }
         }
         Column(
@@ -760,8 +790,10 @@ internal fun EditThemePage(
     settings: LauncherSettings,
     onBack: () -> Unit,
     onWallpaper: () -> Unit,
-    onDone: () -> Unit
+    onDone: (String) -> Unit
 ) {
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var themeName by remember { mutableStateOf("Tema ${settings.myThemes.size + 1}") }
     val spec = settings.currentTheme()
     val backgrounds = listOf(DEFAULT_TOP to DEFAULT_BOTTOM) + ReadyThemes.drop(1).map { it.top to it.bottom }
     Box(Modifier.fillMaxSize()) {
@@ -772,7 +804,7 @@ internal fun EditThemePage(
                 .padding(end = 16.dp, top = 12.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(PinkBtn)
-                .clickable(onClick = onDone)
+                .clickable { themeName = "Tema ${settings.myThemes.size + 1}"; showSaveDialog = true }
                 .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
             Icon(Icons.Outlined.Check, "Simpan tema", tint = PinkBtnDark, modifier = Modifier.size(22.dp))
@@ -787,25 +819,26 @@ internal fun EditThemePage(
         ) {
             ThemePreview(
                 spec = spec,
-                modifier = Modifier
-                    .fillMaxWidth(0.55f)
-                    .aspectRatio(0.55f),
-                alignEnd = settings.alignEnd
+                modifier = Modifier.fillMaxWidth(0.55f).aspectRatio(0.55f),
+                alignEnd = settings.alignEnd,
+                showIcons = settings.showIcons
             )
 
             Spacer(Modifier.height(18.dp))
             EditLabel("Warna aksen")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AccentChoices.forEach { c ->
-                    val selected = settings.themeAccent == c
+                AccentChoices.forEach { color ->
+                    val selected = settings.themeAccent == color
                     Box(
-                        Modifier
-                            .size(if (selected) 36.dp else 30.dp)
-                            .clip(CircleShape)
-                            .background(Color(c))
-                            .border(if (selected) 2.dp else 0.dp, Color.White, CircleShape)
-                            .clickable { settings.updateThemeAccent(c) }
-                    )
+                        Modifier.size(40.dp).clip(CircleShape).clickable { settings.updateThemeAccent(color) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.size(if (selected) 36.dp else 30.dp).clip(CircleShape)
+                                .background(Color(color))
+                                .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = .35f), CircleShape)
+                        )
+                    }
                 }
             }
 
@@ -815,17 +848,18 @@ internal fun EditThemePage(
                 backgrounds.forEach { (top, bottom) ->
                     val selected = settings.themeTop == top && settings.themeBottom == bottom
                     Box(
-                        Modifier
-                            .size(if (selected) 36.dp else 30.dp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Color(top), Color(bottom))))
-                            .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(0.25f), CircleShape)
-                            .clickable {
-                                settings.updateThemeBackground(top, bottom)
-                                // Latar berwarna butuh redup yang cukup agar warnanya terlihat.
-                                if (top != DEFAULT_TOP && settings.themeDim < 0.4f) settings.updateThemeDim(0.5f)
-                            }
-                    )
+                        Modifier.size(40.dp).clip(CircleShape).clickable {
+                            settings.updateThemeBackground(top, bottom)
+                            if (top != DEFAULT_TOP && settings.themeDim < 0.4f) settings.updateThemeDim(0.5f)
+                        },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.size(if (selected) 36.dp else 30.dp).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(top), Color(bottom))))
+                                .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = .35f), CircleShape)
+                        )
+                    }
                 }
             }
 
@@ -838,8 +872,7 @@ internal fun EditThemePage(
                         name,
                         color = if (selected) PinkBtnDark else SettingsText,
                         fontSize = 13.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp))
                             .background(if (selected) PinkBtn else SettingsPill)
                             .clickable { settings.updateThemeDim(value) }
                             .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -849,24 +882,48 @@ internal fun EditThemePage(
 
             Spacer(Modifier.height(20.dp))
             Row(
-                Modifier
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(PinkBtn)
-                    .padding(horizontal = 22.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(26.dp),
+                Modifier.clip(RoundedCornerShape(28.dp)).background(PinkBtn)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ToolbarIcon(Icons.Outlined.Image, onWallpaper)
-                ToolbarIcon(Icons.Outlined.TextFields) { settings.updateShowIcons(!settings.showIcons) }
-                ToolbarIcon(Icons.Outlined.Home) { settings.updateAlignEnd(!settings.alignEnd) }
+                ToolbarIcon(Icons.Outlined.Image, "Pilih wallpaper", selected = settings.customWallpaperUri != null || settings.wallpaperPreset >= 0, onClick = onWallpaper)
+                ToolbarIcon(Icons.Outlined.TextFields, "Tampilkan ikon aplikasi", selected = settings.showIcons) { settings.updateShowIcons(!settings.showIcons) }
+                ToolbarIcon(Icons.Outlined.Home, "Rata kanan", selected = settings.alignEnd) { settings.updateAlignEnd(!settings.alignEnd) }
             }
             Text(
-                "Wallpaper  \u00B7  Ikon aplikasi  \u00B7  Rata kanan",
+                "Wallpaper · Ikon: ${if (settings.showIcons) "aktif" else "nonaktif"} · Rata kanan: ${if (settings.alignEnd) "aktif" else "nonaktif"}",
                 color = SettingsMuted,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
+    }
+
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            containerColor = SettingsCard,
+            title = { Text("Simpan tema", color = SettingsText) },
+            text = {
+                OutlinedTextField(
+                    value = themeName,
+                    onValueChange = { themeName = it.take(40) },
+                    singleLine = true,
+                    label = { Text("Nama tema") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = themeName.trim().ifBlank { "Tema ${settings.myThemes.size + 1}" }
+                    showSaveDialog = false
+                    onDone(name)
+                }) { Text("Simpan", color = SettingsAccent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveDialog = false }) { Text("Batal", color = SettingsMuted) }
+            }
+        )
     }
 }
 
@@ -876,15 +933,17 @@ internal fun EditLabel(text: String) {
 }
 
 @Composable
-internal fun ToolbarIcon(icon: ImageVector, onClick: () -> Unit) {
-    Icon(
-        icon,
-        contentDescription = null,
-        tint = PinkBtnDark,
-        modifier = Modifier
-            .size(24.dp)
-            .clickable(onClick = onClick)
-    )
+internal fun ToolbarIcon(icon: ImageVector, description: String, selected: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(if (selected) Color.White.copy(alpha = .48f) else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = description, tint = PinkBtnDark, modifier = Modifier.size(24.dp))
+    }
 }
 
 // ---- Choose Wallpaper ----
@@ -1009,72 +1068,160 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
         Spacer(Modifier.height(24.dp))
     }
 
-    if (previewIndex != null || previewPhoto) {
-        val index = previewIndex ?: 0
+    if (previewPhoto && pendingUri != null) {
+        val photoUri = pendingUri!!
+        WallpaperPhotoEditorDialog(
+            uriText = photoUri,
+            onDismiss = { previewPhoto = false; pendingUri = null },
+            onApply = { scale, offsetX, offsetY, viewport ->
+                val previous = settings.customWallpaperUri
+                previewPhoto = false
+                pendingUri = null
+                scope.launch {
+                    val stored = withContext(Dispatchers.IO) {
+                        WallpaperImageStore.persistCropped(
+                            context.applicationContext, Uri.parse(photoUri), scale,
+                            offsetX, offsetY, viewport.width, viewport.height
+                        )
+                    }?.toString()
+                    if (stored != null) {
+                        settings.updateWallpaperUri(stored)
+                        settings.updateWallpaperPreset(-1)
+                        if (previous != stored) releaseWallpaper(previous)
+                    }
+                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText(
+                        if (stored != null) "Wallpaper diterapkan" else "Gagal memakai foto ini"
+                    ), Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+    }
+
+    if (previewIndex != null && !previewPhoto) {
+        val index = previewIndex!!.coerceIn(categories.indices)
         val cat = categories[index]
         AlertDialog(
-            onDismissRequest = { previewIndex = null; previewPhoto = false; pendingUri = null },
+            onDismissRequest = { previewIndex = null },
             containerColor = SettingsCard,
-            title = { Text(if (previewPhoto) "Preview foto pribadi" else "Preview ${cat.name}", color = SettingsText) },
+            title = { Text("Preview ${cat.name}", color = SettingsText) },
             text = {
-                val photoUri = pendingUri
-                if (previewPhoto && photoUri != null) {
-                    WallpaperPhotoPreview(photoUri)
-                } else {
-                    Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(cat.colors))) {
-                        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.22f), Color.Transparent))))
-                        Text("MaYLove Launcher", color = Color.White, fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
-                    }
+                Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(cat.colors))) {
+                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.22f), Color.Transparent))))
+                    Text("MaYLove Launcher", color = Color.White, fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
                 }
             },
             confirmButton = { TextButton(onClick = {
-                val photoUri = pendingUri
+                previewIndex = null
                 val previous = settings.customWallpaperUri
-                val usePhoto = previewPhoto && photoUri != null
-                previewIndex = null; previewPhoto = false; pendingUri = null
-                if (usePhoto && photoUri != null) {
-                    scope.launch {
-                        // Izin permanen, atau salinan privat bila penyedia tidak mendukungnya.
-                        val stored = withContext(Dispatchers.IO) {
-                            WallpaperImageStore.persist(context.applicationContext, Uri.parse(photoUri))
-                        }?.toString()
-                        if (stored != null) {
-                            settings.updateWallpaperUri(stored)
-                            if (previous != stored) releaseWallpaper(previous)
-                        }
-                        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText(if (stored != null) "Wallpaper diterapkan" else "Gagal memakai foto ini"), Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    settings.updateWallpaperPreset(index)
-                    releaseWallpaper(previous)
-                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Wallpaper diterapkan"), Toast.LENGTH_SHORT).show()
-                }
+                settings.updateWallpaperUri(null)
+                settings.updateWallpaperPreset(index)
+                releaseWallpaper(previous)
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Wallpaper diterapkan"), Toast.LENGTH_SHORT).show()
             }) { Text("Terapkan", color = SettingsAccent) } },
-            dismissButton = { TextButton(onClick = { previewIndex = null; previewPhoto = false; pendingUri = null }) { Text("Batal", color = SettingsMuted) } }
+            dismissButton = { TextButton(onClick = { previewIndex = null }) { Text("Batal", color = SettingsMuted) } }
         )
     }
+
 }
 
 @Composable
-internal fun WallpaperPhotoPreview(uriText: String) {
+private fun WallpaperPhotoEditorDialog(
+    uriText: String,
+    onDismiss: () -> Unit,
+    onApply: (Float, Float, Float, IntSize) -> Unit
+) {
     val context = LocalContext.current
     val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, uriText) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
                 var sample = 1
-                while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 1200) sample *= 2
+                while (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 3600) sample *= 2
                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }
                 context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it, null, opts) }
             }.getOrNull()
         }
     }
-    val loaded = bitmap
-    if (loaded != null) androidx.compose.foundation.Image(loaded.asImageBitmap(), null,
-        Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
-    else Box(Modifier.fillMaxWidth().height(300.dp).background(SettingsCardSoft), contentAlignment = Alignment.Center) {
-        Text("Memuat foto…", color = SettingsMuted)
+    var scale by remember(uriText) { mutableStateOf(1f) }
+    var offsetX by remember(uriText) { mutableStateOf(0f) }
+    var offsetY by remember(uriText) { mutableStateOf(0f) }
+    var viewport by remember(uriText) { mutableStateOf(IntSize.Zero) }
+    val gestureState = rememberTransformableState { zoom, pan, _ ->
+        val nextScale = (scale * zoom).coerceIn(1f, 5f)
+        scale = nextScale
+        val maxX = viewport.width * (nextScale - 1f) / 2f
+        val maxY = viewport.height * (nextScale - 1f) / 2f
+        offsetX = (offsetX + pan.x).coerceIn(-maxX, maxX)
+        offsetY = (offsetY + pan.y).coerceIn(-maxY, maxY)
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false
+    )) {
+        val dialogView = LocalView.current
+        DisposableEffect(dialogView) {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+            controller?.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            val loaded = bitmap
+            if (loaded != null) {
+                Image(
+                    bitmap = loaded.asImageBitmap(), contentDescription = "Atur posisi wallpaper",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                        .onSizeChanged { viewport = it }
+                        .graphicsLayer {
+                            scaleX = scale; scaleY = scale
+                            translationX = offsetX; translationY = offsetY
+                        }
+                        .transformable(gestureState)
+                )
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Memuat foto…", color = Color.White)
+                }
+            }
+            // Soft scrims keep controls readable without shrinking the wallpaper preview.
+            Box(Modifier.fillMaxWidth().height(150.dp).align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.62f), Color.Transparent))))
+            Box(Modifier.fillMaxWidth().height(190.dp).align(Alignment.BottomCenter)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha=.78f)))))
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=18.dp, vertical=12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ToolbarIcon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onClick = onDismiss)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Atur wallpaper", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Geser untuk memindahkan · cubit untuk zoom", color = Color.White.copy(alpha=.8f), fontSize = 11.sp)
+                }
+                TextButton(onClick = { scale = 1f; offsetX = 0f; offsetY = 0f }) {
+                    Text("Reset", color = Color.White)
+                }
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Zoom ${(scale * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                Slider(value = scale, onValueChange = { scale = it }, valueRange = 1f..5f)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                        Text("Batal", color = Color.White, fontSize = 16.sp)
+                    }
+                    androidx.compose.material3.Button(
+                        onClick = { if (loaded != null && viewport.width > 0 && viewport.height > 0) onApply(scale, offsetX, offsetY, viewport) },
+                        enabled = loaded != null && viewport.width > 0 && viewport.height > 0,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Terapkan", fontSize = 16.sp) }
+                }
+            }
+        }
     }
 }
 

@@ -124,3 +124,18 @@
 
 - Documented shell invocation (`sh ./gradlew`) for ZIP extractors that discard executable mode.
 - Added actionable diagnostics when the Gradle cache cannot be created or its binary cannot execute.
+
+## Productivity and theme page fixes
+
+- Notification-dependent switches now reflect whether Notification Access is actually granted, so they no longer appear enabled while Android blocks the feature.
+- Replaced the misleading app notification-channel shortcut with a direct MaYlove App Info shortcut; the dedicated Notification Access action remains the route to Android's notification-listener permission screen.
+- Theme editor toolbar controls now expose accessible descriptions, visible selected states, and live status text; the preview reflects icon visibility and alignment.
+- Saving a custom theme now asks for a name and saves exactly once, instead of silently creating a generic duplicate.
+- Ready-made theme swatches have larger touch targets and clearer selection feedback.
+
+## Full-screen wallpaper editor
+
+- Replaced the personal-photo preview dialog with an immersive, edge-to-edge editor.
+- Added one-finger pan, pinch-to-zoom, zoom slider, and reset controls.
+- Apply now renders the chosen crop/position into a screen-aspect image in app-private storage so the user's framing persists after leaving the editor.
+- Kept cancel/back actions and restored system bars when the editor closes.

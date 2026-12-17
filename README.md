@@ -112,3 +112,6 @@ This removes obsolete voice-control source, unit-test, instrumentation-test, and
 that may remain when a newer ZIP is extracted over an older repository checkout. It fails early
 if old Voice symbols or dependencies remain in any app source set. The script is idempotent and safe to run locally.
 \n\n## CI maintenance (1.4.4)\nLegacy MaYlove Voice source files, accessibility metadata, and obsolete dependencies are removed and verified before CI build and test tasks.\n
+### Productivity & Themes UI
+
+Notification-dependent switches show as enabled only when Android Notification Access is granted. Use the dedicated Notification Access row to open Android's listener-access settings; MaYlove App Info opens the app details page. The theme editor provides selected-state feedback, live preview of icon/alignment settings, and a name prompt when saving a custom theme.
