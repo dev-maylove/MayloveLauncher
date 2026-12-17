@@ -73,6 +73,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import com.maylove.launcher.apps.AppInfo
 import com.maylove.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
@@ -166,6 +171,7 @@ private val HoloGold = Color(0xFFFFD56A)
 private val HoloViolet = Color(0xFFB794FF)
 private val HoloSoftWhite = Color(0xFFF5FBFF)
 private val HoloCoreDark = Color(0xFF1A0A2E)
+private val FavoriteButterflyColors = listOf(Color(0xFF48CFFF), Color(0xFFB58BFF), Color(0xFF48E8DC), Color(0xFFFF9BD8))
 
 /**
  * Flower Petal Interface — GPU-optimized.
@@ -308,15 +314,16 @@ internal fun LoveShapeDrawer(
             label = "favoritePortraitFade"
         )
         // Portrait dimulai setelah kupu-kupu berputar dan cahayanya mulai memudar.
-        val introPortraitAlpha = ((favoriteIntroProgress.value - 0.58f) / 0.42f)
-            .coerceIn(0f, 1f)
-        val portraitAlpha = if (favoriteIntroRunning) introPortraitAlpha else defaultPortraitAlpha
         Image(
             painter = painterResource(id = com.maylove.launcher.R.drawable.favorite_portrait),
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = portraitAlpha },
+                .graphicsLayer {
+                    alpha = if (favoriteIntroRunning) {
+                        ((favoriteIntroProgress.value - 0.58f) / 0.42f).coerceIn(0f, 1f)
+                    } else defaultPortraitAlpha
+                },
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center
         )
@@ -331,52 +338,44 @@ internal fun LoveShapeDrawer(
                     else -> (1f - (t - 0.58f) / 0.20f).coerceIn(0f, 1f)
                 }
                 val center = Offset(size.width * 0.5f, size.height * 0.43f)
-                val orbitX = size.width * 0.29f
-                val orbitY = size.height * 0.17f
-                val colors = listOf(Color(0xFF48CFFF), Color(0xFFB58BFF), Color(0xFF48E8DC))
-                for (i in 0 until 6) {
-                    val phase = t * (2f * PI.toFloat()) * 1.42f + i * (2f * PI.toFloat() / 6f)
-                    val x = center.x + cos(phase) * orbitX * (0.70f + (i % 2) * 0.20f)
-                    val y = center.y + sin(phase * 1.12f) * orbitY
+                val orbitX = size.width * 0.31f
+                val orbitY = size.height * 0.19f
+                // Scale particle count with the adaptive performance profile.
+                val butterflyCount = 17
+                for (i in 0 until butterflyCount) {
+                    val phase = t * (2f * PI.toFloat()) * 1.55f + i * (2f * PI.toFloat() / butterflyCount)
+                    val lane = if (i % 2 == 0) 0.72f else 1.0f
+                    val x = center.x + cos(phase) * orbitX * lane
+                    val y = center.y + sin(phase * 1.12f) * orbitY * lane + sin(phase * 2f) * 9f
                     val p = Offset(x, y)
-                    val c = colors[i % colors.size]
+                    val c = FavoriteButterflyColors[i % FavoriteButterflyColors.size]
                     val pulse = 0.82f + 0.18f * sin(phase * 2.3f)
                     val a = visibility * pulse
                     val wing = (if (i % 2 == 0) 1f else 0.82f) * (0.82f + 0.18f * sin(phase * 1.7f))
                     // Larger, layered halo keeps each butterfly readable on phone displays.
                     // Scale the full silhouette (not only the glow) for a balanced premium look.
-                    val butterflyScale = 1.48f
-                    drawCircle(c.copy(alpha = 0.065f * a), 48f, p)
-                    drawCircle(c.copy(alpha = 0.12f * a), 29f, p)
-                    rotate(phase * 57.2958f + 18f * sin(phase), p) {
-                        val wingBrush = Brush.radialGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.96f * a), c.copy(alpha = 0.90f * a), c.copy(alpha = 0.16f * a)),
-                            center = p,
-                            radius = 35f * butterflyScale
-                        )
-                        drawOval(
-                            wingBrush,
-                            Offset(x - 18f * wing * butterflyScale, y - 12f * butterflyScale),
-                            Size(17f * wing * butterflyScale, 23f * wing * butterflyScale)
-                        )
-                        drawOval(
-                            wingBrush,
-                            Offset(x + 1f * wing * butterflyScale, y - 12f * butterflyScale),
-                            Size(17f * wing * butterflyScale, 23f * wing * butterflyScale)
-                        )
-                        drawOval(
-                            c.copy(alpha = 0.94f * a),
-                            Offset(x - 2.5f * butterflyScale, y - 8f * butterflyScale),
-                            Size(5f * butterflyScale, 19f * butterflyScale)
-                        )
-                        drawCircle(Color.White.copy(alpha = 0.95f * a), 2.4f * butterflyScale, Offset(x, y - 10f * butterflyScale))
+                    val butterflyScale = 1.55f + (size.minDimension / 1800f).coerceIn(0f, 0.30f)
+                    // Solid layered wings avoid allocating radial-gradient brushes each frame.
+                    val haloScale = if (isEfficient) 0.78f else 1f
+                    drawCircle(c.copy(alpha = 0.055f * a), 54f * haloScale, p)
+                    drawCircle(c.copy(alpha = 0.13f * a), 32f * haloScale, p)
+                    rotate(phase * 57.2958f + 22f * sin(phase * 1.4f), p) {
+                        val wingAlpha = (0.70f + 0.30f * sin(phase * 3.2f)).coerceIn(0.35f, 1f)
+                        drawOval(c.copy(alpha = 0.88f * a * wingAlpha), Offset(x - 19f * wing * butterflyScale, y - 13f * butterflyScale), Size(18f * wing * butterflyScale, 25f * butterflyScale))
+                        drawOval(c.copy(alpha = 0.88f * a * wingAlpha), Offset(x + 1f * wing * butterflyScale, y - 13f * butterflyScale), Size(18f * wing * butterflyScale, 25f * butterflyScale))
+                        drawOval(Color.White.copy(alpha = 0.60f * a), Offset(x - 16f * wing * butterflyScale, y - 10f * butterflyScale), Size(8f * wing * butterflyScale, 12f * butterflyScale))
+                        drawOval(Color.White.copy(alpha = 0.60f * a), Offset(x + 8f * wing * butterflyScale, y - 10f * butterflyScale), Size(8f * wing * butterflyScale, 12f * butterflyScale))
+                        drawOval(c.copy(alpha = 0.98f * a), Offset(x - 2.8f * butterflyScale, y - 9f * butterflyScale), Size(5.6f * butterflyScale, 20f * butterflyScale))
+                        drawCircle(Color.White.copy(alpha = 0.98f * a), 2.8f * butterflyScale, Offset(x, y - 12f * butterflyScale))
                     }
-                    // Slightly brighter motion glints follow the enlarged silhouette.
-                    for (tail in 1..3) {
-                        val trailPhase = phase - tail * 0.12f
-                        val tx = x - cos(trailPhase) * (7f + tail * 4f)
-                        val ty = y - sin(trailPhase * 1.12f) * (5f + tail * 3f)
-                        drawCircle(c.copy(alpha = (0.20f / tail) * a), (2.8f / tail), Offset(tx, ty))
+                    // Keep all 17 butterflies on every profile; reduce only trail detail
+                    // on low-power devices to preserve responsiveness.
+                    val trailCount = if (isEfficient) 2 else 4
+                    for (tail in 1..trailCount) {
+                        val trailPhase = phase - tail * 0.10f
+                        val tx = x - cos(trailPhase) * (8f + tail * 4.5f)
+                        val ty = y - sin(trailPhase * 1.12f) * (6f + tail * 3.5f)
+                        drawCircle(c.copy(alpha = (0.24f / tail) * a), 3.1f / tail, Offset(tx, ty))
                     }
                 }
             }
@@ -845,6 +844,11 @@ private fun CenterPetalButton(
     modifier: Modifier = Modifier
 ) {
     val latestOnClick by rememberUpdatedState(onClick)
+    val buttonScale by animateFloatAsState(
+        targetValue = if (bloomed) 1.055f else 1f,
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "favoriteButtonScale"
+    )
     // Brush statis — tidak alokasi ulang tiap frame
     val fillBrush = remember {
         Brush.radialGradient(
@@ -876,6 +880,12 @@ private fun CenterPetalButton(
     Box(
         modifier
             .size(size)
+            .graphicsLayer { scaleX = buttonScale; scaleY = buttonScale }
+            .semantics {
+                role = Role.Button
+                contentDescription = if (bloomed) "Tutup Favorit" else "Buka Favorit"
+                stateDescription = if (bloomed) "Favorit terbuka" else "Favorit tertutup"
+            }
             .then(
                 if (allowShadow) {
                     Modifier.shadow(
@@ -894,9 +904,11 @@ private fun CenterPetalButton(
                 }
             }
             .border(1.5.dp, borderBrush, CircleShape)
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { latestOnClick() })
-            },
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button
+            ) { latestOnClick() },
         contentAlignment = Alignment.Center
     ) {
         Box(

@@ -425,9 +425,19 @@ private val enText = mapOf(
     "Diperlukan hanya untuk mengunci layar dengan ketuk dua kali di Home. Tidak ada data yang diakses." to "Only needed to lock the screen by double-tapping Home. No data is accessed.",
 )
 
+// Precompute reverse dictionaries once; avoid scanning the full translation maps
+// during every Compose text lookup/recomposition.
+private val englishToIndonesianReverse = enText.entries.associate { (indonesian, english) -> english to indonesian }
+private val indonesianToEnglishReverse = idText.entries.associate { (english, indonesian) -> indonesian to english }
+
 fun translateUiText(source: String, language: String): String {
     if (language == "id") {
         idText[source]?.let { return it }
+        // Both dictionaries are intentionally bilingual: allow either UI source
+        // language to resolve through the opposite dictionary as well. This fixes
+        // screens/dialogs whose literals were authored in Indonesian while their
+        // translation pair lived in the English map (and vice versa).
+        englishToIndonesianReverse[source]?.let { return it }
         if (source.startsWith("Version ")) return source.replaceFirst("Version ", "Versi ")
         if (source.startsWith("MaYlove Launcher ") && source.contains("Themes & Productivity menus")) {
             return source.replace("Themes & Productivity menus", "Menu Tema & Produktivitas")
@@ -443,7 +453,7 @@ fun translateUiText(source: String, language: String): String {
         if (source.contains(" apps hidden")) return source.replace(" apps hidden", " aplikasi disembunyikan")
     } else {
         enText[source]?.let { return it }
-        idText.entries.firstOrNull { it.value == source }?.key?.let { return it }
+        indonesianToEnglishReverse[source]?.let { return it }
         if (source.startsWith("Cari ") && source.contains(" di web")) return source.replaceFirst("Cari ", "Search ").replace(" di web", " on the web")
         if (source.startsWith("Versi ")) return source.replaceFirst("Versi ", "Version ")
         if (source == "Selamat pagi") return "Good morning"

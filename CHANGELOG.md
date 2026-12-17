@@ -1,3 +1,10 @@
+## Update — 17 butterflies & bilingual localization repair
+
+- Set the Favorite intro to exactly 17 butterflies on every performance profile.
+- Preserved the enlarged butterfly silhouette and orbit animation; efficient mode reduces halo/trail detail, not the requested butterfly count.
+- Made Indonesian and English localization lookups bidirectional so UI strings authored in either language can resolve through both translation dictionaries.
+- Kept unknown app names, user-created theme names, notification content, and other dynamic user/device content unchanged rather than attempting unsafe automatic translation.
+
 ## Favorite butterfly size refinement
 
 - Increased the butterfly silhouette by approximately 48%, including both wings and body, while enlarging the layered halo and motion glints proportionally.
@@ -175,3 +182,12 @@
 - Added Voice Input using Android's speech-recognition activity, with the recognized phrase shown after capture.
 - Added Nearby Devices access for paired Bluetooth devices. Android 12+ requests `BLUETOOTH_CONNECT` at the point of use; older Android versions open Bluetooth settings.
 - Added a Phone shortcut that opens the system dialer. It intentionally uses `ACTION_DIAL` so the user confirms any call and no direct-call permission is needed.
+
+
+## Favorite animation and responsiveness refinement
+
+- Increased the Favorite intro from six to eight orbiting butterflies on normal/performance profiles, with a reduced five-butterfly count on the efficient profile.
+- Enlarged the butterfly silhouettes, widened the orbital paths, added a second orbital lane, wing flutter/highlights, and a longer trail of glints.
+- Replaced per-butterfly radial-gradient brush creation during every frame with layered solid fills to reduce transient allocations and drawing overhead.
+- Moved portrait opacity sampling into the graphics-layer phase so the four-second intro does not recompose the launcher tree for every opacity frame.
+- Added a subtle open/close scale response and accessibility role/state labels to the central Favorite button; retained haptic feedback and rapid-tap animation cancellation.
