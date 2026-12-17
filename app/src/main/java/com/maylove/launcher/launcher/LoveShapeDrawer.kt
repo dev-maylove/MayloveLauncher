@@ -220,6 +220,10 @@ internal fun LoveShapeDrawer(
     var bloomed by remember { mutableStateOf(false) }
     val bloomProgress = remember { Animatable(0f) }
     val bloomRipple = remember { Animatable(0f) }
+    // Intro khusus saat tombol Favorit dibuka; progress tunggal menggerakkan kupu-kupu dan reveal portrait.
+    val favoriteIntroProgress = remember { Animatable(0f) }
+    var favoriteIntroRunning by remember { mutableStateOf(false) }
+    val favoriteIntroJob = remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
@@ -250,6 +254,13 @@ internal fun LoveShapeDrawer(
 
     fun openBloom() {
         scope.launch {
+            favoriteIntroJob.value?.cancel()
+            favoriteIntroJob.value = launch {
+                favoriteIntroRunning = true
+                favoriteIntroProgress.snapTo(0f)
+                favoriteIntroProgress.animateTo(1f, tween(4000, easing = LinearEasing))
+                favoriteIntroRunning = false
+            }
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             bloomed = true
             val openMs = openDurationMs()
@@ -265,6 +276,8 @@ internal fun LoveShapeDrawer(
     }
 
     fun closeBloom() {
+        favoriteIntroJob.value?.cancel()
+        favoriteIntroRunning = false
         scope.launch {
             if (settings.allowHaptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             bloomed = false
@@ -281,11 +294,15 @@ internal fun LoveShapeDrawer(
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Potret tampil memenuhi seluruh layar hanya ketika tombol bunga dibuka.
         // Ikon Favorit tetap dirender di atas foto; saat bunga ditutup foto memudar.
-        val portraitAlpha by animateFloatAsState(
+        val defaultPortraitAlpha by animateFloatAsState(
             targetValue = if (bloomed) 1f else 0f,
             animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
             label = "favoritePortraitFade"
         )
+        // Portrait dimulai setelah kupu-kupu berputar dan cahayanya mulai memudar.
+        val introPortraitAlpha = ((favoriteIntroProgress.value - 0.58f) / 0.42f)
+            .coerceIn(0f, 1f)
+        val portraitAlpha = if (favoriteIntroRunning) introPortraitAlpha else defaultPortraitAlpha
         Image(
             painter = painterResource(id = com.maylove.launcher.R.drawable.favorite_portrait),
             contentDescription = null,
@@ -295,6 +312,38 @@ internal fun LoveShapeDrawer(
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center
         )
+        // Overlay non-interaktif: Canvas tidak memasang pointer handler sehingga seluruh
+        // ketukan/drag tetap diteruskan ke komponen launcher di bawahnya.
+        if (favoriteIntroRunning) {
+            Canvas(Modifier.fillMaxSize()) {
+                val t = favoriteIntroProgress.value
+                val visibility = when {
+                    t < 0.08f -> (t / 0.08f)
+                    t < 0.58f -> 1f
+                    else -> (1f - (t - 0.58f) / 0.20f).coerceIn(0f, 1f)
+                }
+                val center = Offset(size.width * 0.5f, size.height * 0.43f)
+                val orbitX = size.width * 0.29f
+                val orbitY = size.height * 0.17f
+                val colors = listOf(Color(0xFF42CFFF), Color(0xFFB66CFF), Color(0xFF43F0E5))
+                for (i in 0 until 5) {
+                    val phase = t * (2f * PI.toFloat()) * 1.65f + i * (2f * PI.toFloat() / 5f)
+                    val x = center.x + cos(phase) * orbitX * (0.72f + (i % 2) * 0.18f)
+                    val y = center.y + sin(phase * 1.18f) * orbitY
+                    val p = Offset(x, y)
+                    val c = colors[i % colors.size]
+                    val pulse = 0.75f + 0.25f * sin(phase * 2f)
+                    val a = visibility * pulse
+                    drawCircle(c.copy(alpha = 0.20f * a), 19f, p)
+                    drawCircle(c.copy(alpha = 0.12f * a), 29f, p)
+                    rotate(phase * 57.2958f, p) {
+                        drawOval(c.copy(alpha = 0.92f * a), Offset(x - 13f, y - 8f), Size(13f, 17f))
+                        drawOval(c.copy(alpha = 0.72f * a), Offset(x + 1f, y - 8f), Size(13f, 17f))
+                        drawCircle(Color.White.copy(alpha = 0.9f * a), 2.2f, p)
+                    }
+                }
+            }
+        }
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -707,7 +756,7 @@ internal fun LoveShapeDrawer(
             bloomed = bloomed,
             allowShadow = allowCenterShadow,
             isPerformance = isPerformance,
-            onClick = { toggleBloom() },
+            onClick = { openBloom() },
             modifier = Modifier.graphicsLayer {
                 translationX = cx - centerBtnPx * 0.5f
                 translationY = btnY
