@@ -162,3 +162,16 @@
 ## Settings navigation update
 - Moved “Sapaan & Nama Pemilik” from the main Settings page into Advanced → Personalization.
 - Kept the existing owner-name persistence and greeting behavior unchanged.
+
+
+## Additional Android permission declarations
+
+- Added optional manifest declarations for Camera, Microphone, Nearby devices (Bluetooth Connect), Notifications, and Phone (Read Phone State), matching the permission categories shown in Android App info.
+- These declarations do not grant permissions or trigger runtime prompts. The app must request a runtime permission only when a related feature is implemented and the user chooses to use it.
+
+## Device feature shortcuts
+
+- Added a Camera shortcut in Advanced settings that launches the Android camera capture flow and previews the returned photo inside MaYlove Launcher.
+- Added Voice Input using Android's speech-recognition activity, with the recognized phrase shown after capture.
+- Added Nearby Devices access for paired Bluetooth devices. Android 12+ requests `BLUETOOTH_CONNECT` at the point of use; older Android versions open Bluetooth settings.
+- Added a Phone shortcut that opens the system dialer. It intentionally uses `ACTION_DIAL` so the user confirms any call and no direct-call permission is needed.

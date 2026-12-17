@@ -22,6 +22,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.pm.PackageManager
+import android.os.Build
+import android.bluetooth.BluetoothAdapter
+import android.speech.RecognizerIntent
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -107,6 +110,10 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material3.Icon
 import android.graphics.BitmapFactory
 import androidx.compose.ui.layout.ContentScale
@@ -138,6 +145,22 @@ import com.maylove.launcher.BuildConfig
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LegalDocuments
 import com.maylove.launcher.notifications.LauncherNotificationListener
+
+
+private fun showPairedBluetoothDevices(context: android.content.Context, show: (String) -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        catch (_: Exception) { Toast.makeText(context, "Pengaturan Bluetooth tidak tersedia", Toast.LENGTH_SHORT).show() }
+        return
+    }
+    try {
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+        val devices = adapter?.bondedDevices.orEmpty().mapNotNull { it.name?.takeIf(String::isNotBlank) }
+        show(if (devices.isEmpty()) "Belum ada perangkat yang dipasangkan. Buka Pengaturan Bluetooth untuk memasangkan perangkat baru." else devices.joinToString("\n"))
+    } catch (_: SecurityException) {
+        Toast.makeText(context, "Izin Perangkat sekitar diperlukan", Toast.LENGTH_SHORT).show()
+    }
+}
 
 @Composable
 internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
@@ -442,6 +465,22 @@ internal fun AdvancedPage(
     var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showOwnerNameDialog by remember { mutableStateOf(false) }
     var ownerNameDraft by remember(settings.ownerName) { mutableStateOf(settings.ownerName) }
+    var capturedPhoto by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var bluetoothDialog by remember { mutableStateOf<String?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) capturedPhoto = bitmap
+        else Toast.makeText(context, "Kamera dibatalkan atau tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
+            Toast.makeText(context, "Terdengar: $spoken", Toast.LENGTH_LONG).show()
+        }
+    }
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) showPairedBluetoothDevices(context) { bluetoothDialog = it }
+        else Toast.makeText(context, "Izin Perangkat sekitar ditolak", Toast.LENGTH_SHORT).show()
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -458,6 +497,34 @@ internal fun AdvancedPage(
         ) {
             ownerNameDraft = settings.ownerName
             showOwnerNameDialog = true
+        }
+
+        SectionHeader("Device Features")
+        MenuRow(Icons.Outlined.CameraAlt, "Camera", "Ambil foto menggunakan aplikasi kamera perangkat") {
+            try { cameraLauncher.launch(null) }
+            catch (_: Exception) { Toast.makeText(context, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show() }
+        }
+        MenuRow(Icons.Outlined.Mic, "Voice Input", "Ucapkan kata atau perintah melalui pengenal suara Android") {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (settings.appLanguage == "id") "id-ID" else "en-US")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, if (settings.appLanguage == "id") "Silakan berbicara" else "Speak now")
+            }
+            try { voiceLauncher.launch(intent) }
+            catch (_: Exception) { Toast.makeText(context, "Aplikasi pengenal suara tidak tersedia", Toast.LENGTH_SHORT).show() }
+        }
+        MenuRow(Icons.Outlined.Bluetooth, "Nearby Devices", "Lihat perangkat Bluetooth yang sudah dipasangkan") {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                showPairedBluetoothDevices(context) { bluetoothDialog = it }
+            }
+        }
+        MenuRow(Icons.Outlined.Call, "Phone", "Buka dialer untuk memasukkan nomor dan menelepon") {
+            try { context.startActivity(Intent(Intent.ACTION_DIAL)) }
+            catch (_: Exception) { Toast.makeText(context, "Aplikasi telepon tidak tersedia", Toast.LENGTH_SHORT).show() }
         }
 
         SectionHeader("Language")
@@ -625,6 +692,34 @@ internal fun AdvancedPage(
             containerColor = SettingsCard,
             titleContentColor = SettingsText,
             textContentColor = SettingsMuted
+        )
+    }
+
+    capturedPhoto?.let { photo ->
+        AlertDialog(
+            onDismissRequest = { capturedPhoto = null },
+            title = { Text("Foto dari kamera") },
+            text = {
+                Image(
+                    bitmap = photo.asImageBitmap(),
+                    contentDescription = "Foto hasil kamera",
+                    modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
+                    contentScale = ContentScale.Fit
+                )
+            },
+            confirmButton = { TextButton(onClick = { capturedPhoto = null }) { Text("Tutup") } }
+        )
+    }
+    bluetoothDialog?.let { devices ->
+        AlertDialog(
+            onDismissRequest = { bluetoothDialog = null },
+            title = { Text("Perangkat Bluetooth") },
+            text = { Text(devices) },
+            confirmButton = { TextButton(onClick = { bluetoothDialog = null }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = {
+                bluetoothDialog = null
+                try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) { }
+            }) { Text("Pengaturan Bluetooth") } }
         )
     }
 
