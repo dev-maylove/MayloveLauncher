@@ -35,6 +35,15 @@ class LauncherSettings(context: Context) {
     val termsAccepted: Boolean get() = acceptedTermsVersion == TERMS_REVISION
     fun acceptCurrentTerms() { acceptedTermsVersion = TERMS_REVISION }
 
+    // Nama pemilik perangkat untuk sapaan di Home; kosong berarti tanpa nama.
+    var ownerName by mutableStateOf(prefs.getString(KEY_OWNER_NAME, "")?.take(40) ?: "")
+        private set
+
+    fun updateOwnerName(value: String) {
+        ownerName = value.trim().take(40)
+        prefs.edit().putString(KEY_OWNER_NAME, ownerName).apply()
+    }
+
     // Tampilan
     var alignEnd by mutableStateOf(prefs.getBoolean(KEY_ALIGN_END, false))
         private set
@@ -266,6 +275,7 @@ class LauncherSettings(context: Context) {
 
     private companion object {
         private const val KEY_APP_LANGUAGE = "app_language"
+        private const val KEY_OWNER_NAME = "owner_name"
         private const val KEY_ACCEPTED_TERMS_VERSION = "accepted_terms_version"
         private const val TERMS_REVISION = "2026-12-12"
 

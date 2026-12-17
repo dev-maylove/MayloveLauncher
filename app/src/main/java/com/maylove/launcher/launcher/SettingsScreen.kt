@@ -116,6 +116,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import com.maylove.launcher.ui.Text
@@ -210,6 +211,7 @@ internal fun SettingsScreen(
         ) { current ->
             when (current) {
                 SettingsPage.Main -> MainSettingsPage(
+                    settings = settings,
                     onBack = onBack,
                     onOpen = { page = it },
                     version = BuildConfig.VERSION_NAME
@@ -307,11 +309,14 @@ internal fun SettingsScreen(
 
 @Composable
 internal fun MainSettingsPage(
+    settings: LauncherSettings,
     onBack: () -> Unit,
     onOpen: (SettingsPage) -> Unit,
     version: String
 ) {
     val context = LocalContext.current
+    var showOwnerNameDialog by remember { mutableStateOf(false) }
+    var ownerNameDraft by remember(settings.ownerName) { mutableStateOf(settings.ownerName) }
     Column(
         Modifier
             .fillMaxSize()
@@ -382,6 +387,20 @@ internal fun MainSettingsPage(
         }
 
         Spacer(Modifier.height(18.dp))
+        NavSectionLabel("PERSONALIZATION")
+        NavCard {
+            NavItem(
+                icon = Icons.Outlined.Edit,
+                title = "Sapaan & Nama Pemilik",
+                subtitle = if (settings.ownerName.isBlank()) "Atur nama yang tampil di layar utama" else "Sapaan untuk ${settings.ownerName}",
+                onClick = {
+                    ownerNameDraft = settings.ownerName
+                    showOwnerNameDialog = true
+                }
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
         NavSectionLabel("SUPPORT")
         NavCard {
             NavItem(
@@ -424,6 +443,42 @@ internal fun MainSettingsPage(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 36.dp, bottom = 28.dp)
+        )
+    }
+
+    if (showOwnerNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showOwnerNameDialog = false },
+            title = { Text("Nama pemilik perangkat", color = SettingsText) },
+            text = {
+                Column {
+                    Text(
+                        "Nama ini akan ditampilkan bersama sapaan waktu di layar utama.",
+                        color = SettingsMuted,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = ownerNameDraft,
+                        onValueChange = { ownerNameDraft = it.take(40) },
+                        singleLine = true,
+                        label = { Text("Nama pemilik") },
+                        placeholder = { Text("Contoh: Azka") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    settings.updateOwnerName(ownerNameDraft)
+                    showOwnerNameDialog = false
+                }) { Text("Simpan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOwnerNameDialog = false }) { Text("Batal") }
+            },
+            containerColor = SettingsCard,
+            titleContentColor = SettingsText,
+            textContentColor = SettingsMuted
         )
     }
 }

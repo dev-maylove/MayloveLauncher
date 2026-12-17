@@ -1,3 +1,9 @@
+## Update — Custom owner greeting
+
+- Added a manually configurable owner name for the Home screen greeting.
+- Saved the name in launcher preferences so it persists across app restarts.
+- Leaving the field blank keeps the original time-based greeting without a name.
+
 ## 1.5.1
 
 - Launch history is now recorded, so Home app suggestions work without Usage access.

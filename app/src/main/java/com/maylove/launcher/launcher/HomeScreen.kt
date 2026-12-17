@@ -93,6 +93,10 @@ internal fun HomeScreen(
         else -> stringResource(R.string.greeting_night)
     }
     val localizedGreeting = com.maylove.launcher.ui.translateUiText(greeting, settings.appLanguage)
+    val greetingWithOwner = remember(localizedGreeting, settings.ownerName) {
+        if (settings.ownerName.isBlank()) localizedGreeting
+        else "$localizedGreeting, ${settings.ownerName}"
+    }
     val accent = Color(settings.themeAccent)
     val alignEnd = settings.alignEnd
 
@@ -174,7 +178,7 @@ internal fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = localizedGreeting.uppercase(),
+                    text = greetingWithOwner.uppercase(),
                     color = accent,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
