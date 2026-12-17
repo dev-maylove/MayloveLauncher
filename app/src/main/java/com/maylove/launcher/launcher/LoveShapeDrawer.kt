@@ -343,26 +343,40 @@ internal fun LoveShapeDrawer(
                     val pulse = 0.82f + 0.18f * sin(phase * 2.3f)
                     val a = visibility * pulse
                     val wing = (if (i % 2 == 0) 1f else 0.82f) * (0.82f + 0.18f * sin(phase * 1.7f))
-                    // Soft halo + narrow luminous core, avoiding oversized flat circles.
-                    drawCircle(c.copy(alpha = 0.075f * a), 34f, p)
-                    drawCircle(c.copy(alpha = 0.13f * a), 20f, p)
+                    // Larger, layered halo keeps each butterfly readable on phone displays.
+                    // Scale the full silhouette (not only the glow) for a balanced premium look.
+                    val butterflyScale = 1.48f
+                    drawCircle(c.copy(alpha = 0.065f * a), 48f, p)
+                    drawCircle(c.copy(alpha = 0.12f * a), 29f, p)
                     rotate(phase * 57.2958f + 18f * sin(phase), p) {
                         val wingBrush = Brush.radialGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.95f * a), c.copy(alpha = 0.88f * a), c.copy(alpha = 0.18f * a)),
+                            colors = listOf(Color.White.copy(alpha = 0.96f * a), c.copy(alpha = 0.90f * a), c.copy(alpha = 0.16f * a)),
                             center = p,
-                            radius = 24f
+                            radius = 35f * butterflyScale
                         )
-                        drawOval(wingBrush, Offset(x - 18f * wing, y - 12f), Size(17f * wing, 23f * wing))
-                        drawOval(wingBrush, Offset(x + 1f * wing, y - 12f), Size(17f * wing, 23f * wing))
-                        drawOval(c.copy(alpha = 0.92f * a), Offset(x - 2f, y - 8f), Size(4f, 17f))
-                        drawCircle(Color.White.copy(alpha = 0.92f * a), 1.8f, Offset(x, y - 9f))
+                        drawOval(
+                            wingBrush,
+                            Offset(x - 18f * wing * butterflyScale, y - 12f * butterflyScale),
+                            Size(17f * wing * butterflyScale, 23f * wing * butterflyScale)
+                        )
+                        drawOval(
+                            wingBrush,
+                            Offset(x + 1f * wing * butterflyScale, y - 12f * butterflyScale),
+                            Size(17f * wing * butterflyScale, 23f * wing * butterflyScale)
+                        )
+                        drawOval(
+                            c.copy(alpha = 0.94f * a),
+                            Offset(x - 2.5f * butterflyScale, y - 8f * butterflyScale),
+                            Size(5f * butterflyScale, 19f * butterflyScale)
+                        )
+                        drawCircle(Color.White.copy(alpha = 0.95f * a), 2.4f * butterflyScale, Offset(x, y - 10f * butterflyScale))
                     }
-                    // Tiny trailing glints reinforce motion without covering app controls.
+                    // Slightly brighter motion glints follow the enlarged silhouette.
                     for (tail in 1..3) {
                         val trailPhase = phase - tail * 0.12f
-                        val tx = x - cos(trailPhase) * (5f + tail * 3f)
-                        val ty = y - sin(trailPhase * 1.12f) * (4f + tail * 2f)
-                        drawCircle(c.copy(alpha = (0.18f / tail) * a), (2.4f / tail), Offset(tx, ty))
+                        val tx = x - cos(trailPhase) * (7f + tail * 4f)
+                        val ty = y - sin(trailPhase * 1.12f) * (5f + tail * 3f)
+                        drawCircle(c.copy(alpha = (0.20f / tail) * a), (2.8f / tail), Offset(tx, ty))
                     }
                 }
             }

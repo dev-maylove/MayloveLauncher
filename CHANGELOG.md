@@ -1,3 +1,8 @@
+## Favorite butterfly size refinement
+
+- Increased the butterfly silhouette by approximately 48%, including both wings and body, while enlarging the layered halo and motion glints proportionally.
+- Kept the existing four-second timeline, orbit path, fade timing, and non-interactive Canvas overlay unchanged.
+
 ## Update — Custom owner greeting
 ## Favorite toggle & premium butterfly polish
 
