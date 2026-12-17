@@ -137,6 +137,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1100,28 +1101,98 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
     if (previewIndex != null && !previewPhoto) {
         val index = previewIndex!!.coerceIn(categories.indices)
         val cat = categories[index]
-        AlertDialog(
-            onDismissRequest = { previewIndex = null },
-            containerColor = SettingsCard,
-            title = { Text("Preview ${cat.name}", color = SettingsText) },
-            text = {
-                Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(cat.colors))) {
-                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha=.22f), Color.Transparent))))
-                    Text("MaYLove Launcher", color = Color.White, fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
-                }
-            },
-            confirmButton = { TextButton(onClick = {
+        WallpaperPresetPreviewDialog(
+            category = cat,
+            onDismiss = { previewIndex = null },
+            onApply = {
                 previewIndex = null
                 val previous = settings.customWallpaperUri
                 settings.updateWallpaperUri(null)
                 settings.updateWallpaperPreset(index)
                 releaseWallpaper(previous)
                 Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Wallpaper diterapkan"), Toast.LENGTH_SHORT).show()
-            }) { Text("Terapkan", color = SettingsAccent) } },
-            dismissButton = { TextButton(onClick = { previewIndex = null }) { Text("Batal", color = SettingsMuted) } }
+            }
         )
     }
 
+}
+
+@Composable
+private fun WallpaperPresetPreviewDialog(
+    category: WallpaperCategory,
+    onDismiss: () -> Unit,
+    onApply: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val dialogView = LocalView.current
+        DisposableEffect(dialogView) {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+        }
+        androidx.activity.compose.BackHandler(enabled = true, onBack = onDismiss)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(category.colors))) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = .24f), Color.Transparent),
+                        radius = 1100f
+                    )
+                )
+            )
+            // Simulated home-screen content makes the preview representative of the launcher.
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 30.dp).statusBarsPadding()
+                    .padding(top = 42.dp, bottom = 26.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ToolbarIcon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onClick = onDismiss)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Preview wallpaper", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text(category.name, color = Color.White.copy(alpha = .78f), fontSize = 12.sp)
+                    }
+                }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                    Text("9:41", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
+                    Text("Kamis, 17 Desember", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
+                    Spacer(Modifier.height(42.dp))
+                    listOf("WhatsApp", "Chrome", "Kamera", "Musik").forEach { app ->
+                        Text(app, color = Color.White.copy(alpha = .9f), fontSize = 18.sp,
+                            modifier = Modifier.padding(vertical = 9.dp))
+                    }
+                }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("MaYlove Launcher", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .7f))
+                        ) { Text("Batal", color = Color.White) }
+                        androidx.compose.material3.Button(
+                            onClick = onApply,
+                            modifier = Modifier.weight(1f),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color.White, contentColor = Color(0xFF24133A)
+                            )
+                        ) { Text("Terapkan") }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

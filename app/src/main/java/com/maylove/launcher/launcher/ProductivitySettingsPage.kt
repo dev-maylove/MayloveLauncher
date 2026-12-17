@@ -169,12 +169,18 @@ internal fun ProductivityPage(
     var notificationHelpStep by rememberSaveable { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Notification Access
     var pendingNotificationFeature by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Usage Stats is a special app-op. On newer Android releases, sideloaded apps
+    // may need Restricted Settings enabled from App Info before the switch is usable.
+    var usageAccessGranted by remember { mutableStateOf(UsageRepository(context).hasAccess()) }
+    var usageHelpStep by rememberSaveable { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Usage Access
+
     // Segarkan status bila akses diubah dari luar, lalu kembali ke halaman ini.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 notificationAccessGranted = hasNotificationAccess()
+                usageAccessGranted = UsageRepository(context).hasAccess()
             }
         }
         lifecycle.addObserver(observer)
@@ -243,17 +249,46 @@ internal fun ProductivityPage(
         }
     }
 
+    val usageAppInfoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        usageAccessGranted = UsageRepository(context).hasAccess()
+        if (!usageAccessGranted) usageHelpStep = 2
+        else usageHelpStep = 0
+    }
+    val usageSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        usageAccessGranted = UsageRepository(context).hasAccess()
+        usageHelpStep = 0
+        Toast.makeText(
+            context,
+            com.maylove.launcher.ui.localizedUiText(
+                if (usageAccessGranted) "Usage access aktif" else "Usage access belum diaktifkan"
+            ),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     fun needUsageAccess(): Boolean {
-        val granted = UsageRepository(context).hasAccess()
-        if (!granted) {
-            Toast.makeText(
-                context,
-                com.maylove.launcher.ui.localizedUiText("Aktifkan Usage access untuk MaYlove Launcher, lalu kembali ke sini"),
-                Toast.LENGTH_LONG
-            ).show()
-            safeStart(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        usageAccessGranted = UsageRepository(context).hasAccess()
+        if (!usageAccessGranted) usageHelpStep = 1
+        return !usageAccessGranted
+    }
+
+    fun openUsageAppInfo() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
         }
-        return !granted
+        runCatching { usageAppInfoLauncher.launch(intent) }.onFailure {
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak dapat membuka Info Aplikasi"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun openUsageSettings() {
+        runCatching { usageSettingsLauncher.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.onFailure {
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Pengaturan Usage access tidak tersedia"), Toast.LENGTH_LONG).show()
+        }
     }
 
     fun openCalendarApp() {
@@ -447,6 +482,56 @@ internal fun ProductivityPage(
                     notificationHelpStep = 0
                     pendingNotificationFeature = null
                 }) { Text("Nanti", color = SettingsMuted) }
+            }
+        )
+    }
+
+    if (usageHelpStep == 1) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { usageHelpStep = 0 },
+            containerColor = SettingsCard,
+            title = { Text("Langkah 1 dari 2 · Izinkan Pengaturan", color = SettingsText) },
+            text = {
+                Text(
+                    "Pada Android versi baru, akses Usage access dapat diblokir sebagai Restricted Setting untuk aplikasi yang dipasang dari luar toko aplikasi. Buka Info Aplikasi MaYlove Launcher, ketuk menu ⋮, lalu pilih Allow restricted settings jika tersedia. Setelah kembali, lanjutkan ke langkah kedua. Jangan aktifkan izin ini jika Anda tidak mempercayai sumber APK.",
+                    color = SettingsMuted, fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    usageHelpStep = 0
+                    openUsageAppInfo()
+                }) { Text("Buka Info Aplikasi", color = SettingsAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { usageHelpStep = 0 }) {
+                    Text("Nanti", color = SettingsMuted)
+                }
+            }
+        )
+    }
+
+    if (usageHelpStep == 2) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { usageHelpStep = 0 },
+            containerColor = SettingsCard,
+            title = { Text("Langkah 2 dari 2 · Usage Access", color = SettingsText) },
+            text = {
+                Text(
+                    "Di halaman Usage access, pilih MaYlove Launcher lalu aktifkan Permit usage access. Kembali ke launcher; status izin akan diperiksa ulang otomatis. Android tetap meminta persetujuan Anda dan aplikasi tidak dapat mengaktifkannya sendiri.",
+                    color = SettingsMuted, fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    usageHelpStep = 0
+                    openUsageSettings()
+                }) { Text("Buka Usage Access", color = SettingsAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { usageHelpStep = 0 }) {
+                    Text("Nanti", color = SettingsMuted)
+                }
             }
         )
     }
