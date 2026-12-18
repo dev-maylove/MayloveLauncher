@@ -33,6 +33,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,6 +41,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -162,6 +164,17 @@ internal enum class SettingsPage {
     FlowerPetal, About
 }
 
+/** Navigation depth for directional page transitions (not enum ordinal order). */
+private fun SettingsPage.navDepth(): Int = when (this) {
+    SettingsPage.Main -> 0
+    SettingsPage.Productivity, SettingsPage.Themes, SettingsPage.Help,
+    SettingsPage.Advanced, SettingsPage.About, SettingsPage.Backup -> 1
+    SettingsPage.ThemesMy, SettingsPage.ThemesReady, SettingsPage.ThemesCommunity,
+    SettingsPage.ThemesEdit, SettingsPage.HiddenApps, SettingsPage.FlowerPetal,
+    SettingsPage.Guide -> 2
+    SettingsPage.ThemesWallpaper -> 3
+}
+
 @Composable
 internal fun SettingsScreen(
     pageState: MutableState<SettingsPage>,
@@ -198,14 +211,26 @@ internal fun SettingsScreen(
         AnimatedContent(
             targetState = page,
             transitionSpec = {
-                val goingDeeper = targetState.ordinal > initialState.ordinal
-                if (goingDeeper) {
-                    (slideInHorizontally { it / 4 } + fadeIn(tween(200))) togetherWith
-                        (slideOutHorizontally { -it / 5 } + fadeOut(tween(160)))
+                // Hierarchical depth (Themes → Studio → Wallpaper) instead of enum ordinal,
+                // with a soft ease for a more premium feel between theme pages.
+                val deeper = targetState.navDepth() > initialState.navDepth()
+                val enterMs = 280
+                val exitMs = 220
+                val ease = FastOutSlowInEasing
+                if (deeper) {
+                    (slideInHorizontally(animationSpec = tween(enterMs, easing = ease)) { it / 5 } +
+                        fadeIn(tween(enterMs, easing = ease))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(exitMs, easing = ease)) { -it / 8 } +
+                            fadeOut(tween(exitMs, easing = ease)))
                 } else {
-                    (slideInHorizontally { -it / 4 } + fadeIn(tween(200))) togetherWith
-                        (slideOutHorizontally { it / 5 } + fadeOut(tween(160)))
-                }
+                    (slideInHorizontally(animationSpec = tween(enterMs, easing = ease)) { -it / 5 } +
+                        fadeIn(tween(enterMs, easing = ease))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(exitMs, easing = ease)) { it / 8 } +
+                            fadeOut(tween(exitMs, easing = ease)))
+                }.using(
+                    // Avoid size jump flashes while theme subpages swap.
+                    SizeTransform(clip = false)
+                )
             },
             label = "settings-page"
         ) { current ->
@@ -256,7 +281,7 @@ internal fun SettingsScreen(
                     onDone = { themeName ->
                         val saved = settings.saveCurrentThemeAs(themeName)
                         Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema disimpan sebagai \u201c${saved.name}\u201d"), Toast.LENGTH_SHORT).show()
-                        page = SettingsPage.Themes
+                        page = SettingsPage.ThemesMy
                     }
                 )
                 SettingsPage.ThemesWallpaper -> WallpaperPickerPage(

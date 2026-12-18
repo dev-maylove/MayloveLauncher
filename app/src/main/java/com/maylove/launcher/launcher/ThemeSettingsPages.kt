@@ -31,6 +31,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -343,41 +345,105 @@ internal fun ThemesHubPage(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp)
+            .padding(horizontal = 22.dp)
+            .padding(bottom = 28.dp)
     ) {
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(28.dp))
         Text(
             "Themes",
             color = SettingsText,
-            fontSize = 28.sp,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .padding(bottom = 36.dp)
+                .padding(bottom = 6.dp)
         )
-        MenuRow(Icons.Outlined.AddCircleOutline, "Create Theme", "Build a new theme from scratch") {
-            onOpen(SettingsPage.ThemesEdit)
-        }
-        MenuRow(Icons.Outlined.Edit, "Edit Current Theme", "Fine-tune your setup") {
-            onOpen(SettingsPage.ThemesEdit)
-        }
-        MenuRow(Icons.Outlined.Folder, "My Themes", "Your custom creations and imported themes") {
-            onOpen(SettingsPage.ThemesMy)
-        }
-        MenuRow(Icons.Outlined.Brush, "Ready-Made Themes", "Pick from handcrafted themes with just one tap") {
-            onOpen(SettingsPage.ThemesReady)
-        }
-        MenuRow(Icons.Outlined.FavoriteBorder, "Share & Import Themes", "Bagikan temamu atau impor tema dari teman") {
-            onOpen(SettingsPage.ThemesCommunity)
-        }
-        Spacer(Modifier.height(24.dp))
         Text(
-            "Back",
+            "Craft the look of your Home screen",
             color = SettingsMuted,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .clickable(onClick = onBack)
-                .padding(16.dp)
+                .padding(bottom = 28.dp)
+        )
+
+        PremiumThemeMenuCard(
+            icon = Icons.Outlined.AddCircleOutline,
+            title = "Create Theme",
+            subtitle = "Design accents, background, and dim from scratch",
+            onClick = { onOpen(SettingsPage.ThemesEdit) }
+        )
+        PremiumThemeMenuCard(
+            icon = Icons.Outlined.Edit,
+            title = "Edit Current Theme",
+            subtitle = "Fine-tune the theme that is live on Home",
+            onClick = { onOpen(SettingsPage.ThemesEdit) }
+        )
+        PremiumThemeMenuCard(
+            icon = Icons.Outlined.Folder,
+            title = "My Themes",
+            subtitle = "Your saved creations and imported themes",
+            onClick = { onOpen(SettingsPage.ThemesMy) }
+        )
+        PremiumThemeMenuCard(
+            icon = Icons.Outlined.Brush,
+            title = "Ready-Made Themes",
+            subtitle = "Handcrafted looks — preview and apply in one tap",
+            onClick = { onOpen(SettingsPage.ThemesReady) }
+        )
+        PremiumThemeMenuCard(
+            icon = Icons.Outlined.FavoriteBorder,
+            title = "Share & Import",
+            subtitle = "Send a theme to friends or paste one you received",
+            onClick = { onOpen(SettingsPage.ThemesCommunity) }
+        )
+    }
+}
+
+@Composable
+private fun PremiumThemeMenuCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(SettingsCardSoft)
+            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(PinkBtn.copy(alpha = 0.92f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = PinkBtnDark, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = SettingsText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                subtitle,
+                color = SettingsMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 3.dp),
+                lineHeight = 16.sp
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = SettingsMuted,
+            modifier = Modifier.size(22.dp)
         )
     }
 }
@@ -390,59 +456,64 @@ internal fun MyThemesEmpty(
     onPickReady: () -> Unit,
     onCreate: () -> Unit
 ) {
-    Box(Modifier.fillMaxSize()) {
-        RoundBack(onBack, Modifier.padding(start = 20.dp, top = 12.dp))
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(32.dp))
+        Text(
+            "My Themes",
+            color = SettingsText,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 28.dp)
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy((-22).dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Decorative phone previews
-            Row(
-                horizontalArrangement = Arrangement.spacedBy((-28).dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MiniPhonePreview(Color(0xFFE07A4A), Modifier.width(88.dp).height(160.dp))
-                MiniPhonePreview(Color(0xFF6BA3D4), Modifier.width(100.dp).height(180.dp))
-                MiniPhonePreview(Color(0xFF5BB8A0), Modifier.width(88.dp).height(160.dp))
-            }
-            Spacer(Modifier.height(36.dp))
-            Text("Nothing Here Yet", color = SettingsText, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-            Text(
-                "Pick from ready-made themes with just one tap or\ncreate your own from scratch",
-                color = SettingsMuted,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 12.dp, bottom = 36.dp)
-            )
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(PinkBtn)
-                    .clickable(onClick = onPickReady)
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Brush, null, tint = PinkBtnDark, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("Pick Ready-Made Theme", color = PinkBtnDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-            Text(
-                "Create Own Theme",
-                color = SettingsText,
-                fontSize = 15.sp,
-                modifier = Modifier
-                    .padding(top = 18.dp)
-                    .clickable(onClick = onCreate)
-                    .padding(12.dp)
-            )
+            MiniPhonePreview(Color(0xFFE07A4A), Modifier.width(86.dp).height(156.dp))
+            MiniPhonePreview(Color(0xFF6BA3D4), Modifier.width(100.dp).height(180.dp))
+            MiniPhonePreview(Color(0xFF5BB8A0), Modifier.width(86.dp).height(156.dp))
         }
+        Spacer(Modifier.height(32.dp))
+        Text("Nothing here yet", color = SettingsText, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+        Text(
+            "Save a theme from the studio, import one from a friend,\nor pick a ready-made look to get started.",
+            color = SettingsMuted,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 20.sp,
+            modifier = Modifier.padding(top = 12.dp, bottom = 28.dp)
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(PinkBtn)
+                .clickable(onClick = onPickReady)
+                .padding(vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Brush, null, tint = PinkBtnDark, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Browse ready-made", color = PinkBtnDark, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text(
+            "Create your own",
+            color = SettingsText,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .padding(top = 16.dp)
+                .clickable(onClick = onCreate)
+                .padding(12.dp)
+        )
     }
 }
 
@@ -450,27 +521,26 @@ internal fun MyThemesEmpty(
 internal fun MiniPhonePreview(bg: Color, modifier: Modifier) {
     Box(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(bg)
-            .border(2.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+            .border(1.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
     ) {
-        Column(Modifier.padding(10.dp)) {
-            Text("12:00", color = Color.White.copy(0.9f), fontSize = 14.sp, fontWeight = FontWeight.Light)
-            Spacer(Modifier.height(8.dp))
+        Column(Modifier.padding(12.dp)) {
+            Text("12:00", color = Color.White.copy(0.92f), fontSize = 15.sp, fontWeight = FontWeight.Light)
+            Spacer(Modifier.height(10.dp))
             repeat(3) {
                 Box(
                     Modifier
                         .padding(vertical = 3.dp)
-                        .fillMaxWidth(0.7f)
+                        .fillMaxWidth(0.72f)
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(Color.White.copy(0.35f))
+                        .background(Color.White.copy(0.32f))
                 )
             }
         }
     }
 }
-
 
 @Composable
 internal fun MyThemesPage(
@@ -489,68 +559,93 @@ internal fun MyThemesPage(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp)
     ) {
-        SubPageHeader("My Themes", onBack)
-        settings.myThemes.forEach { t ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(SettingsCardSoft)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(listOf(Color(t.top), Color(t.bottom)))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(Color(t.accent))
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(translate = false, text = t.name, color = SettingsText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Aksen dan latar tersimpan", color = SettingsMuted, fontSize = 12.sp)
-                }
-                Text(
-                    "Terapkan",
-                    color = SettingsAccent,
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .clickable {
-                            settings.applyTheme(t)
-                            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema \u201c${t.name}\u201d diterapkan"), Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(8.dp)
-                )
-                Text(
-                    "Hapus",
-                    color = SettingsMuted,
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .clickable { settings.deleteTheme(t.id) }
-                        .padding(8.dp)
-                )
-            }
-        }
+        Spacer(Modifier.height(28.dp))
         Text(
-            "Buat tema baru",
+            "My Themes",
             color = SettingsText,
-            fontSize = 15.sp,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .clickable(onClick = onCreate)
-                .padding(16.dp)
+                .padding(bottom = 6.dp)
         )
-        Spacer(Modifier.height(24.dp))
+        Text(
+            "${settings.myThemes.size} saved · tap Apply to use on Home",
+            color = SettingsMuted,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 22.dp)
+        )
+        settings.myThemes.asReversed().forEach { t ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(SettingsCardSoft)
+                    .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(22.dp))
+                    .padding(14.dp)
+            ) {
+                ThemePreview(
+                    spec = t,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.55f)
+                        .clip(RoundedCornerShape(16.dp)),
+                    alignEnd = settings.alignEnd,
+                    showIcons = settings.showIcons
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(translate = false, text = t.name, color = SettingsText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Accent & background saved", color = SettingsMuted, fontSize = 12.sp)
+                    }
+                    Text(
+                        "Apply",
+                        color = PinkBtnDark,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(PinkBtn)
+                            .clickable {
+                                settings.applyTheme(t)
+                                Toast.makeText(
+                                    context,
+                                    com.maylove.launcher.ui.localizedUiText("Tema “${t.name}” diterapkan"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Delete",
+                        color = SettingsMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .clickable { settings.deleteTheme(t.id) }
+                            .padding(8.dp)
+                    )
+                }
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+                .clickable(onClick = onCreate)
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Create new theme", color = SettingsText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
@@ -565,66 +660,82 @@ internal fun ReadyMadeThemesPage(
     var selected by remember { mutableStateOf(0) }
     val theme = ReadyThemes[selected]
 
-    Box(Modifier.fillMaxSize()) {
-        RoundBack(onBack, Modifier.padding(start = 20.dp, top = 12.dp))
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(top = 56.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(28.dp))
+        Text(
+            "Ready-Made",
+            color = SettingsText,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            theme.name,
+            color = SettingsMuted,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
+        )
+        AnimatedContent(
+            targetState = theme,
+            transitionSpec = {
+                (fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(180, easing = FastOutSlowInEasing)))
+            },
+            label = "ready-theme-preview",
+            modifier = Modifier
+                .fillMaxWidth(0.78f)
+                .aspectRatio(0.52f)
+        ) { animatedTheme ->
             ThemePreview(
-                spec = theme,
-                modifier = Modifier
-                    .fillMaxWidth(0.6f)
-                    .aspectRatio(0.52f),
+                spec = animatedTheme,
+                modifier = Modifier.fillMaxSize(),
                 alignEnd = settings.alignEnd,
                 showIcons = settings.showIcons
             )
-            Spacer(Modifier.height(14.dp))
-            Text(translate = false, text = theme.name, color = SettingsText, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ReadyThemes.forEachIndexed { i, t ->
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ReadyThemes.forEachIndexed { i, t ->
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .clickable { selected = i },
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
                         Modifier
-                            .size(44.dp)
+                            .size(if (i == selected) 38.dp else 30.dp)
                             .clip(CircleShape)
-                            .clickable { selected = i },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            Modifier
-                                .size(if (i == selected) 36.dp else 30.dp)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(Color(t.top), Color(t.bottom))))
-                                .border(if (i == selected) 2.dp else 1.dp, if (i == selected) Color.White else Color.White.copy(alpha = .35f), CircleShape)
-                        )
-                    }
+                            .background(Brush.linearGradient(listOf(Color(t.top), Color(t.bottom))))
+                            .border(
+                                if (i == selected) 2.dp else 1.dp,
+                                if (i == selected) Color.White else Color.White.copy(alpha = 0.35f),
+                                CircleShape
+                            )
+                    )
                 }
             }
-
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier
-                    .padding(horizontal = 40.dp, vertical = 28.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFFD1C4E9))
-                    .clickable {
-                        settings.applyTheme(theme)
-                        onApplied(theme)
-                    }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Check, null, tint = Color(0xFF311B92), modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Apply theme", color = Color(0xFF311B92), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        }
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(PinkBtn)
+                .clickable {
+                    settings.applyTheme(theme)
+                    onApplied(theme)
                 }
-            }
+                .padding(vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Apply theme", color = PinkBtnDark, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -632,55 +743,55 @@ internal fun ReadyMadeThemesPage(
 /** Pratinjau Home dengan nilai tema sungguhan (aksen, gradien, redup). */
 @Composable
 internal fun ThemePreview(spec: ThemeSpec, modifier: Modifier = Modifier, alignEnd: Boolean = false, showIcons: Boolean = true) {
-    val shape = RoundedCornerShape(24.dp)
-    val accent = Color(spec.accent)
+    val shape = RoundedCornerShape(26.dp)
+    val colorSpec = tween<Color>(durationMillis = 340, easing = FastOutSlowInEasing)
+    val accent by animateColorAsState(Color(spec.accent), colorSpec, label = "theme-preview-accent")
+    val topWash by animateColorAsState(
+        Color(spec.top).copy(alpha = spec.dim), colorSpec, label = "theme-preview-top"
+    )
+    val bottomWash by animateColorAsState(
+        Color(spec.bottom).copy(alpha = spec.dim), colorSpec, label = "theme-preview-bottom"
+    )
     Box(
         modifier
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF3B3B4F), Color(0xFF1B1B26))))
-            .border(2.dp, Color.White.copy(alpha = 0.2f), shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF2A2A3C), Color(0xFF12121A))))
+            .border(1.5.dp, Color.White.copy(alpha = 0.16f), shape)
     ) {
         Box(
             Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(spec.top).copy(alpha = spec.dim),
-                            Color(spec.bottom).copy(alpha = spec.dim)
-                        )
-                    )
-                )
+                .background(Brush.verticalGradient(listOf(topWash, bottomWash)))
         )
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 26.dp, end = 14.dp, top = 16.dp),
+                .padding(start = 22.dp, end = 14.dp, top = 18.dp),
             horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
         ) {
-            Text("9:41", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
-            Text("Fri, Dec 4", color = Color.White.copy(0.7f), fontSize = 11.sp)
-            Spacer(Modifier.height(10.dp))
-            listOf("WhatsApp", "Chrome", "Kamera", "Musik").forEachIndexed { index, appName ->
+            Text("9:41", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
+            Text("Fri, Dec 4", color = Color.White.copy(0.72f), fontSize = 12.sp)
+            Spacer(Modifier.height(12.dp))
+            listOf("WhatsApp", "Chrome", "Camera", "Music").forEach { appName ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
                     if (showIcons) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(accent.copy(alpha = .9f)))
-                        Spacer(Modifier.width(6.dp))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(accent.copy(alpha = 0.95f)))
+                        Spacer(Modifier.width(7.dp))
                     }
-                    Text(appName, color = Color.White.copy(0.9f), fontSize = 13.sp)
+                    Text(appName, color = Color.White.copy(0.92f), fontSize = 13.sp)
                 }
             }
         }
         Column(
             Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 6.dp),
+                .padding(start = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             "ABCDE".forEach { c ->
                 Text(
                     c.toString(),
-                    color = if (c == 'C') accent else Color.White.copy(0.6f),
+                    color = if (c == 'C') accent else Color.White.copy(0.55f),
                     fontSize = if (c == 'C') 12.sp else 8.sp,
                     fontWeight = if (c == 'C') FontWeight.Bold else FontWeight.Normal
                 )
@@ -689,68 +800,63 @@ internal fun ThemePreview(spec: ThemeSpec, modifier: Modifier = Modifier, alignE
     }
 }
 
-// ---- Community themes sheet ----
-
 @Composable
 internal fun CommunityThemesPage(settings: LauncherSettings, onBack: () -> Unit, onOpenGuide: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier
             .fillMaxSize()
-            .background(SettingsBg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
+            .padding(bottom = 28.dp)
     ) {
-        SubPageHeader("Themes", onBack)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(SettingsCard)
-                .padding(horizontal = 24.dp, vertical = 28.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text("Share & Import", color = SettingsText, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-            Text(
-                "Bagikan temamu sebagai teks ke aplikasi apa pun, atau tempel tema dari temanmu ke My Themes.",
-                color = SettingsMuted,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
-            )
-            CommunityCard(Icons.Outlined.Share, "Share Current Theme", "Kirim tema aktif lewat aplikasi pesan atau email") {
-                val text = settings.currentTheme("Tema ${settings.myThemes.size + 1}").toShareText()
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, text)
-                }
-                try {
-                    context.startActivity(Intent.createChooser(send, "Bagikan tema"))
-                } catch (_: Exception) {
-                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada aplikasi untuk membagikan"), Toast.LENGTH_SHORT).show()
-                }
+        Spacer(Modifier.height(28.dp))
+        Text(
+            "Share & Import",
+            color = SettingsText,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Text(
+            "Send your look as text, or paste a theme code into My Themes.",
+            color = SettingsMuted,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 6.dp, bottom = 24.dp)
+        )
+        CommunityCard(Icons.Outlined.Share, "Share current theme", "Send the live theme via messages or email") {
+            val text = settings.currentTheme("Tema ${settings.myThemes.size + 1}").toShareText()
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
             }
-            CommunityCard(Icons.Outlined.Save, "Copy Current Theme", "Salin tema aktif ke clipboard") {
-                val text = settings.currentTheme("Tema ${settings.myThemes.size + 1}").toShareText()
-                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("MaYlove theme", text))
-                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema disalin ke clipboard"), Toast.LENGTH_SHORT).show()
+            try {
+                context.startActivity(Intent.createChooser(send, "Bagikan tema"))
+            } catch (_: Exception) {
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada aplikasi untuk membagikan"), Toast.LENGTH_SHORT).show()
             }
-            CommunityCard(Icons.Outlined.Download, "Import Theme", "Tambahkan tema yang disalin ke clipboard ke My Themes") {
-                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                val clip = clipboard?.primaryClip
-                val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context)?.toString() else null
-                val spec = parseShareText(text)
-                if (spec != null) {
-                    settings.addTheme(spec)
-                    Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema \u201c${spec.name}\u201d ditambahkan ke My Themes"), Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(
-                        context,
-                        com.maylove.launcher.ui.localizedUiText("Clipboard tidak berisi tema MaYlove. Salin teks tema yang dibagikan, lalu coba lagi."),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-            CommunityCard(Icons.AutoMirrored.Outlined.HelpOutline, "Need Help?", "Panduan menggunakan MaYlove Launcher", onOpenGuide)
         }
+        CommunityCard(Icons.Outlined.Save, "Copy current theme", "Copy the live theme code to the clipboard") {
+            val text = settings.currentTheme("Tema ${settings.myThemes.size + 1}").toShareText()
+            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MaYlove Theme", text))
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema disalin ke clipboard"), Toast.LENGTH_SHORT).show()
+        }
+        CommunityCard(Icons.Outlined.Download, "Import theme", "Paste a theme code from the clipboard into My Themes") {
+            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+            val spec = parseShareText(text)
+            if (spec != null) {
+                settings.addTheme(spec)
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tema “${spec.name}” ditambahkan ke My Themes"), Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak ada tema valid di clipboard"), Toast.LENGTH_SHORT).show()
+            }
+        }
+        CommunityCard(Icons.AutoMirrored.Outlined.HelpOutline, "Need help?", "How themes work in MaYlove Launcher", onOpenGuide)
     }
 }
 
@@ -795,123 +901,187 @@ internal fun EditThemePage(
 ) {
     var showSaveDialog by remember { mutableStateOf(false) }
     var themeName by remember { mutableStateOf("Tema ${settings.myThemes.size + 1}") }
-    val spec = settings.currentTheme()
+    // Read state fields so the preview recomposes while the user tunes colors.
+    val spec = ThemeSpec(
+        id = "preview",
+        name = "Preview",
+        accent = settings.themeAccent,
+        top = settings.themeTop,
+        bottom = settings.themeBottom,
+        dim = settings.themeDim
+    )
     val backgrounds = listOf(DEFAULT_TOP to DEFAULT_BOTTOM) + ReadyThemes.drop(1).map { it.top to it.bottom }
-    Box(Modifier.fillMaxSize()) {
-        RoundBack(onBack, Modifier.padding(start = 16.dp, top = 12.dp))
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 16.dp, top = 12.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(PinkBtn)
-                .clickable { themeName = "Tema ${settings.myThemes.size + 1}"; showSaveDialog = true }
-                .padding(horizontal = 18.dp, vertical = 12.dp)
-        ) {
-            Icon(Icons.Outlined.Check, "Simpan tema", tint = PinkBtnDark, modifier = Modifier.size(22.dp))
-        }
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = 64.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            ThemePreview(
-                spec = spec,
-                modifier = Modifier.fillMaxWidth(0.55f).aspectRatio(0.55f),
-                alignEnd = settings.alignEnd,
-                showIcons = settings.showIcons
-            )
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
+            .padding(bottom = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(28.dp))
+        Text(
+            "Theme Studio",
+            color = SettingsText,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "Live preview · changes apply as you edit",
+            color = SettingsMuted,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
+        )
 
-            Spacer(Modifier.height(18.dp))
-            EditLabel("Warna aksen")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AccentChoices.forEach { color ->
-                    val selected = settings.themeAccent == color
+        ThemePreview(
+            spec = spec,
+            modifier = Modifier
+                .fillMaxWidth(0.82f)
+                .aspectRatio(0.52f),
+            alignEnd = settings.alignEnd,
+            showIcons = settings.showIcons
+        )
+
+        Spacer(Modifier.height(22.dp))
+        EditLabel("Accent color")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AccentChoices.forEach { color ->
+                val selected = settings.themeAccent == color
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).clickable { settings.updateThemeAccent(color) },
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).clickable { settings.updateThemeAccent(color) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            Modifier.size(if (selected) 36.dp else 30.dp).clip(CircleShape)
-                                .background(Color(color))
-                                .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = .35f), CircleShape)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-            EditLabel("Latar")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                backgrounds.forEach { (top, bottom) ->
-                    val selected = settings.themeTop == top && settings.themeBottom == bottom
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape).clickable {
-                            settings.updateThemeBackground(top, bottom)
-                            if (top != DEFAULT_TOP && settings.themeDim < 0.4f) settings.updateThemeDim(0.5f)
-                        },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            Modifier.size(if (selected) 36.dp else 30.dp).clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(Color(top), Color(bottom))))
-                                .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = .35f), CircleShape)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-            EditLabel("Redup latar")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Terang" to DEFAULT_DIM, "Sedang" to 0.4f, "Gelap" to 0.65f).forEach { (name, value) ->
-                    val selected = kotlin.math.abs(settings.themeDim - value) < 0.05f
-                    Text(
-                        name,
-                        color = if (selected) PinkBtnDark else SettingsText,
-                        fontSize = 13.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) PinkBtn else SettingsPill)
-                            .clickable { settings.updateThemeDim(value) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                        Modifier
+                            .size(if (selected) 38.dp else 30.dp)
+                            .clip(CircleShape)
+                            .background(Color(color))
+                            .border(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) Color.White else Color.White.copy(alpha = 0.35f),
+                                CircleShape
+                            )
                     )
                 }
             }
-
-            Spacer(Modifier.height(20.dp))
-            Row(
-                Modifier.clip(RoundedCornerShape(28.dp)).background(PinkBtn)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ToolbarIcon(Icons.Outlined.Image, "Pilih wallpaper", selected = settings.customWallpaperUri != null || settings.wallpaperPreset >= 0, onClick = onWallpaper)
-                ToolbarIcon(Icons.Outlined.TextFields, "Tampilkan ikon aplikasi", selected = settings.showIcons) { settings.updateShowIcons(!settings.showIcons) }
-                ToolbarIcon(Icons.Outlined.Home, "Rata kanan", selected = settings.alignEnd) { settings.updateAlignEnd(!settings.alignEnd) }
-            }
-            Text(
-                "Wallpaper · Ikon: ${if (settings.showIcons) "aktif" else "nonaktif"} · Rata kanan: ${if (settings.alignEnd) "aktif" else "nonaktif"}",
-                color = SettingsMuted,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 8.dp)
-            )
         }
+
+        Spacer(Modifier.height(18.dp))
+        EditLabel("Background")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            backgrounds.forEach { (top, bottom) ->
+                val selected = settings.themeTop == top && settings.themeBottom == bottom
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).clickable {
+                        settings.updateThemeBackground(top, bottom)
+                        if (top != DEFAULT_TOP && settings.themeDim < 0.4f) settings.updateThemeDim(0.5f)
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .size(if (selected) 38.dp else 30.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(Color(top), Color(bottom))))
+                            .border(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) Color.White else Color.White.copy(alpha = 0.35f),
+                                CircleShape
+                            )
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        EditLabel("Dim background")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf("Light" to DEFAULT_DIM, "Medium" to 0.4f, "Dark" to 0.65f).forEach { (name, value) ->
+                val selected = kotlin.math.abs(settings.themeDim - value) < 0.05f
+                Text(
+                    name,
+                    color = if (selected) PinkBtnDark else SettingsText,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) PinkBtn else SettingsPill)
+                        .clickable { settings.updateThemeDim(value) }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(28.dp))
+                .background(SettingsCardSoft)
+                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(28.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToolbarIcon(
+                Icons.Outlined.Image,
+                "Wallpaper",
+                selected = settings.customWallpaperUri != null || settings.wallpaperPreset >= 0,
+                onClick = onWallpaper
+            )
+            ToolbarIcon(
+                Icons.Outlined.TextFields,
+                "Icons",
+                selected = settings.showIcons
+            ) { settings.updateShowIcons(!settings.showIcons) }
+            ToolbarIcon(
+                Icons.Outlined.Home,
+                "Align end",
+                selected = settings.alignEnd
+            ) { settings.updateAlignEnd(!settings.alignEnd) }
+        }
+        Text(
+            "Wallpaper · Icons: ${if (settings.showIcons) "on" else "off"} · Align end: ${if (settings.alignEnd) "on" else "off"}",
+            color = SettingsMuted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        Spacer(Modifier.height(28.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(PinkBtn)
+                .clickable {
+                    themeName = "Tema ${settings.myThemes.size + 1}"
+                    showSaveDialog = true
+                }
+                .padding(vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Save to My Themes", color = PinkBtnDark, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(
+            "Current colors stay on Home. Saving keeps a copy in My Themes.",
+            color = SettingsMuted,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 10.dp)
+        )
     }
 
     if (showSaveDialog) {
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
             containerColor = SettingsCard,
-            title = { Text("Simpan tema", color = SettingsText) },
+            title = { Text("Save theme", color = SettingsText) },
             text = {
                 OutlinedTextField(
                     value = themeName,
                     onValueChange = { themeName = it.take(40) },
                     singleLine = true,
-                    label = { Text("Nama tema") }
+                    label = { Text("Theme name") }
                 )
             },
             confirmButton = {
@@ -919,10 +1089,10 @@ internal fun EditThemePage(
                     val name = themeName.trim().ifBlank { "Tema ${settings.myThemes.size + 1}" }
                     showSaveDialog = false
                     onDone(name)
-                }) { Text("Simpan", color = SettingsAccent) }
+                }) { Text("Save", color = SettingsAccent) }
             },
             dismissButton = {
-                TextButton(onClick = { showSaveDialog = false }) { Text("Batal", color = SettingsMuted) }
+                TextButton(onClick = { showSaveDialog = false }) { Text("Cancel", color = SettingsMuted) }
             }
         )
     }

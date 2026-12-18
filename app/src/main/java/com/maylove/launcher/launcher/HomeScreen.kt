@@ -36,6 +36,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.maylove.launcher.R
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -97,19 +100,24 @@ internal fun HomeScreen(
         if (settings.ownerName.isBlank()) localizedGreeting
         else "$localizedGreeting, ${settings.ownerName}"
     }
-    val accent = Color(settings.themeAccent)
+    val colorTween = tween<Color>(durationMillis = 420, easing = FastOutSlowInEasing)
+    val accent by animateColorAsState(
+        Color(settings.themeAccent), colorTween, label = "home-theme-accent"
+    )
     val alignEnd = settings.alignEnd
 
-    // Latar Home: gradien tema (redup bisa diatur) + scrim lembut di atas/bawah agar jam dan
-    // daftar tetap terbaca di atas wallpaper terang. Digambar di belakang system bar juga.
-    val homeBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
-        Brush.verticalGradient(
-            listOf(
-                Color(settings.themeTop).copy(alpha = settings.themeDim),
-                Color(settings.themeBottom).copy(alpha = settings.themeDim)
-            )
-        )
-    }
+    // Soft cross-fade when applying a theme so Home does not hard-cut colors.
+    val themeTopWash by animateColorAsState(
+        Color(settings.themeTop).copy(alpha = settings.themeDim),
+        colorTween,
+        label = "home-theme-top"
+    )
+    val themeBottomWash by animateColorAsState(
+        Color(settings.themeBottom).copy(alpha = settings.themeDim),
+        colorTween,
+        label = "home-theme-bottom"
+    )
+    val homeBrush = Brush.verticalGradient(listOf(themeTopWash, themeBottomWash))
     val scrim = remember {
         Brush.verticalGradient(
             0f to Color(0x59000000),
