@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.maylove.launcher.settings.LauncherSettings
 
 /** Motion budget selected from live Android device conditions. */
 data class AdaptiveMotionProfile(
@@ -42,19 +44,37 @@ val LocalAdaptiveMotion = compositionLocalOf {
     AdaptiveMotionProfile("balanced", 1f, 520f, true, true, 4f, 1f)
 }
 
+/** True only while the launcher Activity is started; long-running UI animations pause in background. */
+val LocalLauncherStarted = compositionLocalOf { true }
+
 @Composable
-fun ProvideAdaptiveMotion(content: @Composable () -> Unit) {
+fun ProvideAdaptiveMotion(
+    settings: LauncherSettings,
+    content: @Composable () -> Unit
+) {
     val context = LocalContext.current.applicationContext
-    var profile by remember { mutableStateOf(AdaptiveMotionProfile("balanced", 0.82f, 640f, false, false, 0f, 0.60f)) }
+    // Start conservatively; the first system profile is loaded off the main thread below.
+    var profile by remember { mutableStateOf(AdaptiveMotionProfile("efficient", 0.68f, 760f, false, false, 0f, 0.35f)) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    var launcherStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
     val scope = rememberCoroutineScope()
+
+    // User preference changes must take effect immediately, not after the 30-second
+    // device-condition polling interval.
+    LaunchedEffect(settings.reduceMotion) {
+        profile = withContext(Dispatchers.Default) {
+            readMotionProfile(context, settings.reduceMotion)
+        }
+    }
     DisposableEffect(context, lifecycleOwner, scope) {
         var refreshJob: Job? = null
         fun startMonitoring() {
             if (refreshJob?.isActive == true) return
             refreshJob = scope.launch {
                 while (isActive) {
-                    val next = withContext(Dispatchers.Default) { readMotionProfile(context) }
+                    val next = withContext(Dispatchers.Default) { readMotionProfile(context, settings.reduceMotion) }
                     if (next != profile) profile = next
                     // Tidak perlu polling agresif: perubahan mode hemat daya/thermal
                     // tetap terdeteksi, tetapi pekerjaan berhenti saat Activity tidak terlihat.
@@ -68,8 +88,14 @@ fun ProvideAdaptiveMotion(content: @Composable () -> Unit) {
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> startMonitoring()
-                Lifecycle.Event.ON_STOP -> stopMonitoring()
+                Lifecycle.Event.ON_START -> {
+                    launcherStarted = true
+                    startMonitoring()
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    launcherStarted = false
+                    stopMonitoring()
+                }
                 else -> Unit
             }
         }
@@ -80,13 +106,14 @@ fun ProvideAdaptiveMotion(content: @Composable () -> Unit) {
             stopMonitoring()
         }
     }
-    CompositionLocalProvider(LocalAdaptiveMotion provides profile, content = content)
+    CompositionLocalProvider(
+        LocalAdaptiveMotion provides profile,
+        LocalLauncherStarted provides launcherStarted,
+        content = content
+    )
 }
 
-private fun readMotionProfile(context: Context): AdaptiveMotionProfile {
-    // User preference wins over automatic device tiering.
-    val reduceMotion = context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)
-        .getBoolean("reduce_motion", false)
+private fun readMotionProfile(context: Context, reduceMotion: Boolean): AdaptiveMotionProfile {
     if (reduceMotion) {
         return AdaptiveMotionProfile("reduced", 0.55f, 900f, false, false, 0f, 0.30f)
     }
@@ -110,11 +137,36 @@ private fun readMotionProfile(context: Context): AdaptiveMotionProfile {
         powerManager.currentThermalStatus
     } else PowerManager.THERMAL_STATUS_NONE
 
-    return when {
-        saver || lowBattery || thermal >= PowerManager.THERMAL_STATUS_SEVERE || lowRam || cores <= 4 ->
-            AdaptiveMotionProfile("efficient", 0.68f, 760f, false, false, 0f, 0.35f)
-        thermal >= PowerManager.THERMAL_STATUS_MODERATE || memoryClassMb <= 256 || cores <= 6 ->
-            AdaptiveMotionProfile("balanced", 0.82f, 640f, false, false, 0f, 0.60f)
-        else -> AdaptiveMotionProfile("performance", 1f, 480f, true, true, 4f, 1f)
-    }
+    return resolveAdaptiveMotionProfile(
+        reduceMotion = reduceMotion,
+        lowRamDevice = lowRam,
+        memoryClassMb = memoryClassMb,
+        availableMemoryBytes = memory.availMem,
+        availableProcessors = cores,
+        powerSaveMode = saver,
+        lowBattery = lowBattery,
+        severeThermal = thermal >= PowerManager.THERMAL_STATUS_SEVERE,
+        moderateThermal = thermal >= PowerManager.THERMAL_STATUS_MODERATE
+    )
+}
+
+/** Pure policy function so low-memory / power tiers can be verified with local unit tests. */
+internal fun resolveAdaptiveMotionProfile(
+    reduceMotion: Boolean,
+    lowRamDevice: Boolean,
+    memoryClassMb: Int,
+    availableMemoryBytes: Long,
+    availableProcessors: Int,
+    powerSaveMode: Boolean,
+    lowBattery: Boolean,
+    severeThermal: Boolean,
+    moderateThermal: Boolean
+): AdaptiveMotionProfile = when {
+    reduceMotion -> AdaptiveMotionProfile("reduced", 0.55f, 900f, false, false, 0f, 0.30f)
+    powerSaveMode || lowBattery || severeThermal || lowRamDevice ||
+        memoryClassMb <= 192 || availableMemoryBytes < 450L * 1024L * 1024L || availableProcessors <= 4 ->
+        AdaptiveMotionProfile("efficient", 0.68f, 760f, false, false, 0f, 0.35f)
+    moderateThermal || memoryClassMb <= 256 || availableProcessors <= 6 ->
+        AdaptiveMotionProfile("balanced", 0.82f, 640f, false, false, 0f, 0.60f)
+    else -> AdaptiveMotionProfile("performance", 1f, 480f, true, true, 4f, 1f)
 }

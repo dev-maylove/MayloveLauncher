@@ -43,6 +43,7 @@ import com.maylove.launcher.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -288,13 +289,17 @@ internal fun MayloveButton(accent: Color, onClick: () -> Unit, modifier: Modifie
 /** Keadaan kosong: kartu kaca dengan bintang yang melayang pelan. */
 @Composable
 internal fun EmptyFavorites(accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "empty-float")
-    val bob by infinite.animateFloat(
-        initialValue = -3f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bob"
-    )
+    val animate = LocalLauncherStarted.current && LocalAdaptiveMotion.current.tier == "performance"
+    val bobState = if (animate) {
+        val infinite = rememberInfiniteTransition(label = "empty-float")
+        infinite.animateFloat(
+            initialValue = -3f,
+            targetValue = 3f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "bob"
+        )
+    } else remember { mutableFloatStateOf(0f) }
+    val bob by bobState
     Column(
         modifier
             .fillMaxWidth()
@@ -325,10 +330,24 @@ internal fun EmptyFavorites(accent: Color, onClick: () -> Unit, modifier: Modifi
 /** Tiga batang equalizer yang bergerak saat lagu diputar. */
 @Composable
 internal fun EqualizerBars(color: Color, modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "eq")
-    val a by infinite.animateFloat(0.3f, 1f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq-a")
-    val b by infinite.animateFloat(0.4f, 1f, infiniteRepeatable(tween(680, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq-b")
-    val c by infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(410, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq-c")
+    val animate = LocalLauncherStarted.current && LocalAdaptiveMotion.current.tier == "performance"
+    val levels = if (animate) {
+        val infinite = rememberInfiniteTransition(label = "eq")
+        Triple(
+            infinite.animateFloat(0.3f, 1f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq-a"),
+            infinite.animateFloat(0.4f, 1f, infiniteRepeatable(tween(680, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq-b"),
+            infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(410, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq-c")
+        )
+    } else {
+        Triple(
+            remember { mutableFloatStateOf(0.58f) },
+            remember { mutableFloatStateOf(0.82f) },
+            remember { mutableFloatStateOf(0.46f) }
+        )
+    }
+    val a by levels.first
+    val b by levels.second
+    val c by levels.third
     Row(
         modifier.height(16.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),

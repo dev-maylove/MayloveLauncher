@@ -278,7 +278,9 @@ internal fun HomeScreen(
 @Composable
 private fun rememberNowMillis(): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    val launcherStarted = LocalLauncherStarted.current
+    LaunchedEffect(launcherStarted) {
+        if (!launcherStarted) return@LaunchedEffect
         while (true) {
             now = System.currentTimeMillis()
             delay(60_000L - now % 60_000L)

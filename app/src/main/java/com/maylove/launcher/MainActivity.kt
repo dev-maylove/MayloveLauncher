@@ -39,6 +39,7 @@ import com.maylove.launcher.launcher.IconCache
 import com.maylove.launcher.launcher.ThemedIconStyle
 import com.maylove.launcher.launcher.TileArt
 import com.maylove.launcher.launcher.LauncherHome
+import com.maylove.launcher.launcher.ProvideAdaptiveMotion
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LauncherTheme
 import com.maylove.launcher.widgets.LauncherWidgetHost
@@ -143,6 +144,7 @@ class MainActivity : ComponentActivity() {
             val visibleApps = remember(allApps, hidden) { allApps.filter { it.packageName !in hidden } }
             val hiddenApps = remember(allApps, hidden) { allApps.filter { it.packageName in hidden } }
             CompositionLocalProvider(LocalAppLanguage provides settings.appLanguage) {
+            ProvideAdaptiveMotion(settings = settings) {
             LauncherTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = ComposeColor.Transparent) {
                     LauncherHome(
@@ -173,6 +175,7 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+            }
             }
             }
         }
@@ -212,12 +215,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        // UI_HIDDEN hanya berarti launcher tertutup aplikasi lain; jangan buang cache di situ.
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            WallpaperCache.clear()
-            // Cache akan diisi ulang secara lazy saat ikon/tile dibutuhkan kembali.
-            IconCache.clear()
-            TileArt.clear()
+        when {
+            // Saat launcher tidak terlihat, lepaskan bitmap wallpaper besar dan artwork tile.
+            // Cache ikon kecil (maks. 3 MiB) tetap dipertahankan agar kembali ke Home cepat.
+            level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                WallpaperCache.clear()
+                TileArt.clear()
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                WallpaperCache.clear()
+                IconCache.clear()
+                TileArt.clear()
+            }
         }
     }
 

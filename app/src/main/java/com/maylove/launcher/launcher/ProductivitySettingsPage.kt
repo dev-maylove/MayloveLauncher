@@ -179,7 +179,10 @@ internal fun ProductivityPage(
         when (pendingNotificationFeature) {
             "home" -> settings.updateHomeScreenNotifications(true)
             "media" -> settings.updateMediaPlayer(true)
-            "summary" -> settings.updateNotificationSummary(true)
+            "summary" -> {
+                settings.updateHomeScreenNotifications(true)
+                settings.updateNotificationSummary(true)
+            }
         }
         pendingNotificationFeature = null
     }
@@ -194,6 +197,20 @@ internal fun ProductivityPage(
             // Device Admin may be revoked externally while this settings page is open.
             if (settings.quickLock && !QuickLock.isAdminActive(context)) {
                 settings.updateQuickLock(false)
+            }
+            val calendarGranted = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_CALENDAR
+            ) == PackageManager.PERMISSION_GRANTED
+            if (settings.calendarPreview && !calendarGranted) {
+                settings.updateCalendarPreview(false)
+            }
+            if (!usageAccessGranted && settings.usageBreaker) {
+                settings.updateUsageBreaker(false)
+            }
+            // Notification Summary uses the same Home notification-count feed.
+            // Reconcile legacy/inconsistent preferences rather than showing an enabled dead feature.
+            if (settings.notificationSummary && !settings.homeScreenNotifications) {
+                settings.updateNotificationSummary(false)
             }
             if (notificationAccessGranted) {
                 applyPendingNotificationFeature()
@@ -350,8 +367,12 @@ internal fun ProductivityPage(
             "Titik penanda di aplikasi yang punya notifikasi (butuh akses notifikasi)",
             checked = settings.homeScreenNotifications && notificationAccessGranted
         ) { enabled ->
-            if (enabled && requestNotificationAccess("home")) settings.updateHomeScreenNotifications(false)
-            else settings.updateHomeScreenNotifications(enabled)
+            if (enabled && requestNotificationAccess("home")) {
+                settings.updateHomeScreenNotifications(false)
+            } else {
+                settings.updateHomeScreenNotifications(enabled)
+                if (!enabled) settings.updateNotificationSummary(false)
+            }
         }
         ToggleRow(
             Icons.Outlined.CalendarToday, "Calendar Preview",
@@ -369,11 +390,6 @@ internal fun ProductivityPage(
             "Kartu cuaca di Home · membuka prakiraan di peramban tanpa izin lokasi",
             checked = settings.weatherForecast
         ) { settings.updateWeatherForecast(it) }
-        if (settings.weatherForecast) {
-            NavRow(Icons.Outlined.Cloud, "Open weather", "Buka prakiraan cuaca di peramban sekarang") {
-                safeStart(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=weather")))
-            }
-        }
         ToggleRow(
             Icons.Outlined.PlayArrow, "Media Player",
             "Kartu lagu yang sedang diputar dengan tombol putar/jeda (butuh akses notifikasi)",
@@ -402,10 +418,14 @@ internal fun ProductivityPage(
         ToggleRow(
             Icons.Outlined.Notifications, "Notification Summary",
             "Ringkasan jumlah notifikasi di Home; ketuk untuk membuka aplikasi teratas",
-            checked = settings.notificationSummary && notificationAccessGranted
+            checked = settings.notificationSummary && settings.homeScreenNotifications && notificationAccessGranted
         ) { enabled ->
-            if (enabled && requestNotificationAccess("summary")) settings.updateNotificationSummary(false)
-            else settings.updateNotificationSummary(enabled)
+            if (enabled && requestNotificationAccess("summary")) {
+                settings.updateNotificationSummary(false)
+            } else {
+                if (enabled) settings.updateHomeScreenNotifications(true)
+                settings.updateNotificationSummary(enabled)
+            }
         }
 
         SectionHeader("App Organization")

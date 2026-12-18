@@ -211,8 +211,9 @@ internal fun LoveShapeDrawer(
     val latestMoveFavorite by rememberUpdatedState(onMoveFavorite)
 
     val motion = LocalAdaptiveMotion.current
-    val isEfficient = motion.tier == "efficient"
-    val isPerformance = motion.tier == "performance"
+    val launcherStarted = LocalLauncherStarted.current
+    val isEfficient = !launcherStarted || motion.tier == "efficient" || motion.tier == "reduced"
+    val isPerformance = launcherStarted && motion.tier == "performance"
     // Gabungan profil perangkat + preferensi pengguna (petalSpeed >1 = lebih cepat)
     val userSpeed = settings.petalSpeed.coerceIn(0.5f, 1.6f)
     val durationScale = (motion.durationScale.coerceIn(0.5f, 1.2f) / userSpeed).coerceIn(0.35f, 1.8f)
@@ -470,39 +471,36 @@ internal fun LoveShapeDrawer(
             }
         }
 
-        // Infinite shimmer — State dibaca HANYA di draw/layer phase
-        // agar tidak memicu recomposition seluruh pohon ikon tiap frame.
-        val holo = rememberInfiniteTransition(label = "holo")
-        val phaseState = holo.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = when {
-                        isEfficient -> 12_000
-                        isPerformance -> 4200
-                        else -> 6400
-                    },
-                    easing = LinearEasing
+        // Infinite shimmer benar-benar dihentikan pada balanced/efficient tier.
+        // State dibaca hanya di draw/layer phase agar tidak merekomposisi pohon ikon tiap frame.
+        val phaseState = if (isPerformance) {
+            val holo = rememberInfiniteTransition(label = "holo")
+            holo.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 4200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
                 ),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "holoPhase"
-        )
+                label = "holoPhase"
+            )
+        } else remember { mutableFloatStateOf(0f) }
+
+        // Idle sway juga hanya hidup pada tier performance dan ketika preferensi mengizinkan.
+        val swayState = if (enableSwayUser && isPerformance) {
+            val sway = rememberInfiniteTransition(label = "idle-sway")
+            sway.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 5600, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "idleSway"
+            )
+        } else remember { mutableFloatStateOf(0f) }
         // Glow tetap konstan — tanpa denyut/pulse agar tidak terasa "detak jantung".
         val softGlowStatic = 0.72f
-        val swayState = holo.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = if (isPerformance) 5600 else 9000,
-                    easing = LinearEasing
-                ),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "idleSway"
-        )
 
 
         val accent = Color(settings.themeAccent)

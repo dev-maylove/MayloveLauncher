@@ -73,9 +73,19 @@ internal object WallpaperCache {
 internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleStarted = rememberLifecycleStarted()
-    val motionActive = settings.wallpaperMotion && lifecycleStarted
+    val motion = LocalAdaptiveMotion.current
+    val motionActive = settings.wallpaperMotion && lifecycleStarted && motion.enable3d
     val uriText = settings.customWallpaperUri
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = WallpaperCache.get(uriText), uriText) {
+    val bitmap by produceState<android.graphics.Bitmap?>(
+        initialValue = if (lifecycleStarted) WallpaperCache.get(uriText) else null,
+        uriText,
+        lifecycleStarted
+    ) {
+        // Do not retain a potentially large decoded wallpaper bitmap while the launcher is stopped.
+        if (!lifecycleStarted) {
+            value = null
+            return@produceState
+        }
         value = if (uriText.isNullOrBlank()) null else WallpaperCache.get(uriText) ?: withContext(Dispatchers.IO) {
             runCatching {
                 val uri = Uri.parse(uriText)
@@ -98,10 +108,20 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
             }.getOrNull()?.also { WallpaperCache.put(uriText, it) }
         }
     }
-    val (sensorX, sensorY) = rememberParallaxOffset(context, settings.wallpaperParallax)
+    val (sensorX, sensorY) = rememberParallaxOffset(
+        context,
+        enabled = settings.wallpaperParallax && motion.enableParallax
+    )
     val transition = rememberInfiniteTransition(label = "wallpaper-motion")
     val drift by if (motionActive) {
-        transition.animateFloat(0f, 1f, infiniteRepeatable(tween(9000), RepeatMode.Reverse), label = "drift")
+        transition.animateFloat(
+            0f, 1f,
+            infiniteRepeatable(
+                tween((9000f / motion.durationScale.coerceAtLeast(0.5f)).toInt()),
+                RepeatMode.Reverse
+            ),
+            label = "drift"
+        )
     } else remember { mutableFloatStateOf(0.5f) }
     val palette = premiumPalettes[(settings.wallpaperPreset.coerceIn(0, premiumPalettes.lastIndex))]
     // Apply blur only when user opts in — Modifier.blur(0.dp) still forces an offscreen

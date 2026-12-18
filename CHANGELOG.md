@@ -290,3 +290,14 @@
 - Kept the audited wallpaper decode failure state, bounded bitmap sampling, and cleanup of incomplete temporary files.
 - Retained the bilingual regression tests for widget/app dialogs and wallpaper decode failures.
 - Upgraded the Favorite `MaYLoVE` reveal with a cached text paint/gradient, restrained layered glow, gradient fill, light outline, and responsive text fitting. The existing four-second timeline and non-interactive overlay are preserved.
+
+## 1.5.1 — Productivity and stability follow-up (18 Dec 2026)
+
+- Removed the duplicate Productivity `Open weather` action; the Home weather card remains the single weather launch action.
+- Fixed Notification Summary dependency on Home Screen Notifications.
+- Reconcile Calendar and Usage special permissions when returning from Android Settings.
+- Connected adaptive motion provider to the Activity root; reduced motion now applies immediately.
+- Disable continuous shimmer, sway, empty-state float, equalizer, parallax, and expensive screen transitions on constrained devices.
+- Pause long-running launcher UI animation and minute ticker while Activity is stopped.
+- Release decoded wallpaper bitmap when Activity stops and evict large wallpaper/tile cache on `TRIM_MEMORY_UI_HIDDEN`.
+- Added four adaptive motion policy unit tests and Productivity/device regression checks.

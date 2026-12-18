@@ -69,3 +69,28 @@ The instrumentation tests cover Home → Flower App Drawer → Back, the Home do
 ## Deep-audit verification boundary
 
 Source-level checks and pure unit-test additions are complete. The current environment has no usable Gradle 9.9.4 distribution and cannot resolve `services.gradle.org`; therefore unit tests, APK build, instrumentation tests, and physical-device/OEM behavior are **not verified here**. Mark each checklist item only after testing on the target device and recording Android version, model, and result.
+
+
+## Productivity duplicate-route / dependency regression checks
+
+- [ ] Confirm there is no separate Open weather row in Productivity; tap the Home weather card and verify it opens the forecast page.
+- [ ] Turn on Notification Summary while Home Screen Notifications is off; grant Notification Access and confirm both switches become enabled and summary appears when notifications exist.
+- [ ] Turn off Home Screen Notifications and confirm Notification Summary also turns off and notification counts/previews disappear.
+- [ ] Revoke Calendar permission in Android Settings; return to Productivity and confirm Calendar Preview turns off.
+- [ ] Revoke Usage Access; return to Productivity and confirm Usage Breaker turns off.
+- [ ] Confirm Hide Apps, Manage Widgets, Notification Access, and Open Calendar still reach their distinct destinations.
+
+## Adaptive motion / low-memory regression checks
+
+- [ ] Verify app starts with conservative motion, then selects efficient/balanced/performance after device profile read.
+- [ ] On a low-RAM device, confirm no wallpaper parallax sensor registration, no wallpaper drift, no flower shimmer/sway, no floating empty-state animation, and static media equalizer.
+- [ ] On a capable device, confirm performance-tier effects remain available when enabled by the user.
+- [ ] Toggle Reduce Motion while Home is visible; verify effects stop immediately without waiting for the 30-second device poll.
+- [ ] Background the launcher for more than 30 seconds; verify adaptive polling stops on `ON_STOP` and resumes on `ON_START`.
+- [ ] Repeat Home ↔ App Drawer ↔ Settings navigation 100 times; inspect heap / profiler for retained Activity, Composition, SensorEventListener, or coroutine jobs.
+- [ ] Run Macrobenchmark / FrameTimeline on a low-RAM device and record P50/P90 frame time, missed frames, CPU, and PSS.
+
+- [ ] Open the launcher and leave it in background; confirm minute clock ticker and infinite UI effects stop, then resume on foreground.
+- [ ] Trigger `TRIM_MEMORY_UI_HIDDEN` / background the launcher and verify wallpaper/tile bitmaps are released; return to Home and verify they reload without crash or stale image.
+
+- [ ] Verify wallpaper bitmap is released from Compose state on `ON_STOP`, then decoded again on `ON_START` without requiring a new wallpaper selection.

@@ -87,6 +87,7 @@ fun LauncherHome(
     onUnhideApp: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val motion = LocalAdaptiveMotion.current
     var showFirstRunTerms by rememberSaveable { mutableStateOf(!settings.termsAccepted) }
     val focusManager = LocalFocusManager.current
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
@@ -154,6 +155,10 @@ fun LauncherHome(
         targetState = screen,
         modifier = Modifier.fillMaxSize(),
         transitionSpec = {
+            if (motion.tier == "efficient" || motion.tier == "reduced") {
+                // Avoid scale/slide work on constrained devices; a short fade is cheaper and stable.
+                fadeIn(tween(100)) togetherWith fadeOut(tween(80))
+            } else {
             val forward = when {
                 initialState == Screen.Home && targetState == Screen.AllApps -> true
                 initialState == Screen.Home && targetState == Screen.Settings -> true
@@ -213,6 +218,7 @@ fun LauncherHome(
                 }
                 else -> fadeIn(tween(200)) togetherWith fadeOut(tween(160))
             }.using(SizeTransform(clip = false))
+            }
         },
         label = "launcher-screen"
     ) { current ->
