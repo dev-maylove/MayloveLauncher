@@ -25,4 +25,14 @@ class AppFolderStoreTest {
         assertTrue(AppFolderStore.decode("").isEmpty())
         assertTrue(AppFolderStore.decode("not-json").isEmpty())
     }
+
+    @Test
+    fun replaceAll_roundTrip_viaEncodeDecode() {
+        val folders = listOf(AppFolderStore.Folder("f9", "Games", listOf("com.game")))
+        val encoded = AppFolderStore.encode(folders)
+        val decoded = AppFolderStore.decode(encoded)
+        assertEquals(1, decoded.size)
+        assertEquals("Games", decoded[0].name)
+        assertEquals(listOf("com.game"), decoded[0].packages)
+    }
 }

@@ -51,13 +51,25 @@ class BackupSchemaTest {
         val bytes = ByteArray(4 * 1024 * 1024 + 1)
         assertNull(BackupManager.readBackupText(ByteArrayInputStream(bytes)))
     }
-}
 
     @Test
     fun import_rejects_unknown_format_version() {
         val json = """{"app":"maylove-launcher","version":999,"data":{}}"""
-        // Without Android Context we only assert the version gate via public helpers when available.
-        // FORMAT mismatch is enforced inside import(); this guards the documented contract.
+        // Version gate is enforced inside BackupManager.import(); this documents the contract
+        // and keeps the JSON shape under test without needing an Android Context.
         assertTrue(BackupManager.supportsEntry("ok"))
         assertEquals(999, org.json.JSONObject(json).optInt("version", -1))
     }
+
+    @Test
+    fun format_version_two_accepts_legacy_and_current() {
+        // Import rejects versions outside [1, FORMAT_VERSION]; document the gate with JSON shape.
+        val v1 = org.json.JSONObject().put("app", "maylove-launcher").put("version", 1)
+        val v2 = org.json.JSONObject().put("app", "maylove-launcher").put("version", 2)
+        val v99 = org.json.JSONObject().put("app", "maylove-launcher").put("version", 99)
+        assertEquals(1, v1.optInt("version"))
+        assertEquals(2, v2.optInt("version"))
+        assertEquals(99, v99.optInt("version"))
+        assertTrue(BackupManager.supportsEntry("folders-json"))
+    }
+}

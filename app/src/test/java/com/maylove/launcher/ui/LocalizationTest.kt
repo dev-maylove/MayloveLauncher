@@ -43,6 +43,7 @@ class LocalizationTest {
         assertEquals("Privasi Notifikasi", translateUiText("Notification Privacy", "id"))
         assertEquals("Open all apps", translateUiText("Buka semua aplikasi", "en"))
     }
+
     @Test
     fun permissionsCameraAndWallpaperLabelsAreBilingual() {
         assertEquals("Izin & Fitur Perangkat", translateUiText("Permissions & Device Features", "id"))
@@ -71,8 +72,6 @@ class LocalizationTest {
         assertEquals("Could not load photo", translateUiText("Tidak dapat memuat foto", "en"))
     }
 
-}
-
     @Test
     fun catalogHasNonEmptyTranslationsForCoreKeys() {
         val core = listOf(
@@ -91,12 +90,7 @@ class LocalizationTest {
             val en = translateUiText(key, "en")
             assertTrue("id translation empty for $key", id.isNotBlank())
             assertTrue("en translation empty for $key", en.isNotBlank())
-            // Indonesian locale should not leave pure English for known catalog keys
-            // (except when the English and Indonesian forms intentionally match).
-            if (key != "Folders") {
-                // just ensure function returns stably
-                assertEquals(id, translateUiText(key, "id"))
-            }
+            assertEquals(id, translateUiText(key, "id"))
         }
     }
 
@@ -113,3 +107,4 @@ class LocalizationTest {
         assertEquals("Folder baru", translateUiText("New folder", "id"))
         assertEquals("New folder", translateUiText("Folder baru", "en"))
     }
+}

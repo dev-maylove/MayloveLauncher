@@ -599,6 +599,13 @@ internal fun AdvancedPage(
             checked = settings.alignEnd,
             onChange = { settings.updateAlignEnd(it) }
         )
+        ToggleRow(
+            Icons.Outlined.AccessibilityNew,
+            "Reduce motion",
+            "Matikan parallax/animasi berat untuk perangkat lemah atau preferensi aksesibilitas",
+            checked = settings.reduceMotion,
+            onChange = { settings.updateReduceMotion(it) }
+        )
         TextSizeRow(settings)
 
         MenuRow(

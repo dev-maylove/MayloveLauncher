@@ -96,6 +96,11 @@ class AppFolderStore(context: Context) {
     fun folderIdForPackage(packageName: String): String? =
         listFolders().firstOrNull { packageName in it.packages }?.id
 
+    /** Replace the entire folder list (used by backup restore). */
+    fun replaceAll(folders: List<Folder>) {
+        persist(folders)
+    }
+
     private fun persist(folders: List<Folder>) {
         val encoded = encode(folders)
         runBlocking {

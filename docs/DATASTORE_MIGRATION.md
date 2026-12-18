@@ -4,24 +4,19 @@
 
 | Store | Backend | Notes |
 |-------|---------|-------|
-| `AppFolderStore` | **DataStore Preferences** | Migrated. Legacy SP key `app_folders_v1` is imported once then cleared. |
-| `LauncherSettings` | SharedPreferences | **Deferred** — large reactive surface (`mutableStateOf` + many keys). |
-| Favorites / hidden apps | SharedPreferences (`launcher_preferences`) | Deferred with LauncherSettings. |
-| BackupManager | SharedPreferences snapshot | Continues to export/import SP files until settings migrate. |
+| `AppFolderStore` | **DataStore Preferences** | Migrated + included in backup format v2. |
+| `SettingsDataStoreMirror` | DataStore Preferences | Phase-1 dual-write for `reduce_motion`, `app_language`, optional snapshot JSON. |
+| `LauncherSettings` | SharedPreferences (source of truth) | UI still reads SP; selected keys mirrored to DataStore. |
+| Favorites / hidden apps | SharedPreferences | Deferred. |
+| BackupManager | SP files + `app_folders` blob | Format version **2**; imports v1–v2. |
 
-## Why LauncherSettings is not fully migrated in this sprint
+## Backup format v2
 
-1. **Regression risk**: dozens of UI bindings read properties synchronously during composition.
-2. **API shape**: current class exposes mutable Compose state; DataStore is Flow-first.
-3. **Backup contract**: `BackupManager` reads named SP files; migrating without a dual-read layer can break restore.
+- `data.launcher_settings` / `data.launcher_preferences` — same as v1
+- `data.app_folders` — `{ "t":"s", "v":"<folders json>" }` from `AppFolderStore.encode`
 
-## Recommended phases
+## Next phases
 
-1. **Done**: Pilot DataStore on `AppFolderStore` (small JSON blob, isolated feature).
-2. **Next**: Introduce `SettingsRepository` that exposes `StateFlow` per section (theme, productivity, gestures).
-3. **Then**: Point `LauncherSettings` at the repository; keep SP dual-write for one release.
-4. **Finally**: Drop SP write path; update `BackupManager` to export DataStore snapshots.
-
-## Pilot API notes
-
-`AppFolderStore` still exposes synchronous `listFolders()` via short `runBlocking` so existing Compose call sites stay simple. Folder payloads are tiny; if this ever grows, switch All Apps to `collectAsState` on a folder Flow.
+1. Expand `SettingsDataStoreMirror` to all portable keys (dual-write).
+2. Point read path at DataStore with SP fallback.
+3. Drop SP writes after one stable release; update BackupManager accordingly.

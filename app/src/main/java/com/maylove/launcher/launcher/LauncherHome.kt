@@ -231,6 +231,9 @@ fun LauncherHome(
                     focusSearch = false
                     query = ""
                     screen = Screen.AllApps
+                },
+                onOpenSettings = {
+                    screen = Screen.Settings
                 }
             )
 

@@ -129,6 +129,9 @@ internal fun AllAppsScreen(
     var folders by remember { mutableStateOf(folderStore.listFolders()) }
     var openFolderId by remember { mutableStateOf<String?>(null) }
     var pendingAddPackage by remember { mutableStateOf<String?>(null) }
+    var pendingRenameFolderId by remember { mutableStateOf<String?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+    var folderMenuId by remember { mutableStateOf<String?>(null) }
     fun refreshFolders() { folders = folderStore.listFolders() }
     fun requestAddToFolder(packageName: String) {
         folders = folderStore.listFolders()
@@ -291,19 +294,31 @@ internal fun AllAppsScreen(
                 ) {
                     folders.forEach { folder ->
                         val selected = openFolderId == folder.id
+                        Box(Modifier.padding(end = 8.dp)) {
+                            Text(
+                                text = folder.name + " (${folder.packages.size})",
+                                color = if (selected) Color.White else Color(0xCCFFFFFF),
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) accent.copy(alpha = 0.55f) else Color(0x55301840))
+                                    .clickable {
+                                        openFolderId = if (selected) null else folder.id
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                            // Long-press opens rename/delete via combined clickable replacement:
+                        }
                         Text(
-                            text = folder.name,
-                            color = if (selected) Color.White else Color(0xCCFFFFFF),
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            text = "⋮",
+                            color = Color(0xFFBFE4FF),
+                            fontSize = 14.sp,
                             modifier = Modifier
-                                .padding(end = 8.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(if (selected) accent.copy(alpha = 0.55f) else Color(0x55301840))
-                                .clickable {
-                                    openFolderId = if (selected) null else folder.id
-                                }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .padding(end = 6.dp)
+                                .clip(CircleShape)
+                                .clickable { folderMenuId = folder.id }
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
                         )
                     }
                     Text(
@@ -357,10 +372,10 @@ internal fun AllAppsScreen(
                                     folders = folderStore.listFolders()
                                 },
                                 onAddToFolder = {
-                                    // Already in this folder — treat as remove for quick ungroup.
                                     folderStore.removeFromFolder(activeFolder.id, app.packageName)
                                     folders = folderStore.listFolders()
                                 },
+                                addToFolderLabel = com.maylove.launcher.ui.localizedUiText("Remove from folder"),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -525,6 +540,86 @@ internal fun AllAppsScreen(
             }
         }
 
+    }
+
+
+    folderMenuId?.let { fid ->
+        val folder = folders.firstOrNull { it.id == fid }
+        if (folder == null) {
+            folderMenuId = null
+        } else {
+            AlertDialog(
+                onDismissRequest = { folderMenuId = null },
+                title = { Text(folder.name) },
+                text = {
+                    Column {
+                        Text(
+                            com.maylove.launcher.ui.localizedUiText("Rename folder"),
+                            color = Color.White,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    pendingRenameFolderId = folder.id
+                                    renameDraft = folder.name
+                                    folderMenuId = null
+                                }
+                                .padding(vertical = 10.dp)
+                        )
+                        Text(
+                            com.maylove.launcher.ui.localizedUiText("Delete folder"),
+                            color = Color(0xFFFF8A80),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    folderStore.deleteFolder(folder.id)
+                                    if (openFolderId == folder.id) openFolderId = null
+                                    refreshFolders()
+                                    folderMenuId = null
+                                }
+                                .padding(vertical = 10.dp)
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { folderMenuId = null }) {
+                        Text(com.maylove.launcher.ui.localizedUiText("Back"))
+                    }
+                }
+            )
+        }
+    }
+
+    pendingRenameFolderId?.let { fid ->
+        AlertDialog(
+            onDismissRequest = { pendingRenameFolderId = null },
+            title = { Text(com.maylove.launcher.ui.localizedUiText("Folder name")) },
+            text = {
+                BasicTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it.take(32) },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0x55301840), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        folderStore.renameFolder(fid, renameDraft)
+                        refreshFolders()
+                        pendingRenameFolderId = null
+                    }
+                ) { Text(com.maylove.launcher.ui.localizedUiText("Apply theme").let { "OK" }) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRenameFolderId = null }) {
+                    Text(com.maylove.launcher.ui.localizedUiText("Back"))
+                }
+            }
+        )
     }
 
     // Folder picker: long-press → Tambah ke folder from flower or search grid.

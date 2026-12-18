@@ -973,6 +973,7 @@ internal fun FlowerAppIcon(
     onToggleFavorite: () -> Unit,
     onHide: (() -> Unit)?,
     onAddToFolder: (() -> Unit)? = null,
+    addToFolderLabel: String = "Tambah ke folder",
     modifier: Modifier = Modifier,
     onMove: ((Int) -> Unit)? = null,
     /** True bila tile Favorit dapat dipindahkan dengan tekan-lama. */
@@ -1106,7 +1107,7 @@ internal fun FlowerAppIcon(
             }
             if (onAddToFolder != null) {
                 DropdownMenuItem(
-                    text = { Text("Tambah ke folder") },
+                    text = { Text(addToFolderLabel) },
                     onClick = { menuOpen = false; onAddToFolder() }
                 )
             }

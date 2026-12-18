@@ -77,7 +77,8 @@ internal fun HomeScreen(
     onOpenNotification: (String) -> Unit,
     onDismissNotification: (String) -> Unit,
     onLaunch: (String) -> Unit,
-    onOpenAllApps: () -> Unit
+    onOpenAllApps: () -> Unit,
+    onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val now = rememberNowMillis()
@@ -148,7 +149,7 @@ internal fun HomeScreen(
             .fillMaxSize()
             .testTag("home-gesture-surface")
             .semantics {
-                contentDescription = "Home. Double-tap or swipe up for apps. Long-press for apps."
+                contentDescription = "Home. Swipe up for apps. Swipe down for settings. Double-tap or long-press for apps."
             }
             // Dipasang pada induk: area daftar tidak lagi menelan gestur, sedangkan
             // ikon, tombol, dan widget tetap diutamakan karena mengonsumsi sentuhannya sendiri.
@@ -169,9 +170,10 @@ internal fun HomeScreen(
                         totalDrag += dragAmount
                     },
                     onDragEnd = {
-                        // Swipe up (negative Y in Compose) opens the app drawer.
-                        if (totalDrag < -80f) {
-                            latestOpenAllApps()
+                        // Swipe up (negative Y) → apps; swipe down (positive Y) → settings.
+                        when {
+                            totalDrag < -80f -> latestOpenAllApps()
+                            totalDrag > 80f -> latestOpenSettings()
                         }
                     }
                 )

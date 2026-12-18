@@ -13,7 +13,9 @@ import org.json.JSONObject
  */
 object BackupManager {
     private const val APP_ID = "maylove-launcher"
-    private const val FORMAT_VERSION = 1
+    private const val FORMAT_VERSION = 2
+    /** Oldest backup format still accepted on import. */
+    private const val MIN_SUPPORTED_VERSION = 1
     private const val MAX_BACKUP_BYTES = 4 * 1024 * 1024
     private const val MAX_ENTRIES = 5_000
     private const val MAX_KEY_LENGTH = 256
@@ -63,6 +65,19 @@ object BackupManager {
             }
             data.put(name, file)
         }
+        // App folders live in DataStore; include a portable JSON snapshot.
+        runCatching {
+            val foldersJson = com.maylove.launcher.apps.AppFolderStore.encode(
+                com.maylove.launcher.apps.AppFolderStore(context).listFolders()
+            )
+            data.put(
+                "app_folders",
+                JSONObject()
+                    .put("t", "s")
+                    .put("v", foldersJson)
+            )
+        }
+
         val result = JSONObject()
             .put("app", APP_ID)
             .put("version", FORMAT_VERSION)
@@ -119,11 +134,17 @@ object BackupManager {
 
         val ops = mutableListOf<Op>()
         val presentFiles = mutableSetOf<String>()
+        var foldersPayload: String? = null
         try {
             val root = JSONObject(text)
             if (root.optString("app") != APP_ID) return false
-            if (root.optInt("version", -1) != FORMAT_VERSION) return false
+            val version = root.optInt("version", -1)
+            if (version < MIN_SUPPORTED_VERSION || version > FORMAT_VERSION) return false
             val data = root.getJSONObject("data")
+            if (data.has("app_folders")) {
+                val entry = data.optJSONObject("app_folders")
+                foldersPayload = entry?.optString("v")
+            }
 
             for (name in FILES) {
                 if (!data.has(name)) continue
@@ -189,6 +210,11 @@ object BackupManager {
                     if (op.file == name) putValue(edit, op.key, op.value)
                 }
                 if (!edit.commit()) throw IllegalStateException("Gagal menyimpan preferensi $name")
+            }
+            // Restore app folders snapshot when present (format v2+; ignored on v1 backups).
+            foldersPayload?.let { raw ->
+                val folders = com.maylove.launcher.apps.AppFolderStore.decode(raw)
+                com.maylove.launcher.apps.AppFolderStore(context).replaceAll(folders)
             }
             return true
         } catch (_: Exception) {

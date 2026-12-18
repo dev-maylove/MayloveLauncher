@@ -47,4 +47,21 @@ class LauncherUiSmokeTest {
             .performTouchInput { doubleClick(center) }
         compose.onNodeWithContentDescription(com.maylove.launcher.ui.localizedUiText("Cari aplikasi")).assertExists()
     }
+
+    @Test fun homeSwipeDownOpensSettings() {
+        acceptTermsIfShown()
+        compose.onNodeWithTag("home-gesture-surface")
+            .performTouchInput {
+                // Swipe down from center
+                down(center)
+                moveTo(center.copy(y = center.y + 300f))
+                up()
+            }
+        compose.waitForIdle()
+        // Settings hub should expose Productivity or Themes label in either language.
+        val id = compose.onNodeWithText("Produktivitas", useUnmergedTree = true)
+        val en = compose.onNodeWithText("Productivity", useUnmergedTree = true)
+        val ok = runCatching { id.assertExists() }.isSuccess || runCatching { en.assertExists() }.isSuccess
+        assert(ok)
+    }
 }

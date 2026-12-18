@@ -1,3 +1,33 @@
+## Update — Sprint: backup folders, folder UX, dual-write, gestures
+
+### Data integrity
+- Backup format **v2**: exports/restores app folders from DataStore.
+- Import accepts format versions **1–2**.
+- `AppFolderStore.replaceAll()` for restore.
+
+### Folder UX
+- Chip shows app count; ⋮ menu for rename/delete.
+- Menu label **Hapus dari folder** when viewing folder contents.
+- Picker from flower/search unchanged.
+
+### Settings / a11y / gestures
+- **Reduce motion** also in Advanced → Tampilan.
+- Home: swipe **down** opens Settings; swipe up opens apps (TalkBack copy updated).
+- `SettingsDataStoreMirror` dual-writes language + reduce motion.
+
+### Tests
+- BackupSchemaTest documents v2.
+- Instrumentation smoke: swipe-down → Settings labels.
+- detect-errors still clean (51 Kotlin files).
+
+## Update — CI static error detection
+
+- Added `scripts/detect-errors.py` and run it in both CI jobs before Gradle.
+- Detects orphan `@Test` methods outside a class (JUnit `InvalidTestClassError`),
+  forbidden hidden API constants (`Settings.Secure.ENABLED_NOTIFICATION_LISTENERS`),
+  unbalanced braces, and duplicate package/class declarations.
+- Emits GitHub Actions `::error::` annotations so failures are visible in the Checks UI.
+
 ## Update — 18 Dec 2026 (CEO sprint: folders, DataStore pilot, split, weather)
 
 ### Product decisions

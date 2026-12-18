@@ -12,7 +12,8 @@ import java.util.Locale
 
 /** Preferensi launcher; state Compose agar UI reaktif. */
 class LauncherSettings(context: Context) {
-    private val prefs = context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)
 
     // Bahasa antarmuka aplikasi: "en" atau "id".
     var appLanguage by mutableStateOf(
@@ -26,6 +27,7 @@ class LauncherSettings(context: Context) {
         appLanguage = if (value == "id") "id" else "en"
         AppLocale.current = appLanguage
         prefs.edit().putString(KEY_APP_LANGUAGE, appLanguage).apply()
+        SettingsDataStoreMirror.mirrorAppLanguage(appContext, appLanguage)
     }
 
     // Terms acceptance is versioned so material Terms updates can request consent again.
@@ -168,6 +170,7 @@ class LauncherSettings(context: Context) {
     fun updateReduceMotion(v: Boolean) {
         reduceMotion = v
         prefs.edit().putBoolean(KEY_REDUCE_MOTION, v).apply()
+        SettingsDataStoreMirror.mirrorReduceMotion(appContext, v)
         if (v) {
             // Keep heavy effects off when the user asks for reduced motion.
             wallpaperParallax = false
