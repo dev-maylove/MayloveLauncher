@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.graphics.Paint
 import android.net.Uri
 import java.io.File
@@ -83,6 +85,83 @@ internal object WallpaperImageStore {
         return w to h
     }
 
+
+    /** Read EXIF orientation tag from a content/file URI. Defaults to NORMAL. */
+    internal fun readExifOrientation(context: Context, uri: Uri): Int {
+        return runCatching {
+            when (uri.scheme) {
+                "file" -> ExifInterface(uri.path ?: return ExifInterface.ORIENTATION_NORMAL)
+                    .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                else -> context.contentResolver.openInputStream(uri)?.use { stream ->
+                    ExifInterface(stream)
+                        .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                } ?: ExifInterface.ORIENTATION_NORMAL
+            }
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    }
+
+    /** Apply EXIF orientation so the bitmap matches what the user saw in the camera/gallery. */
+    internal fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        if (orientation == ExifInterface.ORIENTATION_NORMAL ||
+            orientation == ExifInterface.ORIENTATION_UNDEFINED
+        ) return bitmap
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                matrix.setRotate(180f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.setRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.setRotate(-90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            else -> return bitmap
+        }
+        return runCatching {
+            val oriented = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            if (oriented !== bitmap) bitmap.recycle()
+            oriented
+        }.getOrDefault(bitmap)
+    }
+
+    /**
+     * Decode a URI to a bitmap that respects EXIF orientation and is bounded by [maxEdge]
+     * on the longest side after orientation is applied.
+     */
+    internal fun decodeOrientedBitmap(context: Context, uri: Uri, maxEdge: Int = 4096): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        when (uri.scheme) {
+            "file" -> BitmapFactory.decodeFile(uri.path, bounds)
+            else -> context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val orientation = readExifOrientation(context, uri)
+        val swap = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
+            orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
+            orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
+            orientation == ExifInterface.ORIENTATION_TRANSVERSE
+        val reqW = if (swap) maxEdge else maxEdge
+        val reqH = if (swap) maxEdge else maxEdge
+        val sample = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqW, reqH)
+        val decoded = when (uri.scheme) {
+            "file" -> BitmapFactory.decodeFile(uri.path, sharpDecodeOptions(sample))
+            else -> context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, sharpDecodeOptions(sample))
+            }
+        } ?: return null
+        return applyExifOrientation(decoded, orientation)
+    }
+
     fun persist(context: Context, uri: Uri): Uri? {
         try {
             context.contentResolver.takePersistableUriPermission(
@@ -120,9 +199,12 @@ internal object WallpaperImageStore {
         val reqW = metrics.widthPixels.coerceAtLeast(1) * 2
         val reqH = metrics.heightPixels.coerceAtLeast(1) * 2
         val sample = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqW, reqH)
-        val bitmap = context.contentResolver.openInputStream(uri)?.use {
+        val decoded = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, sharpDecodeOptions(sample))
         } ?: return null
+        // Honour camera/gallery EXIF so pan/zoom crop matches what the user previewed.
+        val orientation = readExifOrientation(context, uri)
+        val bitmap = applyExifOrientation(decoded, orientation)
 
         val outWidth = metrics.widthPixels.coerceAtLeast(1)
         val outHeight = metrics.heightPixels.coerceAtLeast(1)

@@ -6,7 +6,6 @@ import java.io.FileOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WallpaperImageStoreTest {
@@ -50,7 +49,6 @@ class WallpaperImageStoreTest {
             file.delete()
         }
     }
-}
 
     @Test
     fun sampleSizeKeepsRequestedResolutionWhenSourceIsLarge() {
@@ -71,3 +69,4 @@ class WallpaperImageStoreTest {
         val sample = WallpaperImageStore.calculateInSampleSize(20000, 2000, 1080, 2400)
         assertTrue("sample $sample should keep width <= 4096", 20000 / sample <= 4096)
     }
+}

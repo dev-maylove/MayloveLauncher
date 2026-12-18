@@ -84,6 +84,15 @@ class MainActivity : ComponentActivity() {
         if (result.resultCode == Activity.RESULT_OK) configureOrCommit(id) else discardPendingWidget()
     }
 
+    /** Replaces deprecated onActivityResult for app-widget configure flows. */
+    private val configureWidgetResult = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val id = pendingWidgetId
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return@registerForActivityResult
+        if (result.resultCode == Activity.RESULT_OK) commitWidget(id) else discardPendingWidget()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Home selalu gelap: ikon system bar putih di atas wallpaper.
@@ -283,20 +292,16 @@ class MainActivity : ComponentActivity() {
             return
         }
         try {
-            // API host menangani izin untuk activity konfigurasi yang tidak diekspor.
-            widgetHost.startAppWidgetConfigureActivityForResult(this, id, 0, REQUEST_CONFIGURE_WIDGET, null)
-        } catch (e: Exception) {
+            // Activity Result API (no deprecated onActivityResult). Host still manages
+            // bind permissions; we launch the configure component directly.
+            val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                component = info.configure
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            }
+            configureWidgetResult.launch(configure)
+        } catch (_: Exception) {
             discardPendingWidget()
         }
-    }
-
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_CONFIGURE_WIDGET) return
-        val id = pendingWidgetId
-        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
-        if (resultCode == Activity.RESULT_OK) commitWidget(id) else discardPendingWidget()
     }
 
     private fun commitWidget(id: Int) {
@@ -326,7 +331,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val REQUEST_CONFIGURE_WIDGET = 0x4D41
         const val KEY_PENDING_WIDGET = "pending_widget_id"
     }
 }

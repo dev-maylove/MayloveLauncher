@@ -82,7 +82,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -388,7 +388,7 @@ internal fun MainSettingsPage(
         NavSectionLabel("SUPPORT")
         NavCard {
             NavItem(
-                icon = Icons.Outlined.HelpOutline,
+                icon = Icons.AutoMirrored.Outlined.HelpOutline,
                 title = "Help & Feedback",
                 subtitle = "Guides, bugs, and support",
                 onClick = { onOpen(SettingsPage.Help) }

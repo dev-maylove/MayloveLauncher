@@ -17,6 +17,8 @@ import com.maylove.launcher.backup.BackupManager
 import com.maylove.launcher.apps.AppInfo
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,7 +85,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -215,7 +217,7 @@ internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
         )
 
         MenuRow(
-            Icons.Outlined.HelpOutline,
+            Icons.AutoMirrored.Outlined.HelpOutline,
             "Help Page",
             "Panduan fitur, izin yang diminta, dan pemecahan masalah",
             onClick = onOpenGuide
@@ -466,17 +468,27 @@ internal fun AdvancedPage(
     var showOwnerNameDialog by remember { mutableStateOf(false) }
     var ownerNameDraft by remember(settings.ownerName) { mutableStateOf(settings.ownerName) }
     var capturedPhoto by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var cameraCaptureUri by remember { mutableStateOf<Uri?>(null) }
     var bluetoothDialog by remember { mutableStateOf<String?>(null) }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
-        if (bitmap != null) capturedPhoto = bitmap
-        else Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Kamera dibatalkan atau tidak tersedia"), Toast.LENGTH_SHORT).show()
+    // Full-resolution capture via system camera (TakePicture), not the thumbnail-only preview API.
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val uri = cameraCaptureUri
+        if (success && uri != null) {
+            val bitmap = runCatching {
+                WallpaperImageStore.decodeOrientedBitmap(context, uri, maxEdge = 4096)
+            }.getOrNull()
+            if (bitmap != null) capturedPhoto = bitmap
+            else Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Kamera dibatalkan atau tidak tersedia"), Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Kamera dibatalkan atau tidak tersedia"), Toast.LENGTH_SHORT).show()
+        }
     }
     val cameraSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { uri ->
         val photo = capturedPhoto
         if (uri != null && photo != null) {
             val saved = runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { output ->
-                    photo.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, output)
+                    photo.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, output)
                 } == true
             }.getOrDefault(false)
             Toast.makeText(
@@ -517,8 +529,19 @@ internal fun AdvancedPage(
 
         SectionHeader("Permissions & Device Features")
         MenuRow(Icons.Outlined.CameraAlt, "Camera", "Ambil foto menggunakan aplikasi kamera perangkat") {
-            try { cameraLauncher.launch(null) }
-            catch (_: Exception) { Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi kamera tidak tersedia"), Toast.LENGTH_SHORT).show() }
+            try {
+                val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                val file = File(dir, "capture-${System.currentTimeMillis()}.jpg")
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    context.packageName + ".fileprovider",
+                    file
+                )
+                cameraCaptureUri = uri
+                cameraLauncher.launch(uri)
+            } catch (_: Exception) {
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi kamera tidak tersedia"), Toast.LENGTH_SHORT).show()
+            }
         }
         MenuRow(Icons.Outlined.Mic, "Voice Input", "Ucapkan kata atau perintah melalui pengenal suara Android") {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

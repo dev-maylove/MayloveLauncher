@@ -82,7 +82,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -749,7 +749,7 @@ internal fun CommunityThemesPage(settings: LauncherSettings, onBack: () -> Unit,
                     ).show()
                 }
             }
-            CommunityCard(Icons.Outlined.HelpOutline, "Need Help?", "Panduan menggunakan MaYlove Launcher", onOpenGuide)
+            CommunityCard(Icons.AutoMirrored.Outlined.HelpOutline, "Need Help?", "Panduan menggunakan MaYlove Launcher", onOpenGuide)
         }
     }
 }
@@ -1209,19 +1209,14 @@ private fun WallpaperPhotoEditorDialog(
     val bitmapResult by androidx.compose.runtime.produceState<Result<android.graphics.Bitmap?>?>(null, uriText) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(Uri.parse(uriText))?.use {
-                    BitmapFactory.decodeStream(it, null, bounds)
-                }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-                // Editor preview: match ~2× screen so pan/zoom preview matches final crop sharpness.
+                // EXIF-aware decode keeps editor orientation consistent with final crop.
+                val uri = Uri.parse(uriText)
                 val (reqW, reqH) = WallpaperImageStore.screenRequestSize(context, qualityFactor = 2f)
-                val sample = WallpaperImageStore.calculateInSampleSize(
-                    bounds.outWidth, bounds.outHeight, reqW, reqH
+                WallpaperImageStore.decodeOrientedBitmap(
+                    context,
+                    uri,
+                    maxEdge = maxOf(reqW, reqH)
                 )
-                context.contentResolver.openInputStream(Uri.parse(uriText))?.use {
-                    BitmapFactory.decodeStream(it, null, WallpaperImageStore.sharpDecodeOptions(sample))
-                }
             }
         }
     }
