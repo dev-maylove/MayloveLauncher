@@ -600,7 +600,7 @@ internal fun AdvancedPage(
             onChange = { settings.updateAlignEnd(it) }
         )
         ToggleRow(
-            Icons.Outlined.AccessibilityNew,
+            Icons.Outlined.Visibility,
             "Reduce motion",
             "Matikan parallax/animasi berat untuk perangkat lemah atau preferensi aksesibilitas",
             checked = settings.reduceMotion,

@@ -143,6 +143,7 @@ internal fun HomeScreen(
     }
 
     val latestOpenAllApps by rememberUpdatedState(onOpenAllApps)
+    val latestOpenSettings by rememberUpdatedState(onOpenSettings)
 
     Box(
         Modifier
