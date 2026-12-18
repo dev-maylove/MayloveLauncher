@@ -577,7 +577,8 @@ fun translateUiText(source: String, language: String): String {
         if (source.startsWith("Versi ")) return source.replaceFirst("Versi ", "Version ")
         if (source == "Selamat pagi") return "Good morning"
         if (source == "Selamat siang") return "Good afternoon"
-        if (source == "Selamat sore" || source == "Selamat malam") return "Good evening"
+        if (source == "Selamat sore") return "Good evening"
+        if (source == "Selamat malam") return "Good night"
         if (source == "Seharian") return "All day"
         if (source == "(Tanpa judul)") return "(Untitled)"
         if (source.startsWith("Tema ") && source.endsWith(" diterapkan")) {

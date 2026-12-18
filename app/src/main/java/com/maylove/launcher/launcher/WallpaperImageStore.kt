@@ -53,7 +53,10 @@ internal object WallpaperImageStore {
         }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (sample < 16 && (bounds.outWidth / sample > 4096 || bounds.outHeight / sample > 4096)) sample *= 2
+        // Bound decoded source dimensions even for panoramas/very high-resolution photos.
+        while (sample < 1024 &&
+            (bounds.outWidth / sample > 4096 || bounds.outHeight / sample > 4096)
+        ) sample *= 2
         val source = BitmapFactory.Options().apply { inSampleSize = sample }
         val bitmap = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, source)
@@ -63,6 +66,7 @@ internal object WallpaperImageStore {
         val outWidth = metrics.widthPixels.coerceAtLeast(1)
         val outHeight = metrics.heightPixels.coerceAtLeast(1)
         val output = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+        var temporaryFile: File? = null
         return try {
             val canvas = Canvas(output)
             canvas.drawColor(android.graphics.Color.BLACK)
@@ -79,6 +83,7 @@ internal object WallpaperImageStore {
             if (!directory.exists() && !directory.mkdirs()) return null
             val target = File(directory, "wallpaper-crop-${System.currentTimeMillis()}.jpg")
             val temporary = File(directory, "${target.name}.part")
+            temporaryFile = temporary
             FileOutputStream(temporary).use { stream ->
                 if (!output.compress(Bitmap.CompressFormat.JPEG, 94, stream)) return null
                 stream.fd.sync()
@@ -88,6 +93,8 @@ internal object WallpaperImageStore {
         } catch (_: Exception) {
             null
         } finally {
+            // Remove an incomplete .part file after encode/rename failures.
+            temporaryFile?.delete()
             bitmap.recycle()
             output.recycle()
         }

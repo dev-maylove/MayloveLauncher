@@ -200,3 +200,19 @@
 - Fixed custom wallpaper loading for app-private `file://` URIs created by the crop-and-save flow. Previously the background loader attempted to read those file URIs only through `ContentResolver`, which can fail and cause the default wallpaper to remain visible.
 - Fixed the custom-photo apply sequence: it previously called `updateWallpaperPreset(-1)` immediately after `updateWallpaperUri(stored)`, which cleared the saved photo URI. The custom photo now remains selected and persists across launcher restarts.
 - Added a save action to the camera result preview. The captured image can be exported with Android's document picker, without requesting broad storage access.
+
+
+## 1.5.2 — Audit fixes
+
+- Expanded bilingual coverage for widget dialogs, app context actions, and advanced settings; added localization regression tests.
+- Wallpaper photo editor now distinguishes loading from decode failure instead of showing an endless loading state for invalid or inaccessible image URIs.
+- Bounded high-resolution image sampling and clean up incomplete temporary wallpaper files after failed saves.
+- Added `AUDIT_REPORT.md` with verified findings, test limitations, and prioritized recommendations.
+
+## Merged release: AAF hardening + audited wallpaper + premium Favorite
+
+- Merged the AAF null-safe Android service lookups in `AdaptiveMotionEngine` and `QuickLock`.
+- Merged the AAF distinction between the Indonesian evening greetings: `Selamat sore` → `Good evening` and `Selamat malam` → `Good night`, including Android string resources.
+- Kept the audited wallpaper decode failure state, bounded bitmap sampling, and cleanup of incomplete temporary files.
+- Retained the bilingual regression tests for widget/app dialogs and wallpaper decode failures.
+- Upgraded the Favorite `MaYLoVE` reveal with a cached text paint/gradient, restrained layered glow, gradient fill, light outline, and responsive text fitting. The existing four-second timeline and non-interactive overlay are preserved.

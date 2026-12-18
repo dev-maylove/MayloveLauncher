@@ -78,7 +78,8 @@ internal fun loadNextEvent(context: Context, now: Long): AgendaEvent? {
         )?.use { cursor ->
             if (cursor.moveToFirst()) {
                 AgendaEvent(
-                    title = cursor.getString(0)?.takeIf { it.isNotBlank() } ?: "(Tanpa judul)",
+                    title = cursor.getString(0)?.takeIf { it.isNotBlank() }
+                        ?: com.maylove.launcher.ui.localizedUiText("(Tanpa judul)"),
                     begin = cursor.getLong(1),
                     allDay = cursor.getInt(2) == 1
                 )

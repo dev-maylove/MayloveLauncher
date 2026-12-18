@@ -84,8 +84,10 @@ fun ProvideAdaptiveMotion(content: @Composable () -> Unit) {
 }
 
 private fun readMotionProfile(context: Context): AdaptiveMotionProfile {
-    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val activityManager = context.getSystemService(ActivityManager::class.java)
+        ?: return AdaptiveMotionProfile("efficient", 0.68f, 760f, false, false, 0f, 0.35f)
+    val powerManager = context.getSystemService(PowerManager::class.java)
+        ?: return AdaptiveMotionProfile("efficient", 0.68f, 760f, false, false, 0f, 0.35f)
     val memory = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
     val cores = Runtime.getRuntime().availableProcessors()
     val memoryClassMb = activityManager.memoryClass

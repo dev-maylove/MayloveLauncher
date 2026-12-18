@@ -52,4 +52,22 @@ class LocalizationTest {
         assertEquals("Choose a photo from Gallery", translateUiText("Pilih foto dari galeri", "en"))
     }
 
+    @Test
+    fun secondaryDialogsAndWidgetLabelsAreBilingual() {
+        assertEquals("Pilih widget", translateUiText("Choose widget", "id"))
+        assertEquals("Choose widget", translateUiText("Pilih widget", "en"))
+        assertEquals("Sembunyikan dari daftar", translateUiText("Hide from list", "id"))
+        assertEquals("Hide from list", translateUiText("Sembunyikan dari daftar", "en"))
+        assertEquals("Nama pemilik perangkat", translateUiText("Device owner name", "id"))
+        assertEquals("Device owner name", translateUiText("Nama pemilik perangkat", "en"))
+        assertEquals("Mulai dengan favoritmu", translateUiText("Start with your favorites", "id"))
+        assertEquals("Start with your favorites", translateUiText("Mulai dengan favoritmu", "en"))
+    }
+
+    @Test
+    fun wallpaperDecodeFailureMessageIsBilingual() {
+        assertEquals("Tidak dapat memuat foto", translateUiText("Could not load photo", "id"))
+        assertEquals("Could not load photo", translateUiText("Tidak dapat memuat foto", "en"))
+    }
+
 }

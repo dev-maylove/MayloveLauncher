@@ -12,8 +12,9 @@ class LockAdminReceiver : DeviceAdminReceiver()
 object QuickLock {
     private fun component(context: Context) = ComponentName(context, LockAdminReceiver::class.java)
 
-    private fun manager(context: Context) =
-        context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    private fun manager(context: Context): DevicePolicyManager =
+        context.getSystemService(DevicePolicyManager::class.java)
+            ?: error("DevicePolicyManager unavailable")
 
     fun isAdminActive(context: Context): Boolean = manager(context).isAdminActive(component(context))
 

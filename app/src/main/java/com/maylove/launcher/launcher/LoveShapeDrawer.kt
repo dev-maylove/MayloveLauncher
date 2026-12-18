@@ -327,36 +327,87 @@ internal fun LoveShapeDrawer(
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center
         )
-        // Brand reveal: the butterflies are replaced by a large glowing MaYLoVE wordmark.
-        // This Canvas remains non-interactive, so launcher gestures pass through unchanged.
+        // Premium brand reveal: cached paints/shaders avoid allocating a Paint and
+        // LinearGradient on every animation frame. The overlay is draw-only and
+        // deliberately has no pointer input, so launcher gestures remain available.
         if (favoriteIntroRunning) {
-            Canvas(Modifier.fillMaxSize()) {
-                val t = favoriteIntroProgress.value
-                val visibility = when {
-                    t < 0.08f -> (t / 0.08f)
-                    t < 0.58f -> 1f
-                    else -> (1f - (t - 0.58f) / 0.20f).coerceIn(0f, 1f)
-                }
-                val entrance = (t / 0.18f).coerceIn(0f, 1f)
-                val pulse = 1f + 0.035f * sin(t * 2f * PI.toFloat())
-                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    textSize = size.width * 0.185f * pulse
-                    typeface = android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.BOLD)
-                    alpha = (255f * visibility).toInt().coerceIn(0, 255)
-                    setShadowLayer(size.minDimension * 0.075f, 0f, 0f, android.graphics.Color.argb(210, 83, 190, 255))
-                    shader = android.graphics.LinearGradient(
-                        size.width * 0.20f, 0f, size.width * 0.80f, 0f,
-                        intArrayOf(android.graphics.Color.rgb(110, 225, 255), android.graphics.Color.rgb(190, 145, 255), android.graphics.Color.rgb(255, 170, 225)),
-                        null, android.graphics.Shader.TileMode.CLAMP
-                    )
-                }
-                val baseline = size.height * 0.46f + (1f - entrance) * size.height * 0.045f
-                drawContext.canvas.nativeCanvas.save()
-                drawContext.canvas.nativeCanvas.scale(0.88f + 0.12f * entrance, 0.88f + 0.12f * entrance, size.width / 2f, baseline)
-                drawContext.canvas.nativeCanvas.drawText("MaYLoVE", size.width / 2f, baseline, paint)
-                drawContext.canvas.nativeCanvas.restore()
-            }
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val text = "MaYLoVE"
+                        val typeface = android.graphics.Typeface.create(
+                            "sans-serif-rounded", android.graphics.Typeface.BOLD
+                        )
+                        val textSize = min(size.width * 0.158f, size.height * 0.105f)
+                        val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            this.textSize = textSize
+                            this.typeface = typeface
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            shader = android.graphics.LinearGradient(
+                                0f, -textSize * 0.55f, size.width, textSize * 0.55f,
+                                intArrayOf(
+                                    android.graphics.Color.rgb(133, 232, 255),
+                                    android.graphics.Color.rgb(192, 166, 255),
+                                    android.graphics.Color.rgb(255, 190, 225)
+                                ), null, android.graphics.Shader.TileMode.CLAMP
+                            )
+                        }
+                        val outlinePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            this.textSize = textSize
+                            this.typeface = typeface
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeJoin = android.graphics.Paint.Join.ROUND
+                            strokeWidth = textSize * 0.025f
+                            color = android.graphics.Color.WHITE
+                        }
+                        val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            this.textSize = textSize
+                            this.typeface = typeface
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeWidth = textSize * 0.12f
+                            color = android.graphics.Color.rgb(116, 202, 255)
+                            setShadowLayer(textSize * 0.32f, 0f, 0f, android.graphics.Color.rgb(104, 145, 255))
+                        }
+                        onDrawBehind {
+                            val t = favoriteIntroProgress.value
+                            val visibility = when {
+                                t < 0.09f -> (t / 0.09f)
+                                t < 0.56f -> 1f
+                                else -> (1f - (t - 0.56f) / 0.24f).coerceIn(0f, 1f)
+                            }
+                            val entrance = (t / 0.20f).coerceIn(0f, 1f)
+                            val easedEntrance = 1f - (1f - entrance) * (1f - entrance)
+                            val pulse = 1f + 0.012f * sin(t * 2f * PI.toFloat())
+                            val baseline = size.height * 0.465f + (1f - easedEntrance) * size.height * 0.035f
+                            val measuredWidth = fillPaint.measureText(text).coerceAtLeast(1f)
+                            val fitScale = (size.width * 0.90f / measuredWidth).coerceAtMost(1f)
+                            val scale = (0.90f + 0.10f * easedEntrance) * pulse * fitScale
+                            val alpha = (255f * visibility).toInt().coerceIn(0, 255)
+
+                            // Three restrained light points give the wordmark depth without
+                            // reintroducing the old butterfly particle workload.
+                            val center = Offset(size.width * 0.5f, baseline - textSize * 0.42f)
+                            val haloAlpha = (visibility * 0.10f).coerceIn(0f, 0.10f)
+                            drawCircle(Color(0xFF80CFFF).copy(alpha = haloAlpha), size.width * 0.22f, center)
+                            drawCircle(Color(0xFFC69BFF).copy(alpha = haloAlpha * 0.65f), size.width * 0.13f,
+                                Offset(center.x + size.width * 0.12f, center.y + textSize * 0.12f))
+
+                            fillPaint.alpha = alpha
+                            outlinePaint.alpha = (alpha * 0.72f).toInt()
+                            glowPaint.alpha = (alpha * 0.48f).toInt()
+                            val native = drawContext.canvas.nativeCanvas
+                            native.save()
+                            native.scale(scale, scale, size.width / 2f, baseline)
+                            native.drawText(text, size.width / 2f, baseline, glowPaint)
+                            native.drawText(text, size.width / 2f, baseline, outlinePaint)
+                            native.drawText(text, size.width / 2f, baseline, fillPaint)
+                            native.restore()
+                        }
+                    }
+            )
         }
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)

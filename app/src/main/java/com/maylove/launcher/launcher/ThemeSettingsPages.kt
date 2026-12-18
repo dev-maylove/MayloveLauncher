@@ -1204,19 +1204,28 @@ private fun WallpaperPhotoEditorDialog(
     onApply: (Float, Float, Float, IntSize) -> Unit
 ) {
     val context = LocalContext.current
-    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, uriText) {
+    // Keep loading and decode failure distinct: a broken/provider-revoked URI must
+    // not leave the editor showing an endless "Loading photo…" state.
+    val bitmapResult by androidx.compose.runtime.produceState<Result<android.graphics.Bitmap?>?>(null, uriText) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                context.contentResolver.openInputStream(Uri.parse(uriText))?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
                 var sample = 1
-                while (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 3600) sample *= 2
+                while (sample < 1024 &&
+                    (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 3600)
+                ) sample *= 2
                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it, null, opts) }
-            }.getOrNull()
+                context.contentResolver.openInputStream(Uri.parse(uriText))?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                }
+            }
         }
     }
+    val bitmap = bitmapResult?.getOrNull()
     var scale by remember(uriText) { mutableStateOf(1f) }
     var offsetX by remember(uriText) { mutableStateOf(0f) }
     var offsetY by remember(uriText) { mutableStateOf(0f) }
@@ -1259,7 +1268,10 @@ private fun WallpaperPhotoEditorDialog(
                 )
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Memuat foto…", color = Color.White)
+                    Text(
+                        if (bitmapResult == null) "Memuat foto…" else "Tidak dapat memuat foto",
+                        color = Color.White
+                    )
                 }
             }
             // Soft scrims keep controls readable without shrinking the wallpaper preview.
