@@ -138,6 +138,9 @@ import com.maylove.launcher.BuildConfig
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.LegalDocuments
 import com.maylove.launcher.notifications.LauncherNotificationListener
+import com.maylove.launcher.notifications.NotificationAccess
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ProductivityPage(
@@ -161,8 +164,7 @@ internal fun ProductivityPage(
     // Notification Listener is special access, not a runtime permission. Android may
     // block it as a restricted setting for sideloaded apps. Guide the user through
     // App Info first, then the system Notification Access screen; never bypass either gate.
-    fun hasNotificationAccess(): Boolean =
-        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    fun hasNotificationAccess(): Boolean = NotificationAccess.isGranted(context)
 
     var notificationAccessGranted by remember { mutableStateOf(hasNotificationAccess()) }
     var notificationHelpStep by rememberSaveable { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Notification Access
@@ -172,19 +174,8 @@ internal fun ProductivityPage(
     // may need Restricted Settings enabled from App Info before the switch is usable.
     var usageAccessGranted by remember { mutableStateOf(UsageRepository(context).hasAccess()) }
     var usageHelpStep by rememberSaveable { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Usage Access
+    val scope = rememberCoroutineScope()
 
-    // Segarkan status bila akses diubah dari luar, lalu kembali ke halaman ini.
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    androidx.compose.runtime.DisposableEffect(lifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                notificationAccessGranted = hasNotificationAccess()
-                usageAccessGranted = UsageRepository(context).hasAccess()
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
     fun applyPendingNotificationFeature() {
         when (pendingNotificationFeature) {
             "home" -> settings.updateHomeScreenNotifications(true)
@@ -192,6 +183,31 @@ internal fun ProductivityPage(
             "summary" -> settings.updateNotificationSummary(true)
         }
         pendingNotificationFeature = null
+    }
+
+    // Segarkan status bila akses diubah dari luar, lalu kembali ke halaman ini.
+    // ON_START + ON_RESUME covers OEM Settings that pause rather than stop this activity.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        fun refreshAccessFlags() {
+            notificationAccessGranted = hasNotificationAccess()
+            usageAccessGranted = UsageRepository(context).hasAccess()
+            if (notificationAccessGranted) {
+                applyPendingNotificationFeature()
+                notificationHelpStep = 0
+            }
+        }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START ||
+                event == androidx.lifecycle.Lifecycle.Event.ON_RESUME
+            ) {
+                refreshAccessFlags()
+            }
+        }
+        lifecycle.addObserver(observer)
+        // Initial read in case the page was composed while already resumed.
+        refreshAccessFlags()
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     val appInfoLauncher = rememberLauncherForActivityResult(
@@ -210,15 +226,32 @@ internal fun ProductivityPage(
     val notificationSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        notificationAccessGranted = hasNotificationAccess()
-        if (notificationAccessGranted) {
-            applyPendingNotificationFeature()
-            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Notification Access aktif"), Toast.LENGTH_SHORT).show()
-        } else {
-            pendingNotificationFeature = null
-            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Notification Access belum diaktifkan"), Toast.LENGTH_LONG).show()
+        // Some OEMs write ENABLED_NOTIFICATION_LISTENERS a moment after the Settings UI closes.
+        fun settle(granted: Boolean) {
+            notificationAccessGranted = granted
+            if (granted) {
+                applyPendingNotificationFeature()
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Notification Access aktif"), Toast.LENGTH_SHORT).show()
+            } else {
+                pendingNotificationFeature = null
+                Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Notification Access belum diaktifkan"), Toast.LENGTH_LONG).show()
+            }
+            notificationHelpStep = 0
         }
-        notificationHelpStep = 0
+        val immediate = hasNotificationAccess()
+        if (immediate) {
+            settle(true)
+        } else {
+            scope.launch {
+                var granted = false
+                repeat(5) {
+                    delay(400)
+                    granted = hasNotificationAccess()
+                    if (granted) return@repeat
+                }
+                settle(granted)
+            }
+        }
     }
 
     fun requestNotificationAccess(feature: String? = null): Boolean {
