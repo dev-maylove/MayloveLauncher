@@ -173,7 +173,17 @@ internal fun ProductivityPage(
     // may need Restricted Settings enabled from App Info before the switch is usable.
     var usageAccessGranted by remember { mutableStateOf(UsageRepository(context).hasAccess()) }
     var usageHelpStep by rememberSaveable { mutableStateOf(0) } // 0=closed, 1=App Info, 2=Usage Access
+    var pendingUsageFeature by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    fun applyPendingUsageFeature() {
+        when (pendingUsageFeature) {
+            "breaker" -> settings.updateUsageBreaker(true)
+            "suggest" -> settings.updateSuggestOftenUsed(true)
+            "sort" -> settings.updateSortByUsage(true)
+        }
+        pendingUsageFeature = null
+    }
 
     fun applyPendingNotificationFeature() {
         when (pendingNotificationFeature) {
@@ -204,8 +214,15 @@ internal fun ProductivityPage(
             if (settings.calendarPreview && !calendarGranted) {
                 settings.updateCalendarPreview(false)
             }
-            if (!usageAccessGranted && settings.usageBreaker) {
-                settings.updateUsageBreaker(false)
+            if (!usageAccessGranted) {
+                if (settings.usageBreaker) settings.updateUsageBreaker(false)
+                // Usage-based sorting has no meaningful fallback; never leave a dead toggle enabled.
+                if (settings.sortByUsage) settings.updateSortByUsage(false)
+            } else if (pendingUsageFeature != null) {
+                // Returning from Android's special-access screen can trigger ON_RESUME before
+                // the Activity Result callback on some OEMs. Apply the requested feature once.
+                applyPendingUsageFeature()
+                usageHelpStep = 0
             }
             // Notification Summary uses the same Home notification-count feed.
             // Reconcile legacy/inconsistent preferences rather than showing an enabled dead feature.
@@ -268,7 +285,9 @@ internal fun ProductivityPage(
         notificationAccessGranted = hasNotificationAccess()
         if (notificationAccessGranted) return false
         pendingNotificationFeature = feature
-        notificationHelpStep = 1
+        // Restricted Settings confirmation was introduced in Android 13.
+        // Older Android versions should go straight to Notification Access.
+        notificationHelpStep = if (android.os.Build.VERSION.SDK_INT >= 33) 1 else 2
         return true
     }
 
@@ -296,13 +315,21 @@ internal fun ProductivityPage(
     ) {
         usageAccessGranted = UsageRepository(context).hasAccess()
         if (!usageAccessGranted) usageHelpStep = 2
-        else usageHelpStep = 0
+        else {
+            applyPendingUsageFeature()
+            usageHelpStep = 0
+        }
     }
     val usageSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         usageAccessGranted = UsageRepository(context).hasAccess()
         usageHelpStep = 0
+        if (usageAccessGranted) {
+            applyPendingUsageFeature()
+        } else {
+            pendingUsageFeature = null
+        }
         Toast.makeText(
             context,
             com.maylove.launcher.ui.localizedUiText(
@@ -312,9 +339,13 @@ internal fun ProductivityPage(
         ).show()
     }
 
-    fun needUsageAccess(): Boolean {
+    fun needUsageAccess(feature: String): Boolean {
         usageAccessGranted = UsageRepository(context).hasAccess()
-        if (!usageAccessGranted) usageHelpStep = 1
+        if (!usageAccessGranted) {
+            pendingUsageFeature = feature
+            // Android 10–12 do not expose the Android 13+ Restricted Settings gate.
+            usageHelpStep = if (android.os.Build.VERSION.SDK_INT >= 33) 1 else 2
+        }
         return !usageAccessGranted
     }
 
@@ -323,12 +354,16 @@ internal fun ProductivityPage(
             data = Uri.fromParts("package", context.packageName, null)
         }
         runCatching { usageAppInfoLauncher.launch(intent) }.onFailure {
+            pendingUsageFeature = null
+            usageHelpStep = 0
             Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Tidak dapat membuka Info Aplikasi"), Toast.LENGTH_LONG).show()
         }
     }
 
     fun openUsageSettings() {
         runCatching { usageSettingsLauncher.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.onFailure {
+            pendingUsageFeature = null
+            usageHelpStep = 0
             Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Pengaturan Usage access tidak tersedia"), Toast.LENGTH_LONG).show()
         }
     }
@@ -411,9 +446,12 @@ internal fun ProductivityPage(
             checked = settings.usageBreaker
         ) { enabled ->
             if (enabled) {
-                // Jangan tampilkan fitur sebagai aktif jika akses khusus belum diberikan.
-                settings.updateUsageBreaker(!needUsageAccess())
-            } else settings.updateUsageBreaker(false)
+                // Simpan aksi yang diminta, lalu aktifkan otomatis setelah izin diberikan.
+                if (!needUsageAccess("breaker")) settings.updateUsageBreaker(true)
+            } else {
+                pendingUsageFeature = null
+                settings.updateUsageBreaker(false)
+            }
         }
         ToggleRow(
             Icons.Outlined.Notifications, "Notification Summary",
@@ -436,12 +474,12 @@ internal fun ProductivityPage(
         )
         ToggleRow(
             Icons.Outlined.StarOutline, "Suggest Often-Used Apps",
-            "Tampilkan 3 aplikasi yang paling sering dipakai di Home (butuh Usage access)",
+            "Tampilkan 3 aplikasi yang sering dipakai; gunakan Usage access untuk urutan akurat",
             checked = settings.suggestOftenUsed
         ) { enabled ->
-            if (enabled) {
-                settings.updateSuggestOftenUsed(!needUsageAccess())
-            } else settings.updateSuggestOftenUsed(false)
+            // Fitur ini punya fallback dari riwayat peluncuran lokal, jadi tidak perlu
+            // memaksa pengguna memberikan Usage access hanya untuk menyalakannya.
+            settings.updateSuggestOftenUsed(enabled)
         }
         ToggleRow(
             Icons.Outlined.Timer, "Sort App List by Usage",
@@ -449,8 +487,11 @@ internal fun ProductivityPage(
             checked = settings.sortByUsage
         ) { enabled ->
             if (enabled) {
-                settings.updateSortByUsage(!needUsageAccess())
-            } else settings.updateSortByUsage(false)
+                if (!needUsageAccess("sort")) settings.updateSortByUsage(true)
+            } else {
+                pendingUsageFeature = null
+                settings.updateSortByUsage(false)
+            }
         }
 
         SectionHeader("Smart Search")
@@ -535,7 +576,10 @@ internal fun ProductivityPage(
 
     if (usageHelpStep == 1) {
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { usageHelpStep = 0 },
+            onDismissRequest = {
+                usageHelpStep = 0
+                pendingUsageFeature = null
+            },
             containerColor = SettingsCard,
             title = { Text("Langkah 1 dari 2 · Izinkan Pengaturan", color = SettingsText) },
             text = {
@@ -551,7 +595,10 @@ internal fun ProductivityPage(
                 }) { Text("Buka Info Aplikasi", color = SettingsAccent) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { usageHelpStep = 0 }) {
+                androidx.compose.material3.TextButton(onClick = {
+                    usageHelpStep = 0
+                    pendingUsageFeature = null
+                }) {
                     Text("Nanti", color = SettingsMuted)
                 }
             }
@@ -560,7 +607,10 @@ internal fun ProductivityPage(
 
     if (usageHelpStep == 2) {
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { usageHelpStep = 0 },
+            onDismissRequest = {
+                usageHelpStep = 0
+                pendingUsageFeature = null
+            },
             containerColor = SettingsCard,
             title = { Text("Langkah 2 dari 2 · Usage Access", color = SettingsText) },
             text = {
@@ -576,7 +626,10 @@ internal fun ProductivityPage(
                 }) { Text("Buka Usage Access", color = SettingsAccent) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { usageHelpStep = 0 }) {
+                androidx.compose.material3.TextButton(onClick = {
+                    usageHelpStep = 0
+                    pendingUsageFeature = null
+                }) {
                     Text("Nanti", color = SettingsMuted)
                 }
             }

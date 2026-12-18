@@ -201,6 +201,18 @@ class MainActivity : ComponentActivity() {
         if (settings.quickLock && !com.maylove.launcher.system.QuickLock.isAdminActive(this)) {
             settings.updateQuickLock(false)
         }
+        // Reconcile special/runtime permissions even when the user returns directly to Home
+        // without reopening Productivity settings after changing Android Settings.
+        if (!com.maylove.launcher.usage.UsageRepository(applicationContext).hasAccess()) {
+            if (settings.usageBreaker) settings.updateUsageBreaker(false)
+            if (settings.sortByUsage) settings.updateSortByUsage(false)
+        }
+        if (settings.calendarPreview &&
+            checkSelfPermission(android.Manifest.permission.READ_CALENDAR) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            settings.updateCalendarPreview(false)
+        }
         refreshApps()
         favorites = repository.loadFavorites()
         hidden = repository.loadHidden()
