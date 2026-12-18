@@ -1086,8 +1086,10 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
                         )
                     }?.toString()
                     if (stored != null) {
+                        // updateWallpaperUri() already selects the custom-photo mode and
+                        // persists preset=-1. Calling updateWallpaperPreset(-1) here would
+                        // clear the just-saved URI and silently restore the default artwork.
                         settings.updateWallpaperUri(stored)
-                        settings.updateWallpaperPreset(-1)
                         if (previous != stored) releaseWallpaper(previous)
                     }
                     Toast.makeText(context, com.maylove.launcher.ui.localizedUiText(

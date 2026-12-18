@@ -42,4 +42,14 @@ class LocalizationTest {
         assertEquals("Privasi Notifikasi", translateUiText("Notification Privacy", "id"))
         assertEquals("Open all apps", translateUiText("Buka semua aplikasi", "en"))
     }
+    @Test
+    fun permissionsCameraAndWallpaperLabelsAreBilingual() {
+        assertEquals("Izin & Fitur Perangkat", translateUiText("Permissions & Device Features", "id"))
+        assertEquals("Permissions & Device Features", translateUiText("Izin & Fitur Perangkat", "en"))
+        assertEquals("Kamera", translateUiText("Camera", "id"))
+        assertEquals("Camera", translateUiText("Kamera", "en"))
+        assertEquals("Pilih foto dari galeri", translateUiText("Choose a photo from Gallery", "id"))
+        assertEquals("Choose a photo from Gallery", translateUiText("Pilih foto dari galeri", "en"))
+    }
+
 }

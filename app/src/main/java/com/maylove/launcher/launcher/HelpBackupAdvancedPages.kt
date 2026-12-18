@@ -150,15 +150,15 @@ import com.maylove.launcher.notifications.LauncherNotificationListener
 private fun showPairedBluetoothDevices(context: android.content.Context, show: (String) -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
         try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-        catch (_: Exception) { Toast.makeText(context, "Pengaturan Bluetooth tidak tersedia", Toast.LENGTH_SHORT).show() }
+        catch (_: Exception) { Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Pengaturan Bluetooth tidak tersedia"), Toast.LENGTH_SHORT).show() }
         return
     }
     try {
         val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
         val devices = adapter?.bondedDevices.orEmpty().mapNotNull { it.name?.takeIf(String::isNotBlank) }
-        show(if (devices.isEmpty()) "Belum ada perangkat yang dipasangkan. Buka Pengaturan Bluetooth untuk memasangkan perangkat baru." else devices.joinToString("\n"))
+        show(if (devices.isEmpty()) com.maylove.launcher.ui.localizedUiText("Belum ada perangkat yang dipasangkan. Buka Pengaturan Bluetooth untuk memasangkan perangkat baru.") else devices.joinToString("\n"))
     } catch (_: SecurityException) {
-        Toast.makeText(context, "Izin Perangkat sekitar diperlukan", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Izin Perangkat sekitar diperlukan"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -469,17 +469,33 @@ internal fun AdvancedPage(
     var bluetoothDialog by remember { mutableStateOf<String?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         if (bitmap != null) capturedPhoto = bitmap
-        else Toast.makeText(context, "Kamera dibatalkan atau tidak tersedia", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Kamera dibatalkan atau tidak tersedia"), Toast.LENGTH_SHORT).show()
+    }
+    val cameraSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { uri ->
+        val photo = capturedPhoto
+        if (uri != null && photo != null) {
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    photo.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, output)
+                } == true
+            }.getOrDefault(false)
+            Toast.makeText(
+                context,
+                com.maylove.launcher.ui.localizedUiText(if (saved) "Foto berhasil disimpan" else "Foto gagal disimpan"),
+                Toast.LENGTH_SHORT
+            ).show()
+            if (saved) capturedPhoto = null
+        }
     }
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
-            Toast.makeText(context, "Terdengar: $spoken", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Terdengar: ") + spoken, Toast.LENGTH_LONG).show()
         }
     }
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) showPairedBluetoothDevices(context) { bluetoothDialog = it }
-        else Toast.makeText(context, "Izin Perangkat sekitar ditolak", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Izin Perangkat sekitar ditolak"), Toast.LENGTH_SHORT).show()
     }
     Column(
         Modifier
@@ -499,10 +515,10 @@ internal fun AdvancedPage(
             showOwnerNameDialog = true
         }
 
-        SectionHeader("Device Features")
+        SectionHeader("Permissions & Device Features")
         MenuRow(Icons.Outlined.CameraAlt, "Camera", "Ambil foto menggunakan aplikasi kamera perangkat") {
             try { cameraLauncher.launch(null) }
-            catch (_: Exception) { Toast.makeText(context, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show() }
+            catch (_: Exception) { Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi kamera tidak tersedia"), Toast.LENGTH_SHORT).show() }
         }
         MenuRow(Icons.Outlined.Mic, "Voice Input", "Ucapkan kata atau perintah melalui pengenal suara Android") {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -511,7 +527,7 @@ internal fun AdvancedPage(
                 putExtra(RecognizerIntent.EXTRA_PROMPT, if (settings.appLanguage == "id") "Silakan berbicara" else "Speak now")
             }
             try { voiceLauncher.launch(intent) }
-            catch (_: Exception) { Toast.makeText(context, "Aplikasi pengenal suara tidak tersedia", Toast.LENGTH_SHORT).show() }
+            catch (_: Exception) { Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi pengenal suara tidak tersedia"), Toast.LENGTH_SHORT).show() }
         }
         MenuRow(Icons.Outlined.Bluetooth, "Nearby Devices", "Lihat perangkat Bluetooth yang sudah dipasangkan") {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -524,7 +540,7 @@ internal fun AdvancedPage(
         }
         MenuRow(Icons.Outlined.Call, "Phone", "Buka dialer untuk memasukkan nomor dan menelepon") {
             try { context.startActivity(Intent(Intent.ACTION_DIAL)) }
-            catch (_: Exception) { Toast.makeText(context, "Aplikasi telepon tidak tersedia", Toast.LENGTH_SHORT).show() }
+            catch (_: Exception) { Toast.makeText(context, com.maylove.launcher.ui.localizedUiText("Aplikasi telepon tidak tersedia"), Toast.LENGTH_SHORT).show() }
         }
 
         SectionHeader("Language")
@@ -707,7 +723,12 @@ internal fun AdvancedPage(
                     contentScale = ContentScale.Fit
                 )
             },
-            confirmButton = { TextButton(onClick = { capturedPhoto = null }) { Text("Tutup") } }
+            confirmButton = {
+                TextButton(onClick = {
+                    cameraSaveLauncher.launch("MaYlove-${System.currentTimeMillis()}.jpg")
+                }) { Text("Simpan foto") }
+            },
+            dismissButton = { TextButton(onClick = { capturedPhoto = null }) { Text("Tutup") } }
         )
     }
     bluetoothDialog?.let { devices ->

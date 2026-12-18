@@ -191,3 +191,12 @@
 - Replaced per-butterfly radial-gradient brush creation during every frame with layered solid fills to reduce transient allocations and drawing overhead.
 - Moved portrait opacity sampling into the graphics-layer phase so the four-second intro does not recompose the launcher tree for every opacity frame.
 - Added a subtle open/close scale response and accessibility role/state labels to the central Favorite button; retained haptic feedback and rapid-tap animation cancellation.
+
+## Bilingual, permissions, favorite branding, and wallpaper persistence
+
+- Replaced the Favorite intro butterfly-particle layer with a large animated MaYLoVE wordmark using a soft cyan/violet/pink glow; kept the existing intro timeline and non-interactive overlay behavior.
+- Grouped Camera, Voice Input, Nearby Devices, and Phone under the Permissions section in Advanced settings instead of a separate Device Features section.
+- Expanded Indonesian/English localization for the permissions and wallpaper flows, including camera, voice, Bluetooth, phone, gallery, preview, and result messages.
+- Fixed custom wallpaper loading for app-private `file://` URIs created by the crop-and-save flow. Previously the background loader attempted to read those file URIs only through `ContentResolver`, which can fail and cause the default wallpaper to remain visible.
+- Fixed the custom-photo apply sequence: it previously called `updateWallpaperPreset(-1)` immediately after `updateWallpaperUri(stored)`, which cleared the saved photo URI. The custom photo now remains selected and persists across launcher restarts.
+- Added a save action to the camera result preview. The captured image can be exported with Android's document picker, without requesting broad storage access.

@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 
@@ -171,7 +172,6 @@ private val HoloGold = Color(0xFFFFD56A)
 private val HoloViolet = Color(0xFFB794FF)
 private val HoloSoftWhite = Color(0xFFF5FBFF)
 private val HoloCoreDark = Color(0xFF1A0A2E)
-private val FavoriteButterflyColors = listOf(Color(0xFF48CFFF), Color(0xFFB58BFF), Color(0xFF48E8DC), Color(0xFFFF9BD8))
 
 /**
  * Flower Petal Interface — GPU-optimized.
@@ -327,8 +327,8 @@ internal fun LoveShapeDrawer(
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center
         )
-        // Overlay non-interaktif: Canvas tidak memasang pointer handler sehingga seluruh
-        // ketukan/drag tetap diteruskan ke komponen launcher di bawahnya.
+        // Brand reveal: the butterflies are replaced by a large glowing MaYLoVE wordmark.
+        // This Canvas remains non-interactive, so launcher gestures pass through unchanged.
         if (favoriteIntroRunning) {
             Canvas(Modifier.fillMaxSize()) {
                 val t = favoriteIntroProgress.value
@@ -337,47 +337,25 @@ internal fun LoveShapeDrawer(
                     t < 0.58f -> 1f
                     else -> (1f - (t - 0.58f) / 0.20f).coerceIn(0f, 1f)
                 }
-                val center = Offset(size.width * 0.5f, size.height * 0.43f)
-                val orbitX = size.width * 0.31f
-                val orbitY = size.height * 0.19f
-                // Scale particle count with the adaptive performance profile.
-                val butterflyCount = 17
-                for (i in 0 until butterflyCount) {
-                    val phase = t * (2f * PI.toFloat()) * 1.55f + i * (2f * PI.toFloat() / butterflyCount)
-                    val lane = if (i % 2 == 0) 0.72f else 1.0f
-                    val x = center.x + cos(phase) * orbitX * lane
-                    val y = center.y + sin(phase * 1.12f) * orbitY * lane + sin(phase * 2f) * 9f
-                    val p = Offset(x, y)
-                    val c = FavoriteButterflyColors[i % FavoriteButterflyColors.size]
-                    val pulse = 0.82f + 0.18f * sin(phase * 2.3f)
-                    val a = visibility * pulse
-                    val wing = (if (i % 2 == 0) 1f else 0.82f) * (0.82f + 0.18f * sin(phase * 1.7f))
-                    // Larger, layered halo keeps each butterfly readable on phone displays.
-                    // Scale the full silhouette (not only the glow) for a balanced premium look.
-                    val butterflyScale = 1.55f + (size.minDimension / 1800f).coerceIn(0f, 0.30f)
-                    // Solid layered wings avoid allocating radial-gradient brushes each frame.
-                    val haloScale = if (isEfficient) 0.78f else 1f
-                    drawCircle(c.copy(alpha = 0.055f * a), 54f * haloScale, p)
-                    drawCircle(c.copy(alpha = 0.13f * a), 32f * haloScale, p)
-                    rotate(phase * 57.2958f + 22f * sin(phase * 1.4f), p) {
-                        val wingAlpha = (0.70f + 0.30f * sin(phase * 3.2f)).coerceIn(0.35f, 1f)
-                        drawOval(c.copy(alpha = 0.88f * a * wingAlpha), Offset(x - 19f * wing * butterflyScale, y - 13f * butterflyScale), Size(18f * wing * butterflyScale, 25f * butterflyScale))
-                        drawOval(c.copy(alpha = 0.88f * a * wingAlpha), Offset(x + 1f * wing * butterflyScale, y - 13f * butterflyScale), Size(18f * wing * butterflyScale, 25f * butterflyScale))
-                        drawOval(Color.White.copy(alpha = 0.60f * a), Offset(x - 16f * wing * butterflyScale, y - 10f * butterflyScale), Size(8f * wing * butterflyScale, 12f * butterflyScale))
-                        drawOval(Color.White.copy(alpha = 0.60f * a), Offset(x + 8f * wing * butterflyScale, y - 10f * butterflyScale), Size(8f * wing * butterflyScale, 12f * butterflyScale))
-                        drawOval(c.copy(alpha = 0.98f * a), Offset(x - 2.8f * butterflyScale, y - 9f * butterflyScale), Size(5.6f * butterflyScale, 20f * butterflyScale))
-                        drawCircle(Color.White.copy(alpha = 0.98f * a), 2.8f * butterflyScale, Offset(x, y - 12f * butterflyScale))
-                    }
-                    // Keep all 17 butterflies on every profile; reduce only trail detail
-                    // on low-power devices to preserve responsiveness.
-                    val trailCount = if (isEfficient) 2 else 4
-                    for (tail in 1..trailCount) {
-                        val trailPhase = phase - tail * 0.10f
-                        val tx = x - cos(trailPhase) * (8f + tail * 4.5f)
-                        val ty = y - sin(trailPhase * 1.12f) * (6f + tail * 3.5f)
-                        drawCircle(c.copy(alpha = (0.24f / tail) * a), 3.1f / tail, Offset(tx, ty))
-                    }
+                val entrance = (t / 0.18f).coerceIn(0f, 1f)
+                val pulse = 1f + 0.035f * sin(t * 2f * PI.toFloat())
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    textAlign = android.graphics.Paint.Align.CENTER
+                    textSize = size.width * 0.185f * pulse
+                    typeface = android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.BOLD)
+                    alpha = (255f * visibility).toInt().coerceIn(0, 255)
+                    setShadowLayer(size.minDimension * 0.075f, 0f, 0f, android.graphics.Color.argb(210, 83, 190, 255))
+                    shader = android.graphics.LinearGradient(
+                        size.width * 0.20f, 0f, size.width * 0.80f, 0f,
+                        intArrayOf(android.graphics.Color.rgb(110, 225, 255), android.graphics.Color.rgb(190, 145, 255), android.graphics.Color.rgb(255, 170, 225)),
+                        null, android.graphics.Shader.TileMode.CLAMP
+                    )
                 }
+                val baseline = size.height * 0.46f + (1f - entrance) * size.height * 0.045f
+                drawContext.canvas.nativeCanvas.save()
+                drawContext.canvas.nativeCanvas.scale(0.88f + 0.12f * entrance, 0.88f + 0.12f * entrance, size.width / 2f, baseline)
+                drawContext.canvas.nativeCanvas.drawText("MaYLoVE", size.width / 2f, baseline, paint)
+                drawContext.canvas.nativeCanvas.restore()
             }
         }
         val density = LocalDensity.current

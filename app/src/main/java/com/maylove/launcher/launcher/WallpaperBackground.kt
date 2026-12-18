@@ -74,8 +74,14 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
         value = if (uriText.isNullOrBlank()) null else WallpaperCache.get(uriText) ?: withContext(Dispatchers.IO) {
             runCatching {
                 val uri = Uri.parse(uriText)
+                fun decode(options: BitmapFactory.Options): android.graphics.Bitmap? = when (uri.scheme) {
+                    "file" -> BitmapFactory.decodeFile(uri.path, options)
+                    else -> context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, options)
+                    }
+                }
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                decode(bounds)
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
                 val targetW = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
                 val targetH = context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
@@ -88,7 +94,7 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
                     (bounds.outWidth.toLong() / sample > maxW || bounds.outHeight.toLong() / sample > maxH)
                 ) sample *= 2
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                decode(options)
             }.getOrNull()?.also { WallpaperCache.put(uriText, it) }
         }
     }
