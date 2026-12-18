@@ -8,12 +8,18 @@ import androidx.core.app.NotificationManagerCompat
 /**
  * Whether the user has granted Notification Listener access to MaYlove.
  *
- * Uses both the public Compatibility API and a direct read of
- * Settings.Secure.ENABLED_NOTIFICATION_LISTENERS. Some OEM builds update only
- * one of these immediately after the toggle is flipped, so either positive
+ * Uses both the public Compatibility API and a direct read of the secure
+ * setting "enabled_notification_listeners". Some OEM builds update only one
+ * of these immediately after the toggle is flipped, so either positive
  * signal is treated as granted.
+ *
+ * Note: Settings.Secure.ENABLED_NOTIFICATION_LISTENERS is @hide and is no
+ * longer present in the public SDK (compileSdk 34+). Use the string key.
  */
 object NotificationAccess {
+    /** Secure settings key for the list of enabled notification listeners. */
+    private const val ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
+
     fun isGranted(context: Context): Boolean {
         val packageName = context.packageName
         if (NotificationManagerCompat.getEnabledListenerPackages(context).contains(packageName)) {
@@ -21,7 +27,7 @@ object NotificationAccess {
         }
         val enabled = Settings.Secure.getString(
             context.contentResolver,
-            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS
+            ENABLED_NOTIFICATION_LISTENERS
         ).orEmpty()
         if (enabled.isEmpty()) return false
 

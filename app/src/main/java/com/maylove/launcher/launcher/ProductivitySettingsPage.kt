@@ -226,7 +226,7 @@ internal fun ProductivityPage(
     val notificationSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        // Some OEMs write ENABLED_NOTIFICATION_LISTENERS a moment after the Settings UI closes.
+        // Some OEMs write the enabled_notification_listeners setting a moment after the Settings UI closes.
         fun settle(granted: Boolean) {
             notificationAccessGranted = granted
             if (granted) {
