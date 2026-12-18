@@ -325,7 +325,6 @@ internal fun LoveShapeDrawer(
                     } else defaultPortraitAlpha
                 },
             contentScale = ContentScale.Crop,
-            filterQuality = FilterQuality.High,
             alignment = Alignment.Center
         )
         // Premium brand reveal: cached paints/shaders avoid allocating a Paint and

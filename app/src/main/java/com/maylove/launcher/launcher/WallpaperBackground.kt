@@ -132,7 +132,6 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
                 painter = painterResource(R.drawable.maylove_default_wallpaper),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.High,
                 modifier = Modifier.wallpaperTransform()
             )
         } else {
