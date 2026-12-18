@@ -1214,13 +1214,13 @@ private fun WallpaperPhotoEditorDialog(
                     BitmapFactory.decodeStream(it, null, bounds)
                 }
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-                var sample = 1
-                while (sample < 1024 &&
-                    (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 3600)
-                ) sample *= 2
-                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                // Editor preview: match ~2× screen so pan/zoom preview matches final crop sharpness.
+                val (reqW, reqH) = WallpaperImageStore.screenRequestSize(context, qualityFactor = 2f)
+                val sample = WallpaperImageStore.calculateInSampleSize(
+                    bounds.outWidth, bounds.outHeight, reqW, reqH
+                )
                 context.contentResolver.openInputStream(Uri.parse(uriText))?.use {
-                    BitmapFactory.decodeStream(it, null, opts)
+                    BitmapFactory.decodeStream(it, null, WallpaperImageStore.sharpDecodeOptions(sample))
                 }
             }
         }
@@ -1258,6 +1258,7 @@ private fun WallpaperPhotoEditorDialog(
                 Image(
                     bitmap = loaded.asImageBitmap(), contentDescription = "Atur posisi wallpaper",
                     contentScale = ContentScale.Crop,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                     modifier = Modifier.fillMaxSize()
                         .onSizeChanged { viewport = it }
                         .graphicsLayer {

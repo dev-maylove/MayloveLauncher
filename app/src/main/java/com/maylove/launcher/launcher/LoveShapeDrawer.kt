@@ -325,13 +325,15 @@ internal fun LoveShapeDrawer(
                     } else defaultPortraitAlpha
                 },
             contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.High,
             alignment = Alignment.Center
         )
         // Premium brand reveal: cached paints/shaders avoid allocating a Paint and
         // LinearGradient on every animation frame. The overlay is draw-only and
         // deliberately has no pointer input, so launcher gestures remain available.
         if (favoriteIntroRunning) {
-            Canvas(
+            // Box + drawWithCache: Canvas requires an onDraw lambda; drawing lives in onDrawBehind.
+            Box(
                 Modifier
                     .fillMaxSize()
                     .drawWithCache {

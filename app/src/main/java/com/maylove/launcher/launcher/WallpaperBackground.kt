@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -58,9 +59,13 @@ private val premiumPalettes = listOf(
 
 /** Satu wallpaper terakhir, agar pindah layar tidak mendekode ulang (dan tidak berkedip). */
 internal object WallpaperCache {
+    // Bump when decode strategy changes so in-memory soft bitmaps are not reused after update.
+    private const val DECODE_REV = "v3-sharp-sample"
     @Volatile private var entry: Pair<String, android.graphics.Bitmap>? = null
-    fun get(uri: String?): android.graphics.Bitmap? = entry?.takeIf { it.first == uri }?.second
-    fun put(uri: String, bitmap: android.graphics.Bitmap) { entry = uri to bitmap }
+    private fun key(uri: String) = "$DECODE_REV|$uri"
+    fun get(uri: String?): android.graphics.Bitmap? =
+        uri?.let { u -> entry?.takeIf { it.first == key(u) }?.second }
+    fun put(uri: String, bitmap: android.graphics.Bitmap) { entry = key(uri) to bitmap }
     fun clear() { entry = null }
 }
 
@@ -83,18 +88,13 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 decode(bounds)
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-                val targetW = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
-                val targetH = context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
-                // 1.5x resolusi layar cukup untuk crop/blur, tanpa mendekode foto asli
-                // berukuran sangat besar ke bitmap puluhan atau ratusan MiB.
-                val maxW = targetW.toLong() * 3L / 2L
-                val maxH = targetH.toLong() * 3L / 2L
-                var sample = 1
-                while (sample < 1024 &&
-                    (bounds.outWidth.toLong() / sample > maxW || bounds.outHeight.toLong() / sample > maxH)
-                ) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                decode(options)
+                // 2× physical screen: keeps ContentScale.Crop + mild parallax sharp without
+                // decoding multi-hundred-megapixel camera files at full size.
+                val (reqW, reqH) = WallpaperImageStore.screenRequestSize(context, qualityFactor = 2f)
+                val sample = WallpaperImageStore.calculateInSampleSize(
+                    bounds.outWidth, bounds.outHeight, reqW, reqH
+                )
+                decode(WallpaperImageStore.sharpDecodeOptions(sample))
             }.getOrNull()?.also { WallpaperCache.put(uriText, it) }
         }
     }
@@ -104,17 +104,44 @@ internal fun LauncherWallpaperBackground(settings: LauncherSettings, modifier: M
         transition.animateFloat(0f, 1f, infiniteRepeatable(tween(9000), RepeatMode.Reverse), label = "drift")
     } else remember { mutableFloatStateOf(0.5f) }
     val palette = premiumPalettes[(settings.wallpaperPreset.coerceIn(0, premiumPalettes.lastIndex))]
+    // Apply blur only when user opts in — Modifier.blur(0.dp) still forces an offscreen
+    // pass on some OEMs and softens the home wallpaper compared to the favorites page.
+    val blurAmount = settings.wallpaperBlur
+    fun Modifier.wallpaperTransform(): Modifier {
+        val base = this
+            .fillMaxSize()
+            .graphicsLayer {
+                translationX = sensorX.floatValue
+                translationY = sensorY.floatValue
+            }
+        return if (blurAmount > 0.01f) base.blur(blurAmount.dp) else base
+    }
     Box(modifier.clipToBounds()) {
         val loaded = bitmap
         if (loaded != null) {
-            Image(bitmap = loaded.asImageBitmap(), contentDescription = "Wallpaper pilihan", contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorX.floatValue; translationY = sensorY.floatValue }.blur(settings.wallpaperBlur.dp))
+            Image(
+                bitmap = loaded.asImageBitmap(),
+                contentDescription = "Wallpaper pilihan",
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.wallpaperTransform()
+            )
         } else if (settings.wallpaperPreset < 0) {
             // Preset -1 berarti artwork bawaan; animasi tidak boleh menggantinya dengan gradient.
-            Image(painter = painterResource(R.drawable.maylove_default_wallpaper), contentDescription = null,
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { translationX = sensorX.floatValue; translationY = sensorY.floatValue }.blur(settings.wallpaperBlur.dp))
+            Image(
+                painter = painterResource(R.drawable.maylove_default_wallpaper),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.wallpaperTransform()
+            )
         } else {
-            Canvas(Modifier.fillMaxSize().blur(settings.wallpaperBlur.dp)) {
+            val gradientModifier = if (blurAmount > 0.01f) {
+                Modifier.fillMaxSize().blur(blurAmount.dp)
+            } else {
+                Modifier.fillMaxSize()
+            }
+            Canvas(gradientModifier) {
                 drawRect(Brush.verticalGradient(palette))
                 val radius = size.minDimension * 0.38f
                 val x = size.width * (0.25f + drift * 0.48f) + sensorX.floatValue

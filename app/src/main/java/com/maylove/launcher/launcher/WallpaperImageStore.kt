@@ -19,6 +19,69 @@ import java.io.InputStream
 internal object WallpaperImageStore {
     private const val MAX_IMAGE_BYTES = 32L * 1024L * 1024L
     private const val DIRECTORY = "wallpapers"
+    /** Soft upper bound so a 100 MP photo cannot become a multi-hundred-MiB bitmap. */
+    private const val ABSOLUTE_MAX_EDGE = 4096
+
+    /**
+     * Largest power-of-two sample size that still keeps both decoded edges at least
+     * [reqWidth] x [reqHeight] when the source is large enough. Prefer this over a
+     * pure "cap at max" loop: it avoids over-downsampling and keeps full-screen
+     * wallpapers sharp under ContentScale.Crop / slight parallax.
+     */
+    internal fun calculateInSampleSize(
+        srcWidth: Int,
+        srcHeight: Int,
+        reqWidth: Int,
+        reqHeight: Int
+    ): Int {
+        if (srcWidth <= 0 || srcHeight <= 0) return 1
+        val rw = reqWidth.coerceAtLeast(1)
+        val rh = reqHeight.coerceAtLeast(1)
+        var sample = 1
+        if (srcHeight > rh || srcWidth > rw) {
+            val halfH = srcHeight / 2
+            val halfW = srcWidth / 2
+            while (sample < 1024 &&
+                halfH / sample >= rh &&
+                halfW / sample >= rw
+            ) {
+                sample *= 2
+            }
+        }
+        // Still enforce an absolute edge cap for extreme panoramas.
+        while (sample < 1024 &&
+            (srcWidth / sample > ABSOLUTE_MAX_EDGE || srcHeight / sample > ABSOLUTE_MAX_EDGE)
+        ) {
+            sample *= 2
+        }
+        return sample.coerceAtLeast(1)
+    }
+
+    /**
+     * Decode options tuned for on-screen sharpness: full 8-bit colour, no density
+     * pre-scale, sample size computed against a request size (typically 1.5–2× screen).
+     */
+    internal fun sharpDecodeOptions(sample: Int): BitmapFactory.Options =
+        BitmapFactory.Options().apply {
+            inSampleSize = sample.coerceAtLeast(1)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+            // Prefer higher colour fidelity when the decoder supports it.
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                inPreferredColorSpace = android.graphics.ColorSpace.get(
+                    android.graphics.ColorSpace.Named.SRGB
+                )
+            }
+        }
+
+    /** Request size for a full-screen wallpaper (physical pixels × quality factor). */
+    internal fun screenRequestSize(context: Context, qualityFactor: Float = 2f): Pair<Int, Int> {
+        val metrics = context.resources.displayMetrics
+        val factor = qualityFactor.coerceIn(1f, 3f)
+        val w = (metrics.widthPixels * factor).toInt().coerceAtLeast(1)
+        val h = (metrics.heightPixels * factor).toInt().coerceAtLeast(1)
+        return w to h
+    }
 
     fun persist(context: Context, uri: Uri): Uri? {
         try {
@@ -52,17 +115,15 @@ internal object WallpaperImageStore {
             BitmapFactory.decodeStream(it, null, bounds)
         }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        // Bound decoded source dimensions even for panoramas/very high-resolution photos.
-        while (sample < 1024 &&
-            (bounds.outWidth / sample > 4096 || bounds.outHeight / sample > 4096)
-        ) sample *= 2
-        val source = BitmapFactory.Options().apply { inSampleSize = sample }
+        val metrics = context.resources.displayMetrics
+        // Decode source at ~2× output so user zoom (up to 5×) and bilinear filter stay sharp.
+        val reqW = metrics.widthPixels.coerceAtLeast(1) * 2
+        val reqH = metrics.heightPixels.coerceAtLeast(1) * 2
+        val sample = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqW, reqH)
         val bitmap = context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, source)
+            BitmapFactory.decodeStream(it, null, sharpDecodeOptions(sample))
         } ?: return null
 
-        val metrics = context.resources.displayMetrics
         val outWidth = metrics.widthPixels.coerceAtLeast(1)
         val outHeight = metrics.heightPixels.coerceAtLeast(1)
         val output = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
@@ -76,16 +137,26 @@ internal object WallpaperImageStore {
             val scaledHeight = bitmap.height * finalScale
             val dx = (outWidth - scaledWidth) / 2f + offsetX * outWidth / viewportWidth
             val dy = (outHeight - scaledHeight) / 2f + offsetY * outHeight / viewportHeight
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            // FILTER_BITMAP only when we actually scale; nearest-neighbour keeps 1:1 crops crisp.
+            val paintFlags = Paint.ANTI_ALIAS_FLAG or
+                if (finalScale < 0.999f || finalScale > 1.001f) Paint.FILTER_BITMAP_FLAG else 0
+            val paint = Paint(paintFlags)
             canvas.drawBitmap(bitmap, null, android.graphics.RectF(dx, dy, dx + scaledWidth, dy + scaledHeight), paint)
 
             val directory = File(context.filesDir, DIRECTORY)
             if (!directory.exists() && !directory.mkdirs()) return null
-            val target = File(directory, "wallpaper-crop-${System.currentTimeMillis()}.jpg")
+            // WEBP lossy at high quality preserves more edge detail than JPEG 94 on photos.
+            val target = File(directory, "wallpaper-crop-${System.currentTimeMillis()}.webp")
             val temporary = File(directory, "${target.name}.part")
             temporaryFile = temporary
             FileOutputStream(temporary).use { stream ->
-                if (!output.compress(Bitmap.CompressFormat.JPEG, 94, stream)) return null
+                val ok = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    output.compress(Bitmap.CompressFormat.WEBP_LOSSY, 95, stream)
+                } else {
+                    @Suppress("DEPRECATION")
+                    output.compress(Bitmap.CompressFormat.WEBP, 95, stream)
+                }
+                if (!ok) return null
                 stream.fd.sync()
             }
             if (!temporary.renameTo(target)) return null

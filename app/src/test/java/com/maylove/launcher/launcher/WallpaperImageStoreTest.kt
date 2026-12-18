@@ -6,6 +6,7 @@ import java.io.FileOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WallpaperImageStoreTest {
@@ -50,3 +51,23 @@ class WallpaperImageStoreTest {
         }
     }
 }
+
+    @Test
+    fun sampleSizeKeepsRequestedResolutionWhenSourceIsLarge() {
+        // 4000x6000 photo → 1080x2400 request should sample by 2 (2000x3000), not 4.
+        val sample = WallpaperImageStore.calculateInSampleSize(4000, 6000, 1080, 2400)
+        assertTrue("expected 2, got $sample", sample == 2)
+    }
+
+    @Test
+    fun sampleSizeIsOneWhenSourceFitsRequest() {
+        val sample = WallpaperImageStore.calculateInSampleSize(900, 1600, 1080, 2400)
+        assertTrue("expected 1, got $sample", sample == 1)
+    }
+
+    @Test
+    fun sampleSizeCapsExtremePanoramas() {
+        // 20000 edge must still be forced under ABSOLUTE_MAX_EDGE (4096).
+        val sample = WallpaperImageStore.calculateInSampleSize(20000, 2000, 1080, 2400)
+        assertTrue("sample $sample should keep width <= 4096", 20000 / sample <= 4096)
+    }
