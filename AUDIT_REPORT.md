@@ -34,3 +34,17 @@ Tanggal audit: 18 Desember 2026
 4. **Performance profiling** — ukur frame time, jank, alokasi bitmap, dan konsumsi baterai saat animasi Favorite/Wallpaper berjalan; sediakan opsi mengurangi efek visual.
 5. **Lifecycle & recovery** — uji pemulihan setelah proses launcher dihentikan Android, perubahan orientasi, pergantian bahasa saat dialog terbuka, serta restore backup versi berbeda.
 6. **Accessibility** — verifikasi TalkBack, ukuran teks besar, kontras, dan target sentuh untuk semua kontrol utama.
+
+## Update implementasi (18 Des 2026)
+
+Dikerjakan dari saran perbaikan:
+1. Notification Access: cache + settle retries; string key SDK-safe.
+2. Reduce motion: preferensi pengguna + AdaptiveMotionEngine.
+3. Home: swipe-up ke App Drawer + semantics aksesibilitas.
+4. Wallpaper: cleanup salinan privat yatim.
+5. Folder aplikasi v1 (AppFolderStore + chip di App Drawer).
+6. Tes: localization coverage, folder encode/decode.
+7. Kamera full-res sudah memakai TakePicture di Advanced.
+
+Residual: penambahan app ke folder dari menu ikon flower/search masih terbatas; membership penuh bisa diperluas di iterasi berikutnya. DataStore migrasi belum dilakukan (SharedPreferences tetap).
+

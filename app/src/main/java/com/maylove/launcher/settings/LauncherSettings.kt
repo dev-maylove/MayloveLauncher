@@ -65,6 +65,9 @@ class LauncherSettings(context: Context) {
         private set
     var wallpaperMotion by mutableStateOf(prefs.getBoolean(KEY_WALLPAPER_MOTION, false))
         private set
+    /** User override: force lower motion budget (disables parallax/3D and shortens animations). */
+    var reduceMotion by mutableStateOf(prefs.getBoolean(KEY_REDUCE_MOTION, false))
+        private set
     var iconOpacity by mutableFloatStateOf(readFloat(KEY_ICON_OPACITY, 1f, 0.25f, 1f))
         private set
     // Ikon tema: warnai layer monochrome ikon aplikasi (Android 13+).
@@ -162,6 +165,19 @@ class LauncherSettings(context: Context) {
     fun updateWallpaperBrightness(v: Float) { wallpaperBrightness = v.coerceIn(0.35f, 1.5f); prefs.edit().putFloat(KEY_WALLPAPER_BRIGHTNESS, wallpaperBrightness).apply() }
     fun updateWallpaperParallax(v: Boolean) { wallpaperParallax = v; prefs.edit().putBoolean(KEY_WALLPAPER_PARALLAX, v).apply() }
     fun updateWallpaperMotion(v: Boolean) { wallpaperMotion = v; prefs.edit().putBoolean(KEY_WALLPAPER_MOTION, v).apply() }
+    fun updateReduceMotion(v: Boolean) {
+        reduceMotion = v
+        prefs.edit().putBoolean(KEY_REDUCE_MOTION, v).apply()
+        if (v) {
+            // Keep heavy effects off when the user asks for reduced motion.
+            wallpaperParallax = false
+            wallpaperMotion = false
+            prefs.edit()
+                .putBoolean(KEY_WALLPAPER_PARALLAX, false)
+                .putBoolean(KEY_WALLPAPER_MOTION, false)
+                .apply()
+        }
+    }
     fun updateThemedIcons(v: Boolean) { themedIcons = v; prefs.edit().putBoolean(KEY_THEMED_ICONS, v).apply() }
     fun updateIconOpacity(v: Float) { iconOpacity = v.coerceIn(0.25f, 1f); prefs.edit().putFloat(KEY_ICON_OPACITY, iconOpacity).apply() }
 
@@ -285,6 +301,7 @@ class LauncherSettings(context: Context) {
         const val KEY_WALLPAPER_BRIGHTNESS = "wallpaper_brightness"
         const val KEY_WALLPAPER_PARALLAX = "wallpaper_parallax"
         const val KEY_WALLPAPER_MOTION = "wallpaper_motion"
+        const val KEY_REDUCE_MOTION = "reduce_motion"
         const val KEY_ICON_OPACITY = "icon_opacity"
         const val KEY_THEMED_ICONS = "themed_icons"
         const val KEY_THEME_ACCENT = "theme_accent"

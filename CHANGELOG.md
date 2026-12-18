@@ -1,3 +1,33 @@
+## Update — 18 Dec 2026: stability, accessibility, folders
+
+### Build / CI
+- Fixed compile failure: `Settings.Secure.ENABLED_NOTIFICATION_LISTENERS` (hidden API) replaced with the public string key `enabled_notification_listeners`.
+
+### Notification Access
+- Short positive cache to avoid UI flicker.
+- `settleGranted()` retries after returning from system Settings (OEM delay).
+
+### Motion / accessibility
+- New **Reduce motion** preference (`reduce_motion`) in Wallpaper Studio.
+- `AdaptiveMotionEngine` forces a reduced profile when the preference is on.
+- Home surface: content description for TalkBack; swipe-up opens the app drawer (in addition to double-tap / long-press).
+
+### Wallpaper
+- `WallpaperImageStore.cleanupOrphanedPrivateCopies()` removes unused private copies and stale `.part` files after apply/reset.
+
+### App folders (v1)
+- `AppFolderStore` persists named folders of package names.
+- App Drawer shows folder chips, create folder (+), and folder contents list.
+- Unit tests for encode/decode.
+
+### Localization & tests
+- New bilingual labels for reduce motion and folders.
+- Expanded `LocalizationTest` coverage for core catalog keys.
+- `AppFolderStoreTest` added.
+
+### Camera
+- Advanced page already uses full-resolution `TakePicture` (not thumbnail preview).
+
 ## Update — 17 butterflies & bilingual localization repair
 
 - Set the Favorite intro to exactly 17 butterflies on every performance profile.

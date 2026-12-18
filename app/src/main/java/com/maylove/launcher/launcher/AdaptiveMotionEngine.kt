@@ -84,6 +84,12 @@ fun ProvideAdaptiveMotion(content: @Composable () -> Unit) {
 }
 
 private fun readMotionProfile(context: Context): AdaptiveMotionProfile {
+    // User preference wins over automatic device tiering.
+    val reduceMotion = context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)
+        .getBoolean("reduce_motion", false)
+    if (reduceMotion) {
+        return AdaptiveMotionProfile("reduced", 0.55f, 900f, false, false, 0f, 0.30f)
+    }
     val activityManager = context.getSystemService(ActivityManager::class.java)
         ?: return AdaptiveMotionProfile("efficient", 0.68f, 760f, false, false, 0f, 0.35f)
     val powerManager = context.getSystemService(PowerManager::class.java)

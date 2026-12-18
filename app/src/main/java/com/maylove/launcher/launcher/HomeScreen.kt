@@ -5,6 +5,7 @@ import android.text.format.DateFormat as AndroidDateFormat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -44,6 +45,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -144,6 +147,9 @@ internal fun HomeScreen(
         Modifier
             .fillMaxSize()
             .testTag("home-gesture-surface")
+            .semantics {
+                contentDescription = "Home. Double-tap or swipe up for apps. Long-press for apps."
+            }
             // Dipasang pada induk: area daftar tidak lagi menelan gestur, sedangkan
             // ikon, tombol, dan widget tetap diutamakan karena mengonsumsi sentuhannya sendiri.
             .pointerInput(settings.quickLock) {
@@ -153,6 +159,21 @@ internal fun HomeScreen(
                     },
                     // Jalan cadangan ke drawer bila tombol bunga dimatikan.
                     onLongPress = { latestOpenAllApps() }
+                )
+            }
+            .pointerInput(Unit) {
+                var totalDrag = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onVerticalDrag = { _, dragAmount ->
+                        totalDrag += dragAmount
+                    },
+                    onDragEnd = {
+                        // Swipe up (negative Y in Compose) opens the app drawer.
+                        if (totalDrag < -80f) {
+                            latestOpenAllApps()
+                        }
+                    }
                 )
             }
     ) {

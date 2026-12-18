@@ -323,4 +323,32 @@ internal object WallpaperImageStore {
             if (file.parentFile == directory) file.delete()
         }
     }
+
+    /**
+     * Delete private wallpaper copies that are no longer referenced by [keepUriText].
+     * Safe to call after applying a new wallpaper or clearing the custom one.
+     */
+    fun cleanupOrphanedPrivateCopies(context: Context, keepUriText: String?): Int {
+        val directory = File(context.filesDir, DIRECTORY)
+        if (!directory.isDirectory) return 0
+        val keepPath = keepUriText
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            ?.takeIf { it.scheme == "file" }
+            ?.path
+            ?.let { runCatching { File(it).canonicalFile }.getOrNull() }
+        var removed = 0
+        directory.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            if (file.name.endsWith(".part")) {
+                // Stale encode leftovers.
+                if (file.delete()) removed++
+                return@forEach
+            }
+            val canonical = runCatching { file.canonicalFile }.getOrNull() ?: return@forEach
+            if (keepPath != null && canonical == keepPath) return@forEach
+            if (file.delete()) removed++
+        }
+        return removed
+    }
 }

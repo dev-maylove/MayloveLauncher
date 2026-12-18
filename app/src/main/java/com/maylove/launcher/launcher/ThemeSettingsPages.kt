@@ -1230,10 +1230,17 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
         }
         SettingsSwitchRow("Animasi wallpaper", "Gerakan cahaya lembut di latar launcher", settings.wallpaperMotion, settings::updateWallpaperMotion)
         SettingsSwitchRow("Parallax sensor", "Latar mengikuti kemiringan perangkat", settings.wallpaperParallax, settings::updateWallpaperParallax)
+        SettingsSwitchRow(
+            "Kurangi gerakan",
+            "Matikan parallax/animasi berat untuk perangkat lemah atau preferensi aksesibilitas",
+            settings.reduceMotion,
+            settings::updateReduceMotion
+        )
         if (settings.customWallpaperUri != null || settings.wallpaperPreset >= 0) {
             Text("Kembalikan wallpaper bawaan", color = SettingsAccent, modifier = Modifier.clickable {
                 releaseWallpaper(settings.customWallpaperUri)
                 settings.updateWallpaperUri(null); settings.updateWallpaperPreset(-1)
+                WallpaperImageStore.cleanupOrphanedPrivateCopies(context.applicationContext, null)
             }.padding(vertical=14.dp))
         }
         Spacer(Modifier.height(24.dp))
@@ -1261,6 +1268,10 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
                         // clear the just-saved URI and silently restore the default artwork.
                         settings.updateWallpaperUri(stored)
                         if (previous != stored) releaseWallpaper(previous)
+                        WallpaperImageStore.cleanupOrphanedPrivateCopies(
+                            context.applicationContext,
+                            stored
+                        )
                     }
                     Toast.makeText(context, com.maylove.launcher.ui.localizedUiText(
                         if (stored != null) "Wallpaper diterapkan" else "Gagal memakai foto ini"

@@ -238,19 +238,9 @@ internal fun ProductivityPage(
             }
             notificationHelpStep = 0
         }
-        val immediate = hasNotificationAccess()
-        if (immediate) {
-            settle(true)
-        } else {
-            scope.launch {
-                var granted = false
-                repeat(5) {
-                    delay(400)
-                    granted = hasNotificationAccess()
-                    if (granted) return@repeat
-                }
-                settle(granted)
-            }
+        scope.launch {
+            val granted = NotificationAccess.settleGranted(context.applicationContext)
+            settle(granted)
         }
     }
 

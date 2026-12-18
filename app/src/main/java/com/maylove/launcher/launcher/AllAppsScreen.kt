@@ -17,6 +17,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,7 +47,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +77,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.maylove.launcher.apps.AppFolderStore
 import com.maylove.launcher.apps.ListRow
 import com.maylove.launcher.apps.SectionKind
 import com.maylove.launcher.settings.LauncherSettings
@@ -120,6 +125,9 @@ internal fun AllAppsScreen(
     }
     val listRows = baseRows
     val context = LocalContext.current
+    val folderStore = remember { AppFolderStore(context) }
+    var folders by remember { mutableStateOf(folderStore.listFolders()) }
+    var openFolderId by remember { mutableStateOf<String?>(null) }
     val accent = Color(settings.themeAccent)
     val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
         Brush.verticalGradient(
@@ -264,6 +272,93 @@ internal fun AllAppsScreen(
                             keyboard?.hide()
                         }
                     )
+                }
+            }
+
+            if (!searchOpen && !searching && folders.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    folders.forEach { folder ->
+                        val selected = openFolderId == folder.id
+                        Text(
+                            text = folder.name,
+                            color = if (selected) Color.White else Color(0xCCFFFFFF),
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) accent.copy(alpha = 0.55f) else Color(0x55301840))
+                                .clickable {
+                                    openFolderId = if (selected) null else folder.id
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                    Text(
+                        text = "+",
+                        color = Color(0xFFBFE4FF),
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0x55301840))
+                            .clickable {
+                                val created = folderStore.createFolder(
+                                    com.maylove.launcher.ui.localizedUiText("New folder")
+                                )
+                                folders = folderStore.listFolders()
+                                openFolderId = created.id
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            val activeFolder = folders.firstOrNull { it.id == openFolderId }
+            if (activeFolder != null && !searching) {
+                val folderApps = drawerApps.filter { it.packageName in activeFolder.packages }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        text = activeFolder.name,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp
+                    )
+                    if (folderApps.isEmpty()) {
+                        Text(
+                            text = com.maylove.launcher.ui.localizedUiText("Empty folder"),
+                            color = Color(0x88FFFFFF),
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    } else {
+                        folderApps.forEach { app ->
+                            AppEntry(
+                                app = app,
+                                isFavorite = app.packageName in favorites,
+                                settings = settings,
+                                notificationCount = counts[app.packageName] ?: 0,
+                                large = false,
+                                onLaunch = { onLaunch(app.packageName) },
+                                onToggleFavorite = { onToggleFavorite(app.packageName) },
+                                onHide = {
+                                    folderStore.removeFromFolder(activeFolder.id, app.packageName)
+                                    folders = folderStore.listFolders()
+                                },
+                                onAddToFolder = {
+                                    // Already in this folder — treat as remove for quick ungroup.
+                                    folderStore.removeFromFolder(activeFolder.id, app.packageName)
+                                    folders = folderStore.listFolders()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                 }
             }
 

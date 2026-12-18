@@ -93,6 +93,7 @@ internal fun AppEntry(
     onToggleFavorite: () -> Unit,
     onMove: (Int) -> Unit = {},
     onHide: (() -> Unit)? = null,
+    onAddToFolder: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     forceShowIcon: Boolean = false,
     /** Nonaktifkan menu tahan saat App Drawer sedang dalam mode drag-and-drop. */
@@ -246,6 +247,15 @@ internal fun AppEntry(
                     onClick = {
                         menuOpen = false
                         onHide()
+                    }
+                )
+            }
+            if (onAddToFolder != null) {
+                DropdownMenuItem(
+                    text = { Text("Tambah ke folder") },
+                    onClick = {
+                        menuOpen = false
+                        onAddToFolder()
                     }
                 )
             }

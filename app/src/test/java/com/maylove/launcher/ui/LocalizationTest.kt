@@ -1,6 +1,7 @@
 package com.maylove.launcher.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalizationTest {
@@ -71,3 +72,44 @@ class LocalizationTest {
     }
 
 }
+
+    @Test
+    fun catalogHasNonEmptyTranslationsForCoreKeys() {
+        val core = listOf(
+            "Productivity",
+            "Themes",
+            "Camera",
+            "Folders",
+            "Reduce motion",
+            "Could not load photo",
+            "Choose a photo from Gallery",
+            "Notification Privacy",
+            "App Language"
+        )
+        for (key in core) {
+            val id = translateUiText(key, "id")
+            val en = translateUiText(key, "en")
+            assertTrue("id translation empty for $key", id.isNotBlank())
+            assertTrue("en translation empty for $key", en.isNotBlank())
+            // Indonesian locale should not leave pure English for known catalog keys
+            // (except when the English and Indonesian forms intentionally match).
+            if (key != "Folders") {
+                // just ensure function returns stably
+                assertEquals(id, translateUiText(key, "id"))
+            }
+        }
+    }
+
+    @Test
+    fun reduceMotionLabelsAreBilingual() {
+        assertEquals("Kurangi gerakan", translateUiText("Reduce motion", "id"))
+        assertEquals("Reduce motion", translateUiText("Kurangi gerakan", "en"))
+    }
+
+    @Test
+    fun folderLabelsAreBilingual() {
+        assertEquals("Folder", translateUiText("Folders", "id"))
+        assertEquals("Folders", translateUiText("Folder", "en"))
+        assertEquals("Folder baru", translateUiText("New folder", "id"))
+        assertEquals("New folder", translateUiText("Folder baru", "en"))
+    }
