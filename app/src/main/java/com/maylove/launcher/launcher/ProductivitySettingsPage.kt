@@ -90,7 +90,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.MusicNote
@@ -411,11 +410,6 @@ internal fun ProductivityPage(
             if (hiddenCount == 0) "Sembunyikan aplikasi dari Home dan All Apps" else "$hiddenCount aplikasi disembunyikan",
             onOpenHidden
         )
-        NavRow(Icons.Outlined.Info, "MaYlove App Info", "Buka izin dan pengaturan aplikasi di Android") {
-            safeStart(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            })
-        }
         ToggleRow(
             Icons.Outlined.StarOutline, "Suggest Often-Used Apps",
             "Tampilkan 3 aplikasi yang paling sering dipakai di Home (butuh Usage access)",

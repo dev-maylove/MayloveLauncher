@@ -248,7 +248,10 @@ class MainActivity : ComponentActivity() {
                 // Daftar kosong akibat kegagalan/keadaan sementara tidak boleh menghapus
                 // favorit dan aplikasi tersembunyi milik pengguna.
                 val updated = withContext(Dispatchers.IO) {
-                    repository.pruneUninstalled(apps.mapTo(HashSet()) { it.packageName })
+                    val installedPackages = apps.mapTo(HashSet()) { it.packageName }
+                    repository.pruneUninstalled(installedPackages)
+                    com.maylove.launcher.apps.AppFolderStore(applicationContext)
+                        .pruneUninstalled(installedPackages)
                     repository.loadFavorites() to repository.loadHidden()
                 }
                 prunePending = false

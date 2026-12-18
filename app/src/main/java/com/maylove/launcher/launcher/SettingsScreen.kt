@@ -73,7 +73,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Brush
@@ -254,9 +253,7 @@ internal fun SettingsScreen(
                 )
                 SettingsPage.ThemesMy -> MyThemesPage(
                     settings = settings,
-                    onBack = { page = SettingsPage.Themes },
-                    onPickReady = { page = SettingsPage.ThemesReady },
-                    onCreate = { page = SettingsPage.ThemesEdit }
+                    onBack = { page = SettingsPage.Themes }
                 )
                 SettingsPage.ThemesReady -> ReadyMadeThemesPage(
                     settings = settings,
@@ -316,7 +313,6 @@ internal fun SettingsScreen(
                             }
                         )
                     },
-                    onOpenBackup = { page = SettingsPage.Backup },
                     onOpenFlowerPetal = { page = SettingsPage.FlowerPetal }
                 )
                 SettingsPage.FlowerPetal -> FlowerPetalSettingsPage(

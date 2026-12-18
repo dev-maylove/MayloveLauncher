@@ -35,4 +35,18 @@ class AppFolderStoreTest {
         assertEquals("Games", decoded[0].name)
         assertEquals(listOf("com.game"), decoded[0].packages)
     }
+    @Test
+    fun pruneFolders_removesUninstalledPackagesAndEmptyFolders() {
+        val folders = listOf(
+            AppFolderStore.Folder("f1", "Social", listOf("com.keep", "com.removed")),
+            AppFolderStore.Folder("f2", "Empty after prune", listOf("com.gone"))
+        )
+
+        val result = AppFolderStore.pruneFolders(folders, setOf("com.keep"))
+
+        assertEquals(1, result.size)
+        assertEquals("f1", result.single().id)
+        assertEquals(listOf("com.keep"), result.single().packages)
+    }
+
 }

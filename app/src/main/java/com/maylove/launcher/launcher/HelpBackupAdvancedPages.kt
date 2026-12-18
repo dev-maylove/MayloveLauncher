@@ -74,7 +74,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Brush
@@ -104,7 +103,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Timer
@@ -182,12 +180,6 @@ internal fun HelpFeedbackPage(onBack: () -> Unit, onOpenGuide: () -> Unit) {
             "Pelajari cara memakai fitur MaYlove Launcher",
             onClick = onOpenGuide
         )
-
-        MenuRow(
-            Icons.Outlined.Share,
-            "Share MaYlove Launcher",
-            "Ajak teman mencoba launcher ini"
-        ) { shareApp(context) }
 
         MenuRow(
             Icons.Outlined.Lightbulb,
@@ -408,7 +400,7 @@ internal fun BackupPage(onBack: () -> Unit) {
     ) {
         SubPageHeader("Backup & Restore", onBack)
         Text(
-            "Cadangan berisi pengaturan, favorit, aplikasi tersembunyi, dan tema. Widget tidak ikut karena hanya berlaku di perangkat ini. " +
+            "Cadangan berisi pengaturan, favorit, aplikasi tersembunyi, folder aplikasi, dan tema. Widget tidak ikut karena hanya berlaku di perangkat ini. " +
                 "Memulihkan akan menimpa pengaturan saat ini.",
             color = SettingsMuted,
             fontSize = 14.sp,
@@ -461,7 +453,6 @@ internal fun AdvancedPage(
     onBack: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
-    onOpenBackup: () -> Unit,
     onOpenFlowerPetal: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -622,26 +613,19 @@ internal fun AdvancedPage(
         ) { onOpenAppInfo() }
 
         MenuRow(
-            Icons.Outlined.Save,
-            "Backup & Restore",
-            null
-        ) {
-            onOpenBackup()
-        }
-
-        MenuRow(
             Icons.Outlined.Description,
             "Changelog",
-            null
+            "Lihat ringkasan perubahan versi ini"
         ) {
-            Toast.makeText(
-                context,
-                com.maylove.launcher.ui.localizedUiText("""MaYlove Launcher ${BuildConfig.VERSION_NAME}
-• Themes & Productivity menus
-• Flower App Drawer & animations
-• Settings redesign"""),
-                Toast.LENGTH_LONG
-            ).show()
+            dialog = (
+                if (settings.appLanguage == "id") "Riwayat Perubahan" else "Changelog"
+            ) to com.maylove.launcher.ui.localizedUiText(
+                "MaYlove Launcher ${BuildConfig.VERSION_NAME}\n\n" +
+                    "• Themes & Productivity menus\n" +
+                    "• Flower App Drawer & animations\n" +
+                    "• Settings redesign\n" +
+                    "• Stability and bug fixes"
+            )
         }
 
         MenuRow(

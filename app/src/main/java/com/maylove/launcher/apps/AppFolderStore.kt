@@ -22,9 +22,9 @@ private val Context.appFolderDataStore: DataStore<Preferences> by preferencesDat
  * One-time migration copies legacy SharedPreferences (`launcher_preferences` /
  * `app_folders_v1`) into DataStore, then clears the old key.
  *
- * Synchronous [listFolders]/[persist] use a short [runBlocking] so existing
- * Compose call sites stay simple; UI work should still happen on the main thread
- * only for small folder JSON payloads.
+ * The public methods are synchronous wrappers around DataStore for compatibility.
+ * Call them from Dispatchers.IO, never directly during Compose composition or
+ * from a main-thread click callback.
  */
 class AppFolderStore(context: Context) {
     private val appContext = context.applicationContext
@@ -73,7 +73,11 @@ class AppFolderStore(context: Context) {
     }
 
     fun addToFolder(folderId: String, packageName: String) {
-        val folders = listFolders().map { folder ->
+        val current = listFolders()
+        // A stale dialog must not remove the app from its current folder if the target
+        // folder was deleted before the user confirmed the action.
+        if (current.none { it.id == folderId }) return
+        val folders = current.map { folder ->
             val without = folder.packages.filterNot { it == packageName }
             if (folder.id == folderId) folder.copy(packages = (without + packageName).distinct())
             else folder.copy(packages = without)
@@ -95,6 +99,11 @@ class AppFolderStore(context: Context) {
 
     fun folderIdForPackage(packageName: String): String? =
         listFolders().firstOrNull { packageName in it.packages }?.id
+
+    /** Remove uninstalled packages from folders and discard folders that become empty. */
+    fun pruneUninstalled(installedPackages: Set<String>) {
+        persist(pruneFolders(listFolders(), installedPackages))
+    }
 
     /** Replace the entire folder list (used by backup restore). */
     fun replaceAll(folders: List<Folder>) {
@@ -128,6 +137,11 @@ class AppFolderStore(context: Context) {
         private val KEY_FOLDERS = stringPreferencesKey("folders_json")
         private const val LEGACY_PREFS = "launcher_preferences"
         private const val LEGACY_KEY = "app_folders_v1"
+
+        internal fun pruneFolders(folders: List<Folder>, installedPackages: Set<String>): List<Folder> =
+            folders.map { folder ->
+                folder.copy(packages = folder.packages.filter { it in installedPackages })
+            }.filter { it.packages.isNotEmpty() }
 
         internal fun encode(folders: List<Folder>): String {
             val array = JSONArray()

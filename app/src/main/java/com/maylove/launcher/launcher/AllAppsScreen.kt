@@ -83,8 +83,10 @@ import com.maylove.launcher.apps.SectionKind
 import com.maylove.launcher.settings.LauncherSettings
 import com.maylove.launcher.ui.GradientTextBrush
 import com.maylove.launcher.ui.Text
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * App drawer — Flower Petal Interface.
@@ -124,18 +126,32 @@ internal fun AllAppsScreen(
         if (searching) rows else rows.filterNot { it is ListRow.Section }
     }
     val listRows = baseRows
-    val context = LocalContext.current
-    val folderStore = remember { AppFolderStore(context) }
-    var folders by remember { mutableStateOf(folderStore.listFolders()) }
+    val context = LocalContext.current.applicationContext
+    var folderStore by remember { mutableStateOf<AppFolderStore?>(null) }
+    var folders by remember { mutableStateOf<List<AppFolderStore.Folder>>(emptyList()) }
     var openFolderId by remember { mutableStateOf<String?>(null) }
     var pendingAddPackage by remember { mutableStateOf<String?>(null) }
     var pendingRenameFolderId by remember { mutableStateOf<String?>(null) }
     var renameDraft by remember { mutableStateOf("") }
     var folderMenuId by remember { mutableStateOf<String?>(null) }
-    fun refreshFolders() { folders = folderStore.listFolders() }
+
+    // DataStore migration/read must never block Compose composition on the main thread.
+    LaunchedEffect(context) {
+        val initialized = withContext(Dispatchers.IO) { AppFolderStore(context) }
+        val initialFolders = withContext(Dispatchers.IO) { initialized.listFolders() }
+        folderStore = initialized
+        folders = initialFolders
+    }
+    fun refreshFolders() {
+        val store = folderStore ?: return
+        scope.launch {
+            val updated = withContext(Dispatchers.IO) { store.listFolders() }
+            folders = updated
+        }
+    }
     fun requestAddToFolder(packageName: String) {
-        folders = folderStore.listFolders()
         pendingAddPackage = packageName
+        refreshFolders()
     }
     val accent = Color(settings.themeAccent)
     val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
@@ -329,11 +345,14 @@ internal fun AllAppsScreen(
                             .clip(CircleShape)
                             .background(Color(0x55301840))
                             .clickable {
-                                val created = folderStore.createFolder(
-                                    com.maylove.launcher.ui.localizedUiText("New folder")
-                                )
-                                folders = folderStore.listFolders()
-                                openFolderId = created.id
+                                val store = folderStore ?: return@clickable
+                                scope.launch {
+                                    val created = withContext(Dispatchers.IO) {
+                                        store.createFolder(com.maylove.launcher.ui.localizedUiText("New folder"))
+                                    }
+                                    folders = withContext(Dispatchers.IO) { store.listFolders() }
+                                    openFolderId = created.id
+                                }
                             }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
@@ -368,12 +387,22 @@ internal fun AllAppsScreen(
                                 onLaunch = { onLaunch(app.packageName) },
                                 onToggleFavorite = { onToggleFavorite(app.packageName) },
                                 onHide = {
-                                    folderStore.removeFromFolder(activeFolder.id, app.packageName)
-                                    folders = folderStore.listFolders()
+                                    // Hide means hide from the entire drawer, not merely remove from this folder.
+                                    onHide(app.packageName)
+                                    folderStore?.let { store ->
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { store.removeFromFolder(activeFolder.id, app.packageName) }
+                                            folders = withContext(Dispatchers.IO) { store.listFolders() }
+                                        }
+                                    }
                                 },
                                 onAddToFolder = {
-                                    folderStore.removeFromFolder(activeFolder.id, app.packageName)
-                                    folders = folderStore.listFolders()
+                                    folderStore?.let { store ->
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { store.removeFromFolder(activeFolder.id, app.packageName) }
+                                            folders = withContext(Dispatchers.IO) { store.listFolders() }
+                                        }
+                                    }
                                 },
                                 addToFolderLabel = com.maylove.launcher.ui.localizedUiText("Remove from folder"),
                                 modifier = Modifier.fillMaxWidth()
@@ -571,10 +600,13 @@ internal fun AllAppsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    folderStore.deleteFolder(folder.id)
-                                    if (openFolderId == folder.id) openFolderId = null
-                                    refreshFolders()
-                                    folderMenuId = null
+                                    val store = folderStore ?: return@clickable
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { store.deleteFolder(folder.id) }
+                                        if (openFolderId == folder.id) openFolderId = null
+                                        folders = withContext(Dispatchers.IO) { store.listFolders() }
+                                        folderMenuId = null
+                                    }
                                 }
                                 .padding(vertical = 10.dp)
                         )
@@ -608,9 +640,13 @@ internal fun AllAppsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        folderStore.renameFolder(fid, renameDraft)
-                        refreshFolders()
-                        pendingRenameFolderId = null
+                        val store = folderStore ?: return@TextButton
+                        val name = renameDraft
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.renameFolder(fid, name) }
+                            folders = withContext(Dispatchers.IO) { store.listFolders() }
+                            pendingRenameFolderId = null
+                        }
                     }
                 ) { Text(com.maylove.launcher.ui.localizedUiText("Apply theme").let { "OK" }) }
             },
@@ -651,15 +687,18 @@ internal fun AllAppsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        folderStore.addToFolder(folder.id, pkg)
-                                        refreshFolders()
-                                        pendingAddPackage = null
-                                        openFolderId = folder.id
-                                        Toast.makeText(
-                                            context,
-                                            com.maylove.launcher.ui.localizedUiText("Added to folder"),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                        val store = folderStore ?: return@clickable
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { store.addToFolder(folder.id, pkg) }
+                                            folders = withContext(Dispatchers.IO) { store.listFolders() }
+                                            pendingAddPackage = null
+                                            openFolderId = folder.id
+                                            Toast.makeText(
+                                                context,
+                                                com.maylove.launcher.ui.localizedUiText("Added to folder"),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     }
                                     .padding(vertical = 10.dp)
                             )
@@ -670,13 +709,18 @@ internal fun AllAppsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val created = folderStore.createFolder(
-                            com.maylove.launcher.ui.localizedUiText("New folder"),
-                            listOf(pkg)
-                        )
-                        refreshFolders()
-                        pendingAddPackage = null
-                        openFolderId = created.id
+                        val store = folderStore ?: return@TextButton
+                        scope.launch {
+                            val created = withContext(Dispatchers.IO) {
+                                store.createFolder(
+                                    com.maylove.launcher.ui.localizedUiText("New folder"),
+                                    listOf(pkg)
+                                )
+                            }
+                            folders = withContext(Dispatchers.IO) { store.listFolders() }
+                            pendingAddPackage = null
+                            openFolderId = created.id
+                        }
                     }
                 ) {
                     Text(com.maylove.launcher.ui.localizedUiText("New folder"))

@@ -115,9 +115,7 @@ internal fun WallpaperPickerPage(settings: LauncherSettings, onBack: () -> Unit)
         )
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
-        Spacer(Modifier.height(24.dp))
-        Text("Wallpaper Studio", color = SettingsAccent, fontSize = 26.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        SubPageHeader("Wallpaper Studio", onBack)
         Text("Pilih gaya, lihat preview, lalu terapkan. Semua pilihan tersimpan di perangkat.",
             color = SettingsMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))

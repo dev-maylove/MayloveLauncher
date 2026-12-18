@@ -73,7 +73,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Brush
@@ -348,17 +347,7 @@ internal fun ThemesHubPage(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
             .padding(horizontal = 22.dp)
             .padding(bottom = 28.dp)
     ) {
-        Spacer(Modifier.height(28.dp))
-        Text(
-            "Themes",
-            color = SettingsText,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 6.dp)
-        )
+        SubPageHeader("Themes", onBack)
         Text(
             "Craft the look of your Home screen",
             color = SettingsMuted,
@@ -368,12 +357,6 @@ internal fun ThemesHubPage(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
                 .padding(bottom = 28.dp)
         )
 
-        PremiumThemeMenuCard(
-            icon = Icons.Outlined.AddCircleOutline,
-            title = "Create Theme",
-            subtitle = "Design accents, background, and dim from scratch",
-            onClick = { onOpen(SettingsPage.ThemesEdit) }
-        )
         PremiumThemeMenuCard(
             icon = Icons.Outlined.Edit,
             title = "Edit Current Theme",
@@ -452,9 +435,7 @@ private fun PremiumThemeMenuCard(
 
 @Composable
 internal fun MyThemesEmpty(
-    onBack: () -> Unit,
-    onPickReady: () -> Unit,
-    onCreate: () -> Unit
+    onBack: () -> Unit
 ) {
     Column(
         Modifier
@@ -463,14 +444,8 @@ internal fun MyThemesEmpty(
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(32.dp))
-        Text(
-            "My Themes",
-            color = SettingsText,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = 28.dp)
-        )
+        SubPageHeader("My Themes", onBack)
+        Spacer(Modifier.height(8.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy((-22).dp),
             verticalAlignment = Alignment.CenterVertically
@@ -482,37 +457,19 @@ internal fun MyThemesEmpty(
         Spacer(Modifier.height(32.dp))
         Text("Nothing here yet", color = SettingsText, fontSize = 22.sp, fontWeight = FontWeight.Medium)
         Text(
-            "Save a theme from the studio, import one from a friend,\nor pick a ready-made look to get started.",
+            "Save a theme from the studio or import one from a friend.\nYour saved themes will appear here.",
             color = SettingsMuted,
             fontSize = 14.sp,
             textAlign = TextAlign.Center,
             lineHeight = 20.sp,
             modifier = Modifier.padding(top = 12.dp, bottom = 28.dp)
         )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(PinkBtn)
-                .clickable(onClick = onPickReady)
-                .padding(vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Brush, null, tint = PinkBtnDark, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Browse ready-made", color = PinkBtnDark, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
         Text(
-            "Create your own",
-            color = SettingsText,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier
-                .padding(top = 16.dp)
-                .clickable(onClick = onCreate)
-                .padding(12.dp)
+            "Open Theme Studio from the Themes menu to design and save your first theme.",
+            color = SettingsMuted,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 12.dp)
         )
     }
 }
@@ -545,13 +502,11 @@ internal fun MiniPhonePreview(bg: Color, modifier: Modifier) {
 @Composable
 internal fun MyThemesPage(
     settings: LauncherSettings,
-    onBack: () -> Unit,
-    onPickReady: () -> Unit,
-    onCreate: () -> Unit
+    onBack: () -> Unit
 ) {
     val context = LocalContext.current
     if (settings.myThemes.isEmpty()) {
-        MyThemesEmpty(onBack, onPickReady, onCreate)
+        MyThemesEmpty(onBack)
         return
     }
     Column(
@@ -561,16 +516,7 @@ internal fun MyThemesPage(
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp)
     ) {
-        Spacer(Modifier.height(28.dp))
-        Text(
-            "My Themes",
-            color = SettingsText,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 6.dp)
-        )
+        SubPageHeader("My Themes", onBack)
         Text(
             "${settings.myThemes.size} saved · tap Apply to use on Home",
             color = SettingsMuted,
@@ -634,18 +580,6 @@ internal fun MyThemesPage(
                 }
             }
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
-                .clickable(onClick = onCreate)
-                .padding(vertical = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Create new theme", color = SettingsText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        }
     }
 }
 
@@ -667,13 +601,7 @@ internal fun ReadyMadeThemesPage(
             .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(28.dp))
-        Text(
-            "Ready-Made",
-            color = SettingsText,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        SubPageHeader("Ready-Made Themes", onBack)
         Text(
             theme.name,
             color = SettingsMuted,
@@ -810,14 +738,7 @@ internal fun CommunityThemesPage(settings: LauncherSettings, onBack: () -> Unit,
             .padding(horizontal = 22.dp)
             .padding(bottom = 28.dp)
     ) {
-        Spacer(Modifier.height(28.dp))
-        Text(
-            "Share & Import",
-            color = SettingsText,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
+        SubPageHeader("Share & Import", onBack)
         Text(
             "Send your look as text, or paste a theme code into My Themes.",
             color = SettingsMuted,
@@ -920,13 +841,7 @@ internal fun EditThemePage(
             .padding(bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(28.dp))
-        Text(
-            "Theme Studio",
-            color = SettingsText,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        SubPageHeader("Theme Studio", onBack)
         Text(
             "Live preview · changes apply as you edit",
             color = SettingsMuted,

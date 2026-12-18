@@ -65,18 +65,17 @@ object BackupManager {
             }
             data.put(name, file)
         }
-        // App folders live in DataStore; include a portable JSON snapshot.
-        runCatching {
-            val foldersJson = com.maylove.launcher.apps.AppFolderStore.encode(
-                com.maylove.launcher.apps.AppFolderStore(context).listFolders()
-            )
-            data.put(
-                "app_folders",
-                JSONObject()
-                    .put("t", "s")
-                    .put("v", foldersJson)
-            )
-        }
+        // App folders live in DataStore; include them in the backup. Do not silently
+        // omit them if the read fails, otherwise a successful backup would be incomplete.
+        val foldersJson = com.maylove.launcher.apps.AppFolderStore.encode(
+            com.maylove.launcher.apps.AppFolderStore(context).listFolders()
+        )
+        data.put(
+            "app_folders",
+            JSONObject()
+                .put("t", "s")
+                .put("v", foldersJson)
+        )
 
         val result = JSONObject()
             .put("app", APP_ID)
