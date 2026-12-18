@@ -128,6 +128,12 @@ internal fun AllAppsScreen(
     val folderStore = remember { AppFolderStore(context) }
     var folders by remember { mutableStateOf(folderStore.listFolders()) }
     var openFolderId by remember { mutableStateOf<String?>(null) }
+    var pendingAddPackage by remember { mutableStateOf<String?>(null) }
+    fun refreshFolders() { folders = folderStore.listFolders() }
+    fun requestAddToFolder(packageName: String) {
+        folders = folderStore.listFolders()
+        pendingAddPackage = packageName
+    }
     val accent = Color(settings.themeAccent)
     val bgBrush = remember(settings.themeTop, settings.themeBottom, settings.themeDim) {
         Brush.verticalGradient(
@@ -452,7 +458,8 @@ internal fun AllAppsScreen(
                                                     allowShadow = false,
                                                     onLaunch = { onLaunch(pkg) },
                                                     onToggleFavorite = { onToggleFavorite(pkg) },
-                                                    onHide = { onHide(pkg) }
+                                                    onHide = { onHide(pkg) },
+                                                    onAddToFolder = { requestAddToFolder(pkg) }
                                                 )
                                             }
                                         }
@@ -481,6 +488,7 @@ internal fun AllAppsScreen(
                             onLaunch = onLaunch,
                             onToggleFavorite = onToggleFavorite,
                             onHide = onHide,
+                            onAddToFolder = { requestAddToFolder(it) },
                             onMoveFavorite = onMoveFavorite,
                             // Extend the Favorites canvas behind the search field while
                             // keeping its bottom edge fixed, so the portrait fills the top gap.
@@ -518,6 +526,75 @@ internal fun AllAppsScreen(
         }
 
     }
+
+    // Folder picker: long-press → Tambah ke folder from flower or search grid.
+    pendingAddPackage?.let { pkg ->
+        val appLabel = drawerApps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+        AlertDialog(
+            onDismissRequest = { pendingAddPackage = null },
+            title = { Text(com.maylove.launcher.ui.localizedUiText("Add to folder")) },
+            text = {
+                Column {
+                    Text(
+                        text = appLabel,
+                        color = Color(0xCCFFFFFF),
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                    if (folders.isEmpty()) {
+                        Text(
+                            com.maylove.launcher.ui.localizedUiText("Empty folder"),
+                            color = Color(0x99FFFFFF),
+                            fontSize = 13.sp
+                        )
+                    } else {
+                        folders.forEach { folder ->
+                            Text(
+                                text = folder.name,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        folderStore.addToFolder(folder.id, pkg)
+                                        refreshFolders()
+                                        pendingAddPackage = null
+                                        openFolderId = folder.id
+                                        Toast.makeText(
+                                            context,
+                                            com.maylove.launcher.ui.localizedUiText("Added to folder"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    .padding(vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val created = folderStore.createFolder(
+                            com.maylove.launcher.ui.localizedUiText("New folder"),
+                            listOf(pkg)
+                        )
+                        refreshFolders()
+                        pendingAddPackage = null
+                        openFolderId = created.id
+                    }
+                ) {
+                    Text(com.maylove.launcher.ui.localizedUiText("New folder"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAddPackage = null }) {
+                    Text(com.maylove.launcher.ui.localizedUiText("Back"))
+                }
+            }
+        )
+    }
+
 }
 
 @Composable

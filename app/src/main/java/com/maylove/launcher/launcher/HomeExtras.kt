@@ -234,6 +234,44 @@ internal fun HomeExtras(
             }
         }
 
+        // --- Cuaca (privacy-first: tidak meminta izin lokasi; ketuk membuka prakiraan di peramban) ---
+        if (settings.weatherForecast) {
+            val weatherLabel = com.maylove.launcher.ui.localizedUiText("Weather Forecast")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0x55301840))
+                    .clickable {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://www.google.com/search?q=weather")
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = rowArrangement,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "☁  $weatherLabel",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = textAlign,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(
+                    text = com.maylove.launcher.ui.localizedUiText("Open"),
+                    color = accent,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
         // --- Aplikasi musik (saat tidak ada lagu diputar) ---
         if (settings.musicApps && !(settings.mediaPlayer && playing != null)) {
             val music = rememberMusicApps(apps, 4)

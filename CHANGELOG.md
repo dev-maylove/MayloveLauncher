@@ -1,3 +1,17 @@
+## Update — 18 Dec 2026 (CEO sprint: folders, DataStore pilot, split, weather)
+
+### Product decisions
+- **Folders**: complete membership UX from flower grid + search (long-press → Tambah ke folder → picker / folder baru).
+- **DataStore**: migrate **AppFolderStore only**; full `LauncherSettings` migration deferred (see `docs/DATASTORE_MIGRATION.md`).
+- **ThemeSettingsPages**: wallpaper studio extracted to `WallpaperSettingsPages.kt` (~1.1k / ~0.45k lines).
+- **Weather**: privacy-first Home card — no location permission; opens browser forecast when enabled.
+
+### Engineering
+- `FlowerAppIcon` / `LoveShapeDrawer` gain `onAddToFolder`.
+- Folder picker dialog in App Drawer.
+- `datastore-preferences` dependency; legacy SP folder key migrated once.
+- Productivity: Weather Forecast is a toggle that drives the Home card.
+
 ## Update — 18 Dec 2026: stability, accessibility, folders
 
 ### Build / CI

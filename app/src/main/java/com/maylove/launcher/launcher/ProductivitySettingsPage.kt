@@ -361,8 +361,15 @@ internal fun ProductivityPage(
             } else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
         }
         NavRow(Icons.Outlined.CalendarToday, "Open Calendar", "Buka aplikasi kalender di perangkat") { openCalendarApp() }
-        NavRow(Icons.Outlined.Cloud, "Weather Forecast", "Buka prakiraan cuaca di peramban") {
-            safeStart(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=weather")))
+        ToggleRow(
+            Icons.Outlined.Cloud, "Weather Forecast",
+            "Kartu cuaca di Home · membuka prakiraan di peramban tanpa izin lokasi",
+            checked = settings.weatherForecast
+        ) { settings.updateWeatherForecast(it) }
+        if (settings.weatherForecast) {
+            NavRow(Icons.Outlined.Cloud, "Open weather", "Buka prakiraan cuaca di peramban sekarang") {
+                safeStart(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=weather")))
+            }
         }
         ToggleRow(
             Icons.Outlined.PlayArrow, "Media Player",

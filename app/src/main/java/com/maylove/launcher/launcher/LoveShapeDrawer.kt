@@ -195,6 +195,7 @@ internal fun LoveShapeDrawer(
     onLaunch: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onHide: (String) -> Unit,
+    onAddToFolder: (String) -> Unit = {},
     onMoveFavorite: (String, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
@@ -736,6 +737,7 @@ internal fun LoveShapeDrawer(
                     onLaunch = { if (!dragActive) onLaunch(app.packageName) },
                     onToggleFavorite = { onToggleFavorite(app.packageName) },
                     onHide = { onHide(app.packageName) },
+                    onAddToFolder = { onAddToFolder(app.packageName) },
                     onMove = if (isFav && favCount > 1) {
                         { delta -> latestMoveFavorite(app.packageName, delta) }
                     } else null,
@@ -970,6 +972,7 @@ internal fun FlowerAppIcon(
     onLaunch: () -> Unit,
     onToggleFavorite: () -> Unit,
     onHide: (() -> Unit)?,
+    onAddToFolder: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onMove: ((Int) -> Unit)? = null,
     /** True bila tile Favorit dapat dipindahkan dengan tekan-lama. */
@@ -1099,6 +1102,12 @@ internal fun FlowerAppIcon(
                 DropdownMenuItem(
                     text = { Text("Sembunyikan dari daftar") },
                     onClick = { menuOpen = false; onHide() }
+                )
+            }
+            if (onAddToFolder != null) {
+                DropdownMenuItem(
+                    text = { Text("Tambah ke folder") },
+                    onClick = { menuOpen = false; onAddToFolder() }
                 )
             }
             DropdownMenuItem(
