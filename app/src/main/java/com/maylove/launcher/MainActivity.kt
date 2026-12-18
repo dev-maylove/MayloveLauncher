@@ -193,6 +193,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Device Admin can be revoked from Android Settings while the launcher is stopped.
+        // Keep the stored toggle truthful so double-tap never appears configured but cannot lock.
+        if (settings.quickLock && !com.maylove.launcher.system.QuickLock.isAdminActive(this)) {
+            settings.updateQuickLock(false)
+        }
         refreshApps()
         favorites = repository.loadFavorites()
         hidden = repository.loadHidden()

@@ -191,6 +191,10 @@ internal fun ProductivityPage(
         fun refreshAccessFlags() {
             notificationAccessGranted = hasNotificationAccess()
             usageAccessGranted = UsageRepository(context).hasAccess()
+            // Device Admin may be revoked externally while this settings page is open.
+            if (settings.quickLock && !QuickLock.isAdminActive(context)) {
+                settings.updateQuickLock(false)
+            }
             if (notificationAccessGranted) {
                 applyPendingNotificationFeature()
                 notificationHelpStep = 0

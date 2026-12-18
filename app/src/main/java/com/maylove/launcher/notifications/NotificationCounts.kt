@@ -28,3 +28,7 @@ object HomeNotifications {
     fun update(items: List<HomeNotification>) { _items.value = items.sortedByDescending { it.postedAt } }
     fun remove(key: String) { _items.value = _items.value.filterNot { it.key == key } }
 }
+
+/** A notification is considered read only after its destination was successfully opened. */
+internal fun canDismissAfterOpen(contentIntentExists: Boolean, openSucceeded: Boolean): Boolean =
+    contentIntentExists && openSucceeded

@@ -50,3 +50,22 @@ Instrumentation test sources remain available for optional local device testing,
 ```
 
 The instrumentation tests cover Home → Flower App Drawer → Back, the Home double-tap gesture, notification-preview preference persistence, and AppWidgetHost ID persistence/release. The remaining provider-specific widget checks above require manual interaction with real installed widget providers.
+
+## Additional interaction / lifecycle checks (deep audit)
+
+- [ ] Revoke Device Admin from Android Settings while MaYlove is stopped; return to Home and confirm Quick Lock turns itself off and double-tap opens the drawer.
+- [ ] Revoke Device Admin while the Productivity page is visible; confirm the Quick Lock toggle updates without leaving/reopening the page.
+- [ ] Tap a notification with a valid destination; confirm the target opens and the notification is dismissed.
+- [ ] Tap an informational notification without a content PendingIntent; confirm it remains in the notification shade.
+- [ ] Tap a notification whose PendingIntent is canceled; confirm it remains in the notification shade and the launcher does not crash.
+- [ ] Disable notification previews while notifications are already active; confirm previews disappear immediately while counts remain.
+- [ ] Enable previews while notifications are already active; confirm previews appear without waiting for a new notification.
+- [ ] Revoke Notification Access while Home is visible; confirm counts and previews clear and no stale content remains after returning to Home.
+- [ ] Add widgets from providers with and without configuration activities; verify cancel, success, remove, provider uninstall, process recreation, and reboot paths.
+- [ ] Open Settings, Theme Studio, Wallpaper Studio, Widget management, and App Drawer in sequence; verify system Back and visible Back controls return to the expected parent screen.
+- [ ] Change wallpaper, rotate/recreate the Activity, force-stop/reopen, and reboot; verify the selected wallpaper remains readable and no stale temporary files are used.
+- [ ] Enable parallax and wallpaper motion, background the launcher, then return; verify sensor listeners and animations stop/restart with lifecycle.
+
+## Deep-audit verification boundary
+
+Source-level checks and pure unit-test additions are complete. The current environment has no usable Gradle 9.9.4 distribution and cannot resolve `services.gradle.org`; therefore unit tests, APK build, instrumentation tests, and physical-device/OEM behavior are **not verified here**. Mark each checklist item only after testing on the target device and recording Android version, model, and result.

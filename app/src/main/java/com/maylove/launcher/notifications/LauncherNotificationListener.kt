@@ -93,23 +93,23 @@ class LauncherNotificationListener : NotificationListenerService() {
 
     /** Ketuk notifikasi: buka tujuan aplikasi, lalu hapus sebagai notifikasi yang telah dibaca. */
     fun openNotification(key: String) {
-        val item = HomeNotifications.items.value.firstOrNull { it.key == key }
-        val intent = item?.contentIntent
-        if (intent != null) {
-            val sent = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    // Android 14+: pengirim harus mengizinkan activity dibuka dari PendingIntent.
-                    val options = ActivityOptions.makeBasic()
-                        .setPendingIntentBackgroundActivityStartMode(
-                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                        )
-                    intent.send(this, 0, null, null, null, null, options.toBundle())
-                } else intent.send()
-                true
-            } catch (_: Exception) { false }
-            // Jangan hapus notifikasi bila tujuannya gagal dibuka.
-            if (!sent) return
-        }
+        val item = HomeNotifications.items.value.firstOrNull { it.key == key } ?: return
+        // Some notifications are informational and intentionally have no contentIntent.
+        // Do not treat a tap as "read" by silently dismissing them from the system tray.
+        val intent = item.contentIntent
+        val sent = if (intent == null) false else try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Android 14+: pengirim harus mengizinkan activity dibuka dari PendingIntent.
+                val options = ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                intent.send(this, 0, null, null, null, null, options.toBundle())
+            } else intent.send()
+            true
+        } catch (_: Exception) { false }
+        // Keep the notification if it has no destination or Android rejects the launch.
+        if (!canDismissAfterOpen(intent != null, sent)) return
         dismissNotification(key)
     }
     fun dismissNotification(key: String) {
