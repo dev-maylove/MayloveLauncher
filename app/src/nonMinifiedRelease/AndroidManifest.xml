@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Macrobenchmark/Baseline Profile memakai build non-debuggable. profileable + shell=true
+        mengizinkan trace dan kompilasi lewat adb tanpa membuka debugging. Hanya ada di varian
+        benchmark, bukan di build rilis produksi.
+    -->
+    <application>
+        <profileable
+            android:shell="true"
+            tools:targetApi="q" />
+    </application>
+</manifest>
