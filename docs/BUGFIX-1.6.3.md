@@ -30,3 +30,8 @@ No intentional functional behaviour change beyond safer expression evaluation an
 - `keystore.properties` and `*.jks` are gitignored.
 - Termux helper: `scripts/termux-release.sh` (generate keystore + properties + assembleRelease + copy to Download).
 - Debug override still available: `-PsignReleaseWithDebug` (not for distribution).
+
+## CI signed release (MayloveLauncher-2 pass)
+
+- `.github/workflows/android.yml`: decode `KEYSTORE_BASE64` + build signed `assembleRelease` when secrets present; upload artifact `maylove-launcher-release-signed`.
+- `app/build.gradle.kts`: avoid `storeFile!!` when selecting release signing config.

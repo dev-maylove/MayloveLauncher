@@ -54,7 +54,8 @@ android {
             // Prioritas: keystore.properties (release stabil, update aman) >
             // -PsignReleaseWithDebug (hanya uji, key beda per mesin → konflik update).
             val releaseSigning = signingConfigs.getByName("release")
-            if (releaseSigning.storeFile != null && releaseSigning.storeFile!!.isFile) {
+            val releaseStore = releaseSigning.storeFile
+            if (releaseStore != null && releaseStore.isFile) {
                 signingConfig = releaseSigning
             } else if (providers.gradleProperty("signReleaseWithDebug").isPresent) {
                 signingConfig = signingConfigs.getByName("debug")
