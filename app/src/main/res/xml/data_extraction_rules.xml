@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings yang memuat consent/URI lokal dan ID widget tidak boleh dipindahkan OS. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="launcher_settings.xml" />
+        <exclude domain="sharedpref" path="launcher_widgets.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="launcher_settings.xml" />
+        <exclude domain="sharedpref" path="launcher_widgets.xml" />
+    </device-transfer>
+</data-extraction-rules>
