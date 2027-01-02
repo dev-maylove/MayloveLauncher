@@ -22,3 +22,11 @@
 - No remaining force-unwrap (`!!`) in `app/src/main`
 
 No intentional functional behaviour change beyond safer expression evaluation and clearer lock result.
+
+## Signing (update conflict fix)
+
+- `app/build.gradle.kts` now loads `keystore.properties` for release signing.
+- Same keystore on every build → in-place updates work without uninstall.
+- `keystore.properties` and `*.jks` are gitignored.
+- Termux helper: `scripts/termux-release.sh` (generate keystore + properties + assembleRelease + copy to Download).
+- Debug override still available: `-PsignReleaseWithDebug` (not for distribution).

@@ -1,0 +1,34 @@
+# Build
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Signing — jangan pernah commit keystore / password
+keystore.properties
+*.jks
+*.keystore
+maylove-release.jks
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Captures / logs
+captures/
+*.log
+
+# Keystore backup base64
+*.b64
+*.jks.b64

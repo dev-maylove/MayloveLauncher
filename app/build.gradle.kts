@@ -17,6 +17,32 @@ android {
         versionName = "1.6.3"
     }
 
+    // Release signing: baca keystore.properties di root proyek (jangan commit file ini).
+    // Lihat keystore.properties.example dan scripts/termux-release.sh
+    signingConfigs {
+        create("release") {
+            val propsFile = rootProject.file("keystore.properties")
+            if (propsFile.exists()) {
+                val props = propsFile.readLines()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+                    .associate {
+                        val idx = it.indexOf('=')
+                        it.substring(0, idx).trim() to it.substring(idx + 1).trim()
+                    }
+                val store = props["storeFile"]
+                    ?: error("keystore.properties: storeFile wajib diisi")
+                storeFile = rootProject.file(store)
+                storePassword = props["storePassword"]
+                    ?: error("keystore.properties: storePassword wajib diisi")
+                keyAlias = props["keyAlias"]
+                    ?: error("keystore.properties: keyAlias wajib diisi")
+                keyPassword = props["keyPassword"]
+                    ?: error("keystore.properties: keyPassword wajib diisi")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -25,8 +51,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Hanya untuk APK uji performa (-PsignReleaseWithDebug). Jangan dipakai untuk distribusi.
-            if (providers.gradleProperty("signReleaseWithDebug").isPresent) {
+            // Prioritas: keystore.properties (release stabil, update aman) >
+            // -PsignReleaseWithDebug (hanya uji, key beda per mesin → konflik update).
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null && releaseSigning.storeFile!!.isFile) {
+                signingConfig = releaseSigning
+            } else if (providers.gradleProperty("signReleaseWithDebug").isPresent) {
                 signingConfig = signingConfigs.getByName("debug")
             }
         }
