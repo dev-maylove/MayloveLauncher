@@ -1,6 +1,6 @@
 # Maylove Launcher
 
-Launcher Android minimalis: home bersih, Flower App Drawer, favorit, dan pencarian. Ini **bukan** source code asli Niagara.
+Launcher Android minimalis: home bersih, Flower App Drawer, favorit, dan pencarian. 
 
 - Nama aplikasi: **MaYlove Launcher**
 - Package / applicationId: `com.maylove.launcher`
